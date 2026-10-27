@@ -35,7 +35,7 @@ def _lift(c):
     return tuple(min(255, round(v * 140 / m)) for v in c) if m < 140 else c  # dark navy or purple: lift it
 
 
-def shrink(img, size, method='smooth8'):
+def shrink(img, size, method='smooth8', colors=None):
     """Logo -> size x size LED art, by one of several methods (compare them with docs/logo-options.png):
     smooth8: smooth resize, 8 colors. smooth16: smooth resize, 16 colors (keeps whites apart from golds).
     average: smooth resize, every pixel its true averaged color. majority: each LED takes the most common
@@ -43,6 +43,16 @@ def shrink(img, size, method='smooth8'):
     src, (tw, th) = _fit_canvas(img, size)
     out = Image.new('RGB', (size, size))
     ox, oy = (size - tw) // 2, (size - th) // 2
+    if method == 'silhouette':
+        # The logo's outline filled with one team color, its edge LEDs in the other: colors=(fill, border).
+        shape = shrink(img, size, 'average')
+        lit = lambda x, y: 0 <= x < size and 0 <= y < size and shape.getpixel((x, y)) != (0, 0, 0)
+        for y in range(size):
+            for x in range(size):
+                if lit(x, y):
+                    edge = not all(lit(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                    out.putpixel((x, y), colors[1] if edge else colors[0])
+        return out
     if method == 'majority':
         # The shape comes from the smooth version, so every LED it lights stays lit (no holes where the
         # logo's black outlines win the vote); the color is the most common non-black color under the LED.
