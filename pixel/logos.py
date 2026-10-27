@@ -44,22 +44,25 @@ def shrink(img, size, method='smooth8'):
     out = Image.new('RGB', (size, size))
     ox, oy = (size - tw) // 2, (size - th) // 2
     if method == 'majority':
+        # The shape comes from the smooth version, so every LED it lights stays lit (no holes where the
+        # logo's black outlines win the vote); the color is the most common non-black color under the LED.
+        shape = shrink(img, size, 'average')
         sx, sy = src.width / tw, src.height / th
         for ty in range(th):
             for tx in range(tw):
+                fallback = shape.getpixel((ox + tx, oy + ty))
+                if fallback == (0, 0, 0):
+                    continue
                 block = src.crop((int(tx * sx), int(ty * sy), max(int(tx * sx) + 1, int((tx + 1) * sx)),
                                   max(int(ty * sy) + 1, int((ty + 1) * sy))))
-                pixels = [p for p in block.getdata()]
-                solid = [p[:3] for p in pixels if p[3] >= 110]
-                if len(solid) * 2 < len(pixels):
-                    continue
                 buckets = {}
-                for c in solid:  # group near-identical colors (anti-aliasing) before voting
-                    buckets.setdefault(tuple(v // 24 for v in c), []).append(c)
-                winner = max(buckets.values(), key=len)
-                c = _lift(tuple(sum(ch) // len(winner) for ch in zip(*winner)))
-                if c:
-                    out.putpixel((ox + tx, oy + ty), c)
+                for p in block.getdata():  # group near-identical colors (anti-aliasing) before voting
+                    if p[3] >= 110 and _lift(p[:3]):
+                        buckets.setdefault(tuple(v // 24 for v in p[:3]), []).append(p[:3])
+                if buckets:
+                    winner = max(buckets.values(), key=len)
+                    fallback = _lift(tuple(sum(ch) // len(winner) for ch in zip(*winner)))
+                out.putpixel((ox + tx, oy + ty), fallback)
         return out
     small = src.resize((tw, th), Image.LANCZOS)
     alpha = small.split()[3].point(lambda a: 255 if a >= 110 else 0)
@@ -76,7 +79,7 @@ def shrink(img, size, method='smooth8'):
     return out
 
 
-METHOD = 'smooth8'  # Matt picks from docs/logo-options.png
+METHOD = 'majority'  # Matt picked D (docs/logo-options-fixed.png): crisp, real colors, no holes
 
 
 def _fetch(key, url, size, path):

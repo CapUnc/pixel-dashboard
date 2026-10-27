@@ -26,3 +26,4 @@ Decisions Matt made after the spec was written. These override the spec.
 | 2026-10-27 | Calendar | The next 3 days as columns with 16 px logos (12 px when two games share a day). |
 | 2026-10-27 | Weather | Rain, snow and wind are animated in code behind the current-weather slide. |
 | 2026-10-27 | Asset factory | Several options per asset, each shown in a mock scene at real size; Matt picks one. Gemini gets a black canvas to draw on. Near-black outlines become LEDs off. |
+| 2026-10-27 | Logos | Logos are shrunk with the crisp "majority" method (each LED takes the most common real color under it), using the smooth version's shape so the logo's black outlines never leave holes. |

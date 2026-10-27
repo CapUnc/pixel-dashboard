@@ -204,4 +204,16 @@ plain = Image.new('RGB', returner.grid); plain.paste(PALETTE[20], (4, 3, 16, 26)
 assert any('placeholder' in p for p in check([plain], returner))  # team art must use magenta/cyan
 shifted = Image.new('RGB', returner.grid); shifted.paste(clean.crop((0, 0, 20, 25)), (0, 3))
 assert any("line up" in p for p in check([clean, shifted], returner))
+
+# Logos: the crisp method never leaves holes where the smooth one has color (black outlines can't punch gaps)
+from pixel.logos import shrink
+logo_src = Image.new('RGBA', (100, 100))
+from PIL import ImageDraw as _D
+_d = _D.Draw(logo_src)
+_d.rectangle([10, 10, 90, 90], fill=(255, 200, 40, 255))
+for x in range(14, 90, 9):
+    _d.line([(x, 10), (x, 90)], fill=(0, 0, 0, 255), width=3)  # dense black outlines inside the shape
+smooth, crisp = shrink(logo_src, 26, 'average'), shrink(logo_src, 26, 'majority')
+lit = lambda im: {(x, y) for y in range(26) for x in range(26) if im.getpixel((x, y)) != (0, 0, 0)}
+assert lit(smooth) <= lit(crisp)
 print('ok')
