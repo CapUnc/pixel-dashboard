@@ -462,7 +462,8 @@ def result_line(r):
 
 def team_page(key):
     """Live-tier teams get a dashboard (record, standings, last result, next game and TV, upcoming);
-    digest teams get a digest (record, standings, last 3 results, next game) every other rotation."""
+    digest teams get a digest (record, standings, last 3 results, next game) every other rotation.
+    Players in their league's top 5 of a stat take turns with the standings lines."""
     def slide(ctx):
         info = ctx.feeds[f'info_{key}'].data
         game = ctx.feeds[key].data or {}
@@ -477,8 +478,15 @@ def team_page(key):
         team_mark(img, team, LEAGUE_FOLDER.get(key, 'team'), 20, 0, 0, c)
         draw_text(img, (23, 1), _fit(SHORT_NAME[key], W - 23), c)
         draw_text(img, (23, 9), info['record'], WHITE, 2)
-        for y, line in zip((23, 30), info['standing']):  # division place, then league place; never scrolls
-            draw_text(img, (0, y), _fit(line), GRAY)
+        flags = info.get('flags') or []
+        turn = ctx.now.second // 5 % (len(flags) + 1)  # every 5 s the standings lines give way to a top-5 flag
+        if turn:
+            name, stat = flags[turn - 1]
+            draw_text(img, (0, 23), _fit(name), GREEN)
+            draw_text(img, (0, 30), _fit(stat), WHITE)
+        else:
+            for y, line in zip((23, 30), info['standing']):  # division place, then league place; never scrolls
+                draw_text(img, (0, y), _fit(line), GRAY)
         y = 38
         for r in info['results'][:1 if t == 'live' else 2]:
             mark, rest = result_line(r)

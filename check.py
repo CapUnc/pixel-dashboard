@@ -236,4 +236,16 @@ scoring = {'pts': 1, 'reb': 1.2, 'ast': 1.5, 'stl': 3, 'blk': 3, 'to': -1, 'dd':
 assert round(hoops_points({'pts': 29, 'reb': 10, 'stl': 1, 'tpm': 3}, scoring), 1) == 47.0  # 29 + 12 + 3 + dd 3
 row = {'pts': 20.0, 'proj': 30.0, 'state': 'in', 'played': 0.5}
 assert big_beat(row, .25) == 2 and big_beat(dict(row, pts=17.0), .25) == 1 and big_beat(dict(row, state='post'), .25) == -2 and big_beat(dict(row, pts=None), .25) == 0
+
+# Top-5 flags: only this team's players, labels spelled out, the duplicate NBA points list dropped
+import pixel.games as G
+fake = {'leaders': {'categories': [
+    {'displayName': 'Goals', 'abbreviation': 'G', 'leaders': [{'team': {'id': '30'}, 'athlete': {'lastName': 'Kaprizov'}},
+                                                              {'team': {'id': '9'}, 'athlete': {'lastName': 'Other'}}]},
+    {'displayName': 'Points Per Game', 'abbreviation': 'PTS', 'leaders': []},
+    {'displayName': 'Points', 'abbreviation': 'PTS', 'leaders': [{'team': {'id': '30'}, 'athlete': {'lastName': 'Twice'}}]},
+    {'displayName': 'Penalty Minutes', 'abbreviation': 'PIM', 'leaders': [{'team': {'id': '30'}, 'athlete': {'lastName': 'Goon'}}]}]}}
+real_get, G._get = G._get, lambda url: fake
+assert G.top5_flags(next(t for t in G.TEAMS if t.key == 'wild')) == [('KAPRIZOV', '1ST IN GOALS')]
+G._get = real_get
 print('ok')

@@ -1,7 +1,9 @@
 """Followed teams, live games and championships from ESPN (power plays from the NHL, pitches from MLB).
 Every poll of a live game is recorded for test-mode replay."""
+import logging
 import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -10,7 +12,10 @@ import requests
 from . import recorder
 from .feeds import CENTRAL, Feed, _get
 
+log = logging.getLogger(__name__)
+
 ESPN = 'https://site.api.espn.com/apis/site/v2/sports'
+ESPN_V3 = 'https://site.api.espn.com/apis/site/v3/sports'
 
 
 @dataclass(frozen=True)
@@ -497,6 +502,34 @@ def _game_row(e, team_id):
             'logo': us['team'].get('logos', [{}])[0].get('href') if us['team'].get('logos') else None}
 
 
+LEADER_SKIP = {'Kickoff Yards', 'Punt Yards', 'Interception Yards', 'Personal fouls per game', 'Minutes Per Game',
+               'Turnovers Per Game', 'Penalty Minutes', 'Rating', 'MLB Rating', 'Average Game Score'}
+LEADER_LABEL = {'Passing Yards': 'PASS YDS', 'Rushing Yards': 'RUSH YDS', 'Receiving Yards': 'REC YDS',
+                'Passing Touchdowns': 'PASS TD', 'Rushing Touchdowns': 'RUSH TD', 'Receiving Touchdowns': 'REC TD',
+                'Total Tackles': 'TACKLES', 'Total Touchdowns': 'TOTAL TD', 'Total Points': 'POINTS',
+                'Sacks': 'SACKS', 'Interceptions': 'INTS', 'Goals': 'GOALS', 'Assists': 'ASSISTS', 'Wins': 'WINS',
+                'Shutouts': 'SHUTOUTS', 'Home Runs': 'HR', 'Stolen Bases': 'STEALS'}
+ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH']
+
+
+def top5_flags(t):
+    """The team's players in their league's top 5 of a stat: [('KAPRIZOV', '1ST IN G')]. ESPN has no MLS list."""
+    group = '&group=81' if 'college' in t.league else ''  # NDSU: FCS leaders, not FBS
+    cats = (_get(f'{ESPN_V3}/{t.league}/leaders?limit=5{group}').get('leaders') or {}).get('categories') or []
+    flags, seen = [], set()
+    for c in cats:
+        label = LEADER_LABEL.get(c.get('displayName'), c.get('abbreviation', ''))
+        if c.get('displayName') in LEADER_SKIP or label in seen:  # NBA lists PTS twice (per game, then total)
+            continue
+        seen.add(label)
+        for rank, x in enumerate(c.get('leaders', [])[:5]):
+            if str((x.get('team') or {}).get('id')) == str(t.espn_id):
+                name = unicodedata.normalize('NFKD', x['athlete'].get('lastName') or '').encode('ascii', 'ignore')
+                name = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', name.decode().upper())
+                flags.append((name, f'{ORDINALS[rank]} IN {label}'))
+    return flags
+
+
 def fetch_team_info(t):
     team = _get(f'{ESPN}/{t.league}/teams/{t.espn_id}')['team']
     events = _get(f'{ESPN}/{t.league}/teams/{t.espn_id}/schedule').get('events', [])
@@ -514,10 +547,16 @@ def fetch_team_info(t):
         place, _, conf = team['standingSummary'].upper().partition(' IN ')
         standing = [f"{place} IN {conf if len(conf) <= 10 else ''.join(w[0] for w in conf.split())}" if conf else place]
     logo = next((l['href'] for l in team.get('logos') or [] if l.get('href')), None)
+    try:
+        flags = top5_flags(t)
+    except Exception as e:
+        log.warning('leaders for %s failed: %s', t.key, e)
+        flags = []
     return {'record': (team.get('record', {}).get('items') or [{}])[0].get('summary', ''), 'standing': standing,
             'results': [_game_row(e, team['id']) for e in done[-3:]][::-1],
             'upcoming': [_game_row(e, team['id']) for e in todo[:4]],
-            'color': [team.get('color'), team.get('alternateColor')], 'logo': logo, 'abbr': team.get('abbreviation')}
+            'color': [team.get('color'), team.get('alternateColor')], 'logo': logo, 'abbr': team.get('abbreviation'),
+            'flags': flags}
 
 
 def team_active(info, now, days=10):
@@ -594,3 +633,4 @@ SAMPLE_INFO = {
                    [('2026-10-19T00:00Z', 'HOU', True, 0, 0), ('2026-10-12T00:00Z', 'STL', False, 3, 2)],
                    [('2026-10-29T00:30Z', 'SKC', True, 0, 0, 'APPLE TV')], tid='17362'),
 }
+SAMPLE_INFO['wild']['flags'] = [('KAPRIZOV', '1ST IN GOALS'), ('KAPRIZOV', '3RD IN PTS')]
