@@ -3,6 +3,7 @@ Slides draw on an inner canvas that sits 2 pixels in from the display edges (see
 touches the border. Live game slides use W x H and leave the bottom 10 rows to the ticker; every other slide
 gets the full W x FULL_H."""
 import math
+import random
 import time
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -1274,11 +1275,12 @@ def _on(ctx, feature):
 
 
 def photo(ctx):
-    """A random photo from the folder, cropped to faces, filling the screen. A new one each time it comes up."""
+    """A random photo from the folder, cropped to faces, filling the screen. A new one each time it comes up
+    (the scheduler drops one in every few slides)."""
     data = ctx.feeds['photos'].data if 'photos' in ctx.feeds else None
     if not data or not _on(ctx, 'photos'):
         return None
-    pick = data[(getattr(ctx, 'cycle', 0) * 7919 + len(data)) % len(data)]
+    pick = random.Random(getattr(ctx, 'slot', 0)).choice(data)  # steady for its whole turn, different next time
     return pick['image'].copy()
 
 

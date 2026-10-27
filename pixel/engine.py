@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import logging
+import random
 import re
 import threading
 import time
@@ -71,19 +72,33 @@ def in_quiet_hours(now, settings):
     return off <= hm < on if off <= on else hm >= off or hm < on
 
 
+PHOTO_GAP = (3, 6)  # a photo after every 3 to 6 other slides
+
+
 class Scheduler:
     def __init__(self, slides=SLIDES, live=LIVE):
         self.slides = slides
-        self.names = [n for n in slides if n not in live]
+        self.names = [n for n in slides if n not in live and n != 'photo']
         self.live = [n for n in slides if n in live]
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()
         self.pinned, self.forced = False, None
+        self.photo_in, self.photo_turn = random.randint(*PHOTO_GAP), False
 
     def skip(self):
+        """Next slot. Photos aren't a slot in the list: one drops in every few slides, at random spacing."""
         self.slot += 1
+        self.since = time.monotonic()
+        if not self.photo_turn and 'photo' in self.slides:
+            self.photo_in -= 1
+            if self.photo_in <= 0:
+                self.photo_in, self.photo_turn = random.randint(*PHOTO_GAP), True
+                return
+        self.photo_turn = False
+        self._advance()
+
+    def _advance(self):
         self.i = (self.i + 1) % len(self.names)
         self.cycle += self.i == 0  # a full pass through the rotation (digests show every other one)
-        self.since = time.monotonic()
 
     def render(self, name, ctx):
         fn, feeds = self.slides[name]
@@ -121,10 +136,16 @@ class Scheduler:
         if not self.pinned and time.monotonic() - self.since >= ctx.settings['seconds_per_slide']:
             self.skip()
         ctx.elapsed = time.monotonic() - self.since  # long lists page through their slide time; text scrolls
-        ctx.cycle = self.cycle
+        ctx.cycle, ctx.slot = self.cycle, self.slot
         turn = self._live_turn(ctx)
         if turn:
             return turn
+        if self.photo_turn:
+            img = self.render('photo', ctx)
+            if img:
+                return 'photo', img
+            self.photo_turn = False  # no photos (or switched off): carry on with the next slide
+            self._advance()
         for _ in self.names:
             img = self.render(self.names[self.i], ctx)
             if img:

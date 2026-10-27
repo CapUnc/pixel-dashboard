@@ -47,6 +47,23 @@ cfg = {'quiet_off': '01:00', 'quiet_on': '08:00'}
 assert in_quiet_hours(at(1, 0), cfg) and in_quiet_hours(at(7, 59), cfg) and not in_quiet_hours(at(8, 0), cfg)
 assert in_quiet_hours(at(0, 30), {'quiet_off': '23:00', 'quiet_on': '07:00'})
 
+# Photos drop in every few slides at random spacing, never twice running, and never in the list itself
+sched = Scheduler({'a': (lambda c: new(), ()), 'b': (lambda c: new(), ()), 'photo': (lambda c: new(), ())}, live=set())
+ctx0 = SimpleNamespace(settings={'seconds_per_slide': 30, 'live_share': 90}, feeds={})
+shown = []
+for _ in range(60):
+    shown.append(sched.frame(ctx0)[0])
+    sched.skip()
+at = [i for i, n in enumerate(shown) if n == 'photo']
+gaps = [j - i - 1 for i, j in zip(at, at[1:])]
+assert 'photo' not in sched.names and gaps and all(3 <= g <= 6 for g in gaps), shown
+sched = Scheduler({'a': (lambda c: new(), ()), 'b': (lambda c: new(), ()), 'photo': (lambda c: None, ())}, live=set())
+shown = []
+for _ in range(20):
+    shown.append(sched.frame(ctx0)[0])
+    sched.skip()
+assert 'photo' not in shown and all(x != y for x, y in zip(shown, shown[1:])), shown  # no photos: no repeats
+
 # Scheduler skips slides with no data and honors pin
 feeds = {'w': SimpleNamespace(stale=False)}
 sched = Scheduler({'a': (lambda c: new(), ()), 'empty': (lambda c: None, ('w',)), 'b': (lambda c: new(), ())}, live=set())
