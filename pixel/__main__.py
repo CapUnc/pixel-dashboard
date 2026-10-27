@@ -1,0 +1,43 @@
+"""Run with: uv run python -m pixel   (set PIXOO_IP to drive the real display instead of the simulator)"""
+import logging
+import os
+import time
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
+from . import feeds, web
+from .engine import DATA, Engine, Output, Settings
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_env():
+    """Read an untracked .env file on the Mac; on the NAS the variables come from Container Manager."""
+    env = ROOT / '.env'
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                k, v = line.split('=', 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+def main():
+    load_env()
+    (DATA / 'logs').mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+                        handlers=[logging.StreamHandler(),
+                                  RotatingFileHandler(DATA / 'logs' / 'pixel.log', maxBytes=2_000_000, backupCount=5)])
+    all_feeds = feeds.all_feeds()
+    for f in all_feeds.values():
+        f.start()
+    engine = Engine(all_feeds, Settings())
+    web.serve(engine, int(os.environ.get('CONSOLE_PORT', 8064)))
+    out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
+    while True:
+        frame = engine.tick()
+        out.show(frame, engine.screen_on, engine.settings['brightness'])
+        time.sleep(0.25)
+
+
+if __name__ == '__main__':
+    main()

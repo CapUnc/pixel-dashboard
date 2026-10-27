@@ -1,0 +1,55 @@
+"""Admin console: one static page plus a small JSON API. Home Wi-Fi only, no login (v1)."""
+import json
+import logging
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
+
+
+def serve(engine, port):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, code, body, ctype='application/json'):
+            if isinstance(body, (dict, list)):
+                body = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path = self.path.split('?')[0]
+            if path == '/':
+                self._send(200, CONSOLE.read_bytes(), 'text/html; charset=utf-8')
+            elif path == '/frame.png':
+                self._send(200, engine.png(), 'image/png')
+            elif path == '/api/state':
+                self._send(200, engine.state())
+            else:
+                self._send(404, {'error': 'not found'})
+
+        def do_POST(self):
+            try:
+                body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536)))
+                if not isinstance(body, dict):
+                    raise ValueError('expected an object')
+                if self.path == '/api/settings':
+                    with engine.lock:
+                        engine.settings.update_from(body)
+                elif self.path == '/api/action':
+                    engine.action(body)
+                else:
+                    return self._send(404, {'error': 'not found'})
+                self._send(200, engine.state())
+            except (ValueError, KeyError) as e:
+                self._send(400, {'error': str(e)})
+
+    server = ThreadingHTTPServer(('0.0.0.0', port), Handler)
+    threading.Thread(target=server.serve_forever, name='console', daemon=True).start()
+    log.info('console on http://localhost:%s', port)

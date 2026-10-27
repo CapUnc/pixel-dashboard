@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixel Display</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F1113;--card:#1A1D21;--line:#2A2E34;--ctl:#3A3F46;--text:#F2F2F0;--muted:#A7ADB4;--teal:#2FD3B0;--amber:#FFD24A;--nav:#15181B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:24px 16px 110px;display:flex;flex-direction:column;gap:16px}
+.eyebrow{margin:0;font-size:13px;color:var(--muted)}
+h1{margin:4px 0 0;font:600 28px 'Space Grotesk',sans-serif}
+h2{margin:0;font-size:15px;font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+.muted{color:var(--muted);font-size:13px;margin:0}
+.led{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#000}
+.led img{width:100%;height:100%;image-rendering:pixelated;display:block}
+.led::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,transparent 0 52%,#000 68%);background-size:calc(100%/64) calc(100%/64)}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--teal)}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--teal);flex-shrink:0}
+button.btn{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--ctl);background:transparent;color:var(--text);font:500 14px Inter,sans-serif}
+button.btn.on{background:var(--teal);border-color:var(--teal);color:#062A22}
+.btns{display:flex;gap:8px}
+.switch{width:52px;height:32px;flex-shrink:0;border-radius:999px;border:none;padding:3px;background:var(--ctl);display:flex;justify-content:flex-start}
+.switch[aria-pressed=true]{background:var(--teal);justify-content:flex-end}
+.switch::after{content:'';width:26px;height:26px;border-radius:999px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--teal)}
+input[type=time],input[type=datetime-local],select{min-height:44px;width:100%;border-radius:10px;border:1px solid var(--ctl);background:var(--bg);color:var(--text);padding:0 12px;font:15px Inter,sans-serif;color-scheme:dark}
+.val{color:var(--teal);font-weight:600;font-size:14px}
+.feed{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px}
+.feed span:nth-child(2){flex:1}
+.amber{color:var(--amber)} .amber .dot,.dot.amber{background:var(--amber)}
+.grid2{display:flex;gap:8px}.grid2>div{flex:1;display:flex;flex-direction:column;gap:6px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;border-top:1px solid var(--line);background:var(--nav);padding:8px 8px calc(14px + env(safe-area-inset-bottom))}
+nav a{flex:1;max-width:120px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;text-decoration:none;color:var(--muted)}
+nav a[aria-current=page]{color:var(--teal)}
+[data-tab]{display:none}[data-tab].shown{display:flex}
+</style>
+</head>
+<body>
+<main>
+  <!-- Home -->
+  <div data-tab="home" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow">Pixel display</p><h1>Home</h1></div>
+    <section>
+      <div class="row" style="min-height:0"><h2>Live view</h2><span class="live" id="liveTag"><span class="dot"></span>Mirroring the display</span></div>
+      <div class="led" role="img" aria-label="Live view of the display"><img id="frame" src="/frame.png" alt=""></div>
+      <p class="muted" id="caption">&nbsp;</p>
+      <div class="btns">
+        <button type="button" class="btn" id="pin">Pin this slide</button>
+        <button type="button" class="btn" id="skip">Skip</button>
+      </div>
+    </section>
+    <section>
+      <div class="row" style="min-height:0"><label for="brightness"><h2>Brightness</h2></label><span class="muted" id="brightnessVal"></span></div>
+      <input id="brightness" type="range" min="10" max="100" step="5">
+      <div class="row"><h2>Display on</h2><button type="button" class="switch" aria-label="Display on" data-setting="display_on"></button></div>
+    </section>
+    <section><h2>Data feeds</h2><div id="feeds"></div></section>
+  </div>
+
+  <!-- Teams -->
+  <div data-tab="teams" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow">Pixel display</p><h1>Teams</h1></div>
+    <section><p class="muted">Team tiers and Sleeper leagues arrive with phase 2.</p></section>
+  </div>
+
+  <!-- Messages -->
+  <div data-tab="messages" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow">Pixel display</p><h1>Messages</h1></div>
+    <section><p class="muted">Messages and countdowns arrive with phase 5.</p></section>
+  </div>
+
+  <!-- Settings -->
+  <div data-tab="settings" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow">Pixel display</p><h1>Settings</h1></div>
+    <section>
+      <h2>Rotation</h2>
+      <div><div class="row" style="min-height:0"><label for="live_share">Live game share</label><span class="val" id="live_shareVal"></span></div>
+        <input id="live_share" type="range" min="50" max="95" step="5"></div>
+      <div><div class="row" style="min-height:0"><label for="seconds_per_slide">Seconds per slide</label><span class="val" id="seconds_per_slideVal"></span></div>
+        <input id="seconds_per_slide" type="range" min="30" max="120" step="5"></div>
+    </section>
+    <section>
+      <h2>Quiet hours</h2>
+      <div class="grid2">
+        <div><label class="muted" for="quiet_off">Screen off</label><input id="quiet_off" type="time"></div>
+        <div><label class="muted" for="quiet_on">Screen on</label><input id="quiet_on" type="time"></div>
+      </div>
+      <div class="row"><span>Severe weather wakes the screen</span><button type="button" class="switch" aria-label="Severe weather wakes the screen" data-setting="severe_wakes"></button></div>
+      <div class="row"><span>Stay on if a live game runs late</span><button type="button" class="switch" aria-label="Stay on if a live game runs late" data-setting="late_game_stays_on"></button></div>
+    </section>
+    <section>
+      <h2>Test mode</h2>
+      <label class="muted" for="showSlide">Show a slide now</label>
+      <select id="showSlide"></select>
+      <div class="btns"><button type="button" class="btn" id="showBtn">Show it</button><button type="button" class="btn" id="rotateBtn">Back to rotation</button></div>
+      <label class="muted" for="fakeTime">Pretend it's</label>
+      <input id="fakeTime" type="datetime-local" step="1">
+      <div class="btns"><button type="button" class="btn" id="timeBtn">Set time</button><button type="button" class="btn" id="clearTimeBtn">Real time</button></div>
+      <label class="muted">Sample game data (for live slides when no game is on)</label>
+      <div class="btns"><button type="button" class="btn" id="sampleBtn">Load samples</button><button type="button" class="btn" id="clearSampleBtn">Real data</button></div>
+      <p class="muted" id="testStatus"></p>
+    </section>
+  </div>
+</main>
+
+<nav aria-label="Main">
+  <a href="#home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a>
+  <a href="#teams"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Teams</a>
+  <a href="#messages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>Messages</a>
+  <a href="#settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</a>
+</nav>
+
+<script>
+const $ = s => document.querySelector(s);
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live'};
+let state = null;
+
+function route() {
+  const tab = (location.hash || '#home').slice(1);
+  document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('shown', el.dataset.tab === tab));
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+addEventListener('hashchange', route); route();
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok) { alert(j.error); return; }
+  state = j; render();
+}
+const act = body => api('/api/action', body);
+const set = changes => api('/api/settings', changes);
+
+function ago(ts) {
+  const s = Date.now() / 1000 - ts;
+  return s < 60 ? `${Math.round(s)} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} hr`;
+}
+
+function render() {
+  const s = state, cfg = s.settings;
+  $('#caption').textContent = s.quiet ? 'Quiet hours: screen off' : (NAMES[s.slide] || s.slide || '') + (s.forced ? ' (test mode)' : s.pinned ? ' (pinned)' : '');
+  $('#pin').textContent = s.pinned ? 'Unpin' : 'Pin this slide';
+  $('#pin').classList.toggle('on', s.pinned);
+  $('#liveTag').classList.toggle('amber', !cfg.display_on);
+  $('#liveTag').lastChild.textContent = cfg.display_on ? 'Mirroring the display' : 'Display is off';
+  for (const id of ['brightness', 'live_share', 'seconds_per_slide', 'quiet_off', 'quiet_on']) {
+    if (document.activeElement !== $('#' + id)) $('#' + id).value = cfg[id];
+  }
+  $('#brightnessVal').textContent = cfg.brightness + '%';
+  $('#live_shareVal').textContent = cfg.live_share + '%';
+  $('#seconds_per_slideVal').textContent = cfg.seconds_per_slide + ' sec';
+  document.querySelectorAll('[data-setting]').forEach(b => b.setAttribute('aria-pressed', String(!!cfg[b.dataset.setting])));
+  $('#feeds').innerHTML = s.feeds.map(f => {
+    const bad = f.stale || (!f.last_ok && f.error);
+    const status = !f.last_ok ? (f.error ? 'Not connected yet' : 'Starting') : f.stale ? `No update in ${ago(f.last_ok)}` : `Updated ${ago(f.last_ok)} ago`;
+    return `<div class="feed${bad ? ' amber' : ''}"><span class="dot"></span><span>${f.name}</span><span class="muted${bad ? ' amber' : ''}">${status}</span></div>`;
+  }).join('');
+  const sel = $('#showSlide');
+  if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${NAMES[n] || n}</option>`).join('');
+  $('#testStatus').textContent = (s.time_offset ? `Display clock: ${s.now.replace('T', ' ').slice(0, 16)}` : 'Display clock: real time') + (s.forced ? ` · showing ${NAMES[s.forced] || s.forced}` : '') + (s.samples ? ' · sample game data' : '');
+}
+
+$('#pin').onclick = () => act({do: state.pinned ? 'unpin' : 'pin'});
+$('#skip').onclick = () => act({do: 'skip'});
+$('#showBtn').onclick = () => act({do: 'show', slide: $('#showSlide').value});
+$('#rotateBtn').onclick = () => act({do: 'rotate'});
+$('#timeBtn').onclick = () => $('#fakeTime').value && act({do: 'set_time', time: $('#fakeTime').value});
+$('#clearTimeBtn').onclick = () => act({do: 'clear_time'});
+$('#sampleBtn').onclick = () => act({do: 'sample_games'});
+$('#clearSampleBtn').onclick = () => act({do: 'clear_samples'});
+document.querySelectorAll('[data-setting]').forEach(b => b.onclick = () => set({[b.dataset.setting]: !state.settings[b.dataset.setting]}));
+for (const id of ['brightness', 'live_share', 'seconds_per_slide']) $('#' + id).onchange = e => set({[id]: Number(e.target.value)});
+for (const id of ['quiet_off', 'quiet_on']) $('#' + id).onchange = e => e.target.value && set({[id]: e.target.value});
+
+api('/api/state');
+setInterval(() => api('/api/state'), 2000);
+setInterval(() => { $('#frame').src = '/frame.png?t=' + Date.now(); }, 1000);
+</script>
+</body>
+</html>
