@@ -277,14 +277,33 @@ async function loadAssets() {
       ${frames ? `<div class="frames">${frames}</div>` : ''}${checks}${a.error ? `<p class="muted amber">${esc(a.error)}</p>` : ''}
       <label class="muted" for="note-${esc(a.id)}">Note for Gemini (optional)</label>
       <input id="note-${esc(a.id)}" type="text" placeholder="e.g. make the helmet bigger">
+      ${a.options.length ? `<div style="display:flex;flex-direction:column;gap:12px">${a.options.map((o, k) => `
+        <div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+          <div class="row" style="min-height:0"><span>Option ${k + 1} · ${o.grid[0]}×${o.grid[1]}</span><span class="muted">${esc(o.model)}</span></div>
+          <div class="frames">${o.files.map(f => `<div class="frame" style="--px:${PX}px;width:${o.grid[0] * PX}px;height:${o.grid[1] * PX}px"><img src="/${esc(f)}?v=${a.version}" alt=""></div>`).join('')}
+            <div class="frame" style="--px:3px;width:192px;height:192px"><img src="/${esc(o.preview)}?v=${a.version}" alt="Option ${k + 1} in use"></div></div>
+          <p class="muted">${o.checks.map(esc).join('; ')}</p>
+          <button type="button" class="btn choose" data-index="${k}" style="flex:none">Use this one</button>
+        </div>`).join('')}</div>` : ''}
       <div class="btns">
-        <button type="button" class="btn gen" ${busy || r.ready.length ? 'disabled' : ''}>${busy ? 'Drawing…' : a.version ? 'Regenerate' : 'Generate'}</button>
+        <button type="button" class="btn opts" ${busy || r.ready.length ? 'disabled' : ''}>${busy ? 'Drawing…' : 'Get options'}</button>
+        ${a.single ? `<button type="button" class="btn opts2" ${busy || r.ready.length ? 'disabled' : ''}>Options, 2 sizes</button>` : ''}
+      </div>
+      <div class="btns">
+        <button type="button" class="btn gen" ${busy || r.ready.length ? 'disabled' : ''}>${a.version ? 'Regenerate' : 'Generate'}</button>
         <button type="button" class="btn approve" ${a.status === 'review' ? '' : 'disabled'}>Approve</button>
       </div></section>`;
   }).join('');
   document.querySelectorAll('#assetList .gen').forEach(b => b.onclick = async () => {
     const id = b.closest('[data-asset]').dataset.asset;
     await act({do: 'asset_generate', id, note: $('#note-' + id).value}); loadAssets();
+  });
+  document.querySelectorAll('#assetList .opts, #assetList .opts2').forEach(b => b.onclick = async () => {
+    const id = b.closest('[data-asset]').dataset.asset;
+    await act({do: 'asset_options', id, both_sizes: b.classList.contains('opts2'), note: $('#note-' + id).value}); loadAssets();
+  });
+  document.querySelectorAll('#assetList .choose').forEach(b => b.onclick = async () => {
+    await act({do: 'asset_choose', id: b.closest('[data-asset]').dataset.asset, index: Number(b.dataset.index)}); loadAssets();
   });
   document.querySelectorAll('#assetList .approve').forEach(b => b.onclick = async () => {
     await act({do: 'asset_approve', id: b.closest('[data-asset]').dataset.asset}); loadAssets();

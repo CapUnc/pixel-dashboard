@@ -20,3 +20,9 @@ Decisions Matt made after the spec was written. These override the spec.
 | 2026-10-26 | Wild | Moved from Digest to Live by default. |
 | 2026-10-26 | Final summary | Logos 26 px (up from 18); FINAL moves under the score beside the stat name; stat leaders take turns through up to three categories (PTS, REB, AST; PASS, RUSH, REC YDS; goals, assists, points). |
 | 2026-10-26 | Return TDs | Kick and punt return touchdowns use style C: close-up runner with speed lines and a yards-to-go counter, then TOUCHDOWN with fireworks. Sprites come from the Gemini asset factory (returner close-up #11, firework burst #29); speed lines, counter and text are drawn by code. |
+| 2026-10-27 | Off-season | A team's info (dashboard, digest, calendar) hides once its own season is over: no game in the last or next 10 days, even while its league plays on (the Twins during the World Series). |
+| 2026-10-27 | Team pages | Short names (WOLVES); standings as division place and league place ('1ST CENTRAL', '3RD IN NHL'); only the next game, with TV on the line under it. Nothing scrolls. |
+| 2026-10-27 | Fantasy | Automatic short names that fit without scrolling (longest word that fits; editable in Teams). Standings and league matchups scroll down a row a second under a pinned 'league name / STANDINGS' header; no week label, no PF/PA row. When the win chance reaches 100% either way, the live matchup becomes a WON/LOST result screen. |
+| 2026-10-27 | Calendar | The next 3 days as columns with 16 px logos (12 px when two games share a day). |
+| 2026-10-27 | Weather | Rain, snow and wind are animated in code behind the current-weather slide. |
+| 2026-10-27 | Asset factory | Several options per asset, each shown in a mock scene at real size; Matt picks one. Gemini gets a black canvas to draw on. Near-black outlines become LEDs off. |

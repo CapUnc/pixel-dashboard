@@ -1,17 +1,12 @@
 {
   "base_side": {
-    "status": "review",
+    "status": "choose",
     "title": "Base athlete, side view facing right",
-    "version": 2,
+    "version": 4,
     "error": null,
     "model": "gemini-3-pro-image",
-    "candidate": [
-      "assets/candidates/base_side/v2/0.png"
-    ],
-    "checks": [
-      "16 colors (max 12)",
-      "frame 1: 6 black pixels inside the art"
-    ],
+    "candidate": [],
+    "checks": [],
     "prompts": [
       "You are making pixel art for a 64x64 RGB LED display.\nMatch the style of the attached reference images exactly:\nsame chunky proportions, shading approach, and level of detail.\n\nGRID\n- Draw on the exact grid size given. Each art pixel is a solid\n  16x16 block of real pixels, aligned to the grid.\n- Every detail must be at least one full grid pixel.\n- Hard pixel edges only. No anti-aliasing, blur, gradients,\n  glow, dithering, textures, or fine repeating patterns.\n\nBACKGROUND\n- Pure black #000000. Black means \"LED off\" and is treated as\n  transparent, so never use black inside the art. Darkest color\n  allowed is #404040. Shade with darker versions of each color.\n\nCOLOR\n- Bright, saturated colors only. No dark browns, navy, or maroon.\n  Max 12 colors plus black.\n- Team-colored parts (jerseys, helmets, pads, socks) use\n  placeholder colors:\n  - Main team color: magenta #FF00FF, shade #AA00AA\n  - Second team color: cyan #00FFFF, shade #00AAAA\n  Use these ONLY for team-colored parts.\n- \"Tintable\" assets are drawn only in white and light grays.\n\nSPRITE SHEETS\n- Multiple frames go side by side in one row, each in its own\n  cell of the exact grid size, with one black grid column\n  between cells. Keep the character the same size and position\n  in every frame.\n\nSTYLE\n- Clean 16-bit arcade look, friendly and slightly cartoonish,\n  chunky shapes readable from 8 feet away.\n- No text, letters, numbers, logos, or real team or brand marks.\n  Center the art in its cell.\n\nReply with only the image.\n\nASSET: Base athlete, side view facing right.\nGRID: 12 x 16 art pixels per cell.\nThe style reference images set the look only. Their characters are shown in particular moments (the keeper and goalie are dejected after a goal); do not copy their poses, moods or scenes.\nDraw: standing in a ready stance, generic uniform.\nThe body every side-view character is edited from.",
       "You are making pixel art for a 64x64 RGB LED display.\nMatch the style of the attached reference images exactly:\nsame chunky proportions, shading approach, and level of detail.\n\nGRID\n- Draw on the exact grid size given. Each art pixel is a solid\n  16x16 block of real pixels, aligned to the grid.\n- Every detail must be at least one full grid pixel.\n- Hard pixel edges only. No anti-aliasing, blur, gradients,\n  glow, dithering, textures, or fine repeating patterns.\n\nBACKGROUND\n- Pure black #000000. Black means \"LED off\" and is treated as\n  transparent, so never use black inside the art. Darkest color\n  allowed is #404040. Shade with darker versions of each color.\n\nCOLOR\n- Bright, saturated colors only. No dark browns, navy, or maroon.\n  Max 12 colors plus black.\n- Team-colored parts (jerseys, helmets, pads, socks) use\n  placeholder colors:\n  - Main team color: magenta #FF00FF, shade #AA00AA\n  - Second team color: cyan #00FFFF, shade #00AAAA\n  Use these ONLY for team-colored parts.\n- \"Tintable\" assets are drawn only in white and light grays.\n\nSPRITE SHEETS\n- Multiple frames go side by side in one row, each in its own\n  cell of the exact grid size, with one black grid column\n  between cells. Keep the character the same size and position\n  in every frame.\n\nSTYLE\n- Clean 16-bit arcade look, friendly and slightly cartoonish,\n  chunky shapes readable from 8 feet away.\n- No text, letters, numbers, logos, or real team or brand marks.\n  Center the art in its cell.\n\nReply with only the image.\n\nASSET: Base athlete, side view facing right.\nGRID: 12 x 16 art pixels per cell.\nThe style reference images set the look only. Their characters are shown in particular moments (the keeper and goalie are dejected after a goal); do not copy their poses, moods or scenes.\nDraw: standing in a ready stance, generic uniform.\nThe body every side-view character is edited from.",
@@ -24,20 +19,111 @@
       "soccer-keeper-front.png",
       "hockey-skater-and-goalie-side.png"
     ],
-    "generated": "2026-10-26 22:13"
+    "generated": "2026-10-27 01:53",
+    "options": [
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v4/12x16-1/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v4/12x16-1/preview.png",
+        "checks": [
+          "passed",
+          "3 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v4/12x16-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v4/12x16-2/preview.png",
+        "checks": [
+          "passed",
+          "4 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v4/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v4/12x16-3/preview.png",
+        "checks": [
+          "passed"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v4/20x28-1/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v4/20x28-1/preview.png",
+        "checks": [
+          "passed",
+          "7 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v4/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v4/20x28-2/preview.png",
+        "checks": [
+          "passed",
+          "5 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v4/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v4/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "20 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      }
+    ]
   },
   "base_front": {
-    "status": "review",
+    "status": "choose",
     "title": "Base athlete, front view",
-    "version": 2,
+    "version": 4,
     "error": null,
     "model": "gemini-3-pro-image",
-    "candidate": [
-      "assets/candidates/base_front/v2/0.png"
-    ],
-    "checks": [
-      "14 colors (max 12)"
-    ],
+    "candidate": [],
+    "checks": [],
     "prompts": [
       "You are making pixel art for a 64x64 RGB LED display.\nMatch the style of the attached reference images exactly:\nsame chunky proportions, shading approach, and level of detail.\n\nGRID\n- Draw on the exact grid size given. Each art pixel is a solid\n  16x16 block of real pixels, aligned to the grid.\n- Every detail must be at least one full grid pixel.\n- Hard pixel edges only. No anti-aliasing, blur, gradients,\n  glow, dithering, textures, or fine repeating patterns.\n\nBACKGROUND\n- Pure black #000000. Black means \"LED off\" and is treated as\n  transparent, so never use black inside the art. Darkest color\n  allowed is #404040. Shade with darker versions of each color.\n\nCOLOR\n- Bright, saturated colors only. No dark browns, navy, or maroon.\n  Max 12 colors plus black.\n- Team-colored parts (jerseys, helmets, pads, socks) use\n  placeholder colors:\n  - Main team color: magenta #FF00FF, shade #AA00AA\n  - Second team color: cyan #00FFFF, shade #00AAAA\n  Use these ONLY for team-colored parts.\n- \"Tintable\" assets are drawn only in white and light grays.\n\nSPRITE SHEETS\n- Multiple frames go side by side in one row, each in its own\n  cell of the exact grid size, with one black grid column\n  between cells. Keep the character the same size and position\n  in every frame.\n\nSTYLE\n- Clean 16-bit arcade look, friendly and slightly cartoonish,\n  chunky shapes readable from 8 feet away.\n- No text, letters, numbers, logos, or real team or brand marks.\n  Center the art in its cell.\n\nReply with only the image.\n\nASSET: Base athlete, front view.\nGRID: 12 x 16 art pixels per cell.\nThe style reference images set the look only. Their characters are shown in particular moments (the keeper and goalie are dejected after a goal); do not copy their poses, moods or scenes.\nDraw: standing facing the viewer, generic uniform.\nThe body every front-view character is edited from.",
       "You are making pixel art for a 64x64 RGB LED display.\nMatch the style of the attached reference images exactly:\nsame chunky proportions, shading approach, and level of detail.\n\nGRID\n- Draw on the exact grid size given. Each art pixel is a solid\n  16x16 block of real pixels, aligned to the grid.\n- Every detail must be at least one full grid pixel.\n- Hard pixel edges only. No anti-aliasing, blur, gradients,\n  glow, dithering, textures, or fine repeating patterns.\n\nBACKGROUND\n- Pure black #000000. Black means \"LED off\" and is treated as\n  transparent, so never use black inside the art. Darkest color\n  allowed is #404040. Shade with darker versions of each color.\n\nCOLOR\n- Bright, saturated colors only. No dark browns, navy, or maroon.\n  Max 12 colors plus black.\n- Team-colored parts (jerseys, helmets, pads, socks) use\n  placeholder colors:\n  - Main team color: magenta #FF00FF, shade #AA00AA\n  - Second team color: cyan #00FFFF, shade #00AAAA\n  Use these ONLY for team-colored parts.\n- \"Tintable\" assets are drawn only in white and light grays.\n\nSPRITE SHEETS\n- Multiple frames go side by side in one row, each in its own\n  cell of the exact grid size, with one black grid column\n  between cells. Keep the character the same size and position\n  in every frame.\n\nSTYLE\n- Clean 16-bit arcade look, friendly and slightly cartoonish,\n  chunky shapes readable from 8 feet away.\n- No text, letters, numbers, logos, or real team or brand marks.\n  Center the art in its cell.\n\nReply with only the image.\n\nASSET: Base athlete, front view.\nGRID: 12 x 16 art pixels per cell.\nThe style reference images set the look only. Their characters are shown in particular moments (the keeper and goalie are dejected after a goal); do not copy their poses, moods or scenes.\nDraw: standing facing the viewer, generic uniform.\nThe body every front-view character is edited from.",
@@ -50,6 +136,97 @@
       "soccer-keeper-front.png",
       "hockey-skater-and-goalie-side.png"
     ],
-    "generated": "2026-10-26 22:13"
+    "generated": "2026-10-27 01:57",
+    "options": [
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v4/12x16-1/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v4/12x16-1/preview.png",
+        "checks": [
+          "passed"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v4/12x16-2/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v4/12x16-2/preview.png",
+        "checks": [
+          "passed",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v4/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v4/12x16-3/preview.png",
+        "checks": [
+          "passed"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v4/20x28-1/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v4/20x28-1/preview.png",
+        "checks": [
+          "passed",
+          "18 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v4/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v4/20x28-2/preview.png",
+        "checks": [
+          "passed"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v4/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v4/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "1 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      }
+    ]
   }
 }

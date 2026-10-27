@@ -21,30 +21,62 @@ def dark_url(url):
     return url.replace('/500/', '/500-dark/') if url and '/500/' in url else url
 
 
-def shrink(img, size, colors=8):
-    """Logo -> size x size LED art: crop to the mark, fit, hard alpha edge, few colors, no near-black."""
+def _fit_canvas(img, size):
     img = img.convert('RGBA')
     img = img.crop(img.getbbox())
-    img.thumbnail((size, size), Image.LANCZOS)
-    canvas = Image.new('RGBA', (size, size))
-    canvas.paste(img, ((size - img.width) // 2, (size - img.height) // 2))
-    alpha = canvas.split()[3].point(lambda a: 255 if a >= 110 else 0)
-    rgb = Image.new('RGB', (size, size))
-    rgb.paste(canvas.convert('RGB'), mask=alpha)
-    q = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT).convert('RGB')
+    scale = size / max(img.size)
+    return img, (max(1, round(img.width * scale)), max(1, round(img.height * scale)))
+
+
+def _lift(c):
+    m = max(c)
+    if m < 45:
+        return None  # black outlines are LEDs off
+    return tuple(min(255, round(v * 140 / m)) for v in c) if m < 140 else c  # dark navy or purple: lift it
+
+
+def shrink(img, size, method='smooth8'):
+    """Logo -> size x size LED art, by one of several methods (compare them with docs/logo-options.png):
+    smooth8: smooth resize, 8 colors. smooth16: smooth resize, 16 colors (keeps whites apart from golds).
+    average: smooth resize, every pixel its true averaged color. majority: each LED takes the most common
+    color under it in the full-size logo (crisp edges, real colors, nothing blended)."""
+    src, (tw, th) = _fit_canvas(img, size)
     out = Image.new('RGB', (size, size))
-    for y in range(size):
-        for x in range(size):
-            if not alpha.getpixel((x, y)):
-                continue
-            c = q.getpixel((x, y))
-            m = max(c)
-            if m < 45:
-                continue  # black outlines are LEDs off
-            if m < 140:  # dark navy or purple: lift it so it shows
-                c = tuple(min(255, round(v * 140 / m)) for v in c)
-            out.putpixel((x, y), c)
+    ox, oy = (size - tw) // 2, (size - th) // 2
+    if method == 'majority':
+        sx, sy = src.width / tw, src.height / th
+        for ty in range(th):
+            for tx in range(tw):
+                block = src.crop((int(tx * sx), int(ty * sy), max(int(tx * sx) + 1, int((tx + 1) * sx)),
+                                  max(int(ty * sy) + 1, int((ty + 1) * sy))))
+                pixels = [p for p in block.getdata()]
+                solid = [p[:3] for p in pixels if p[3] >= 110]
+                if len(solid) * 2 < len(pixels):
+                    continue
+                buckets = {}
+                for c in solid:  # group near-identical colors (anti-aliasing) before voting
+                    buckets.setdefault(tuple(v // 24 for v in c), []).append(c)
+                winner = max(buckets.values(), key=len)
+                c = _lift(tuple(sum(ch) // len(winner) for ch in zip(*winner)))
+                if c:
+                    out.putpixel((ox + tx, oy + ty), c)
+        return out
+    small = src.resize((tw, th), Image.LANCZOS)
+    alpha = small.split()[3].point(lambda a: 255 if a >= 110 else 0)
+    rgb = Image.new('RGB', (tw, th))
+    rgb.paste(small.convert('RGB'), mask=alpha)
+    if method in ('smooth8', 'smooth16'):
+        rgb = rgb.quantize(colors=8 if method == 'smooth8' else 16, method=Image.Quantize.MEDIANCUT).convert('RGB')
+    for y in range(th):
+        for x in range(tw):
+            if alpha.getpixel((x, y)):
+                c = _lift(rgb.getpixel((x, y)))
+                if c:
+                    out.putpixel((ox + x, oy + y), c)
     return out
+
+
+METHOD = 'smooth8'  # Matt picks from docs/logo-options.png
 
 
 def _fetch(key, url, size, path):
@@ -60,7 +92,7 @@ def _fetch(key, url, size, path):
         if raw.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix('.tmp')
-            shrink(Image.open(raw), size).save(tmp, 'PNG')
+            shrink(Image.open(raw), size, METHOD).save(tmp, 'PNG')
             tmp.replace(path)  # atomic: readers never see half a file
     except Exception as e:
         log.warning('logo %s failed: %s', key, e)

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import requests
-from PIL import Image, ImageDraw, ImageStat
+from PIL import Image, ImageDraw, ImageFilter, ImageStat
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
@@ -143,7 +143,7 @@ MARK = (1, 2, 3)  # temporary background marker
 def background_mask(img):
     """Background pixels: flood-filled in from every edge point that matches the edge color (black, or a light
     canvas Gemini sometimes adds). Returns (mask image, whether the background was light)."""
-    work = img.convert('RGB').copy()
+    work = img.convert('RGB').filter(ImageFilter.MedianFilter(7))  # erases thin grid lines, keeps chunky art pixels
     w, h = work.size
     edge = [work.getpixel((x, y)) for x in range(0, w, 8) for y in (0, h - 1)] + \
            [work.getpixel((x, y)) for y in range(0, h, 8) for x in (0, w - 1)]
@@ -166,6 +166,8 @@ def extract(img, cols, rows, bottom=True):
     Each target pixel is the most common palette color among the art pixels it covers; mostly-background
     blocks become black."""
     img = img.convert('RGB')
+    bw, bh = img.size  # trim 3% all round: Gemini sometimes frames the canvas with a thick line
+    img = img.crop((round(bw * .03), round(bh * .03), round(bw * .97), round(bh * .97)))
     if max(img.size) > 512:
         img = img.resize((round(img.width * 512 / max(img.size)), round(img.height * 512 / max(img.size))), Image.NEAREST)
     mask, _ = background_mask(img)
@@ -188,11 +190,16 @@ def extract(img, cols, rows, bottom=True):
             if len(pixels) * 2 < (x1 - x0) * (y1 - y0):
                 continue  # mostly background
             snapped = [nearest(p) for p in pixels]  # most common real color: keeps edges and true colors
-            out.putpixel((ox + tx, oy + ty), max(set(snapped), key=snapped.count))
+            out.putpixel((ox + tx, oy + ty), max(set(snapped), key=snapped.count))  # outline-heavy blocks go dark
     return out
 
 
+DARK = 70  # Gemini outlines in near-black; on LEDs that reads as mud, so it becomes off (black)
+
+
 def nearest(c, palette=PALETTE):
+    if max(c) < DARK:
+        return (0, 0, 0)
     return min(palette, key=lambda p: sum((a - b) ** 2 for a, b in zip(p, c)))
 
 
@@ -212,7 +219,7 @@ def snap_palette(img, palette=PALETTE, max_colors=12):
     Then merge the least-used colors into their nearest neighbors until at most max_colors remain."""
     near = lambda c, options: min(options, key=lambda p: sum((a - b) ** 2 for a, b in zip(p, c)))
     out = img.copy()
-    out.putdata([(0, 0, 0) if max(c) < 40 else near(c, palette) for c in img.getdata()])
+    out.putdata([(0, 0, 0) if max(c) < DARK else near(c, palette) for c in img.getdata()])
     counts = {}
     for c in out.getdata():
         if c != (0, 0, 0):
@@ -361,7 +368,16 @@ def _aspect(cols, rows):
 BUSY = (429, 500, 503)  # overloaded or rate limited: wait and try again
 
 
+def canvas(cols, rows):
+    """A plain black canvas in the grid's proportions: models follow a canvas better than a sentence."""
+    scale = 1024 // max(cols, rows)
+    return Image.new('RGB', (cols * scale, rows * scale))
+
+
 def gemini_image(model, prompt, images, cols, rows):
+    prompt = ('The FIRST attached image is your blank canvas: draw directly on it and keep it pure black around '
+              'the art.\n\n' + prompt)
+    images = [canvas(cols, rows)] + list(images)
     body = {'contents': [{'parts': [{'text': prompt}] + [_png_part(i) for i in images]}],
             'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': _aspect(cols, rows)}}}
     for wait in (10, 30, 60, 120, None):
@@ -475,7 +491,7 @@ def _generate(asset_id, note, model):
                         prompt = f'{MASTER_PROMPT}\n\n{brief(asset, text, note)}'
                         images = refs + extra_refs
                     else:  # animation frames are edits of the previous frame, so nothing shifts
-                        prompt = (f'{MASTER_PROMPT}\n\nEdit the FIRST attached image, the previous animation frame. '
+                        prompt = (f'{MASTER_PROMPT}\n\nEdit the SECOND attached image, the previous animation frame, and draw the result on the canvas. '
                                   f'Change it to: {text}. Change only that; keep the size, position, colors and '
                                   f'every other pixel the same.\n\n{brief(asset, text, note)}')
                         images = [upscale(frames[-1])] + refs
@@ -517,6 +533,124 @@ def generate(asset_id, note=''):
             return
 
 
+# ---------- Options: several independent drawings to choose from, each shown in use ----------
+
+def preview(frame, asset):
+    """The sprite at its real LED size in a mock 64x64 scene (ground line, score bug, a caption), so it can
+    be judged the way it will be seen, not blown up."""
+    from .font import draw_text, text_width
+    scene = Image.new('RGB', (64, 64))
+    d = ImageDraw.Draw(scene)
+    draw_text(scene, (2, 2), 'MIN 21', (190, 150, 255))
+    draw_text(scene, (62 - text_width('GB 17'), 2), 'GB 17', (120, 220, 90))
+    caption = 'TOUCHDOWN' if 'side' in asset.title.lower() or asset.base == 'base_side' else 'GOAL!'
+    draw_text(scene, ((64 - text_width(caption)) // 2, 10), caption, (255, 210, 74))
+    d.line([(2, 58), (61, 58)], fill=(60, 170, 70))
+    x = (64 - frame.width) // 2
+    mask = frame.convert('L').point(lambda v: 255 if v else 0)
+    scene.paste(frame, (x, 58 - frame.height), mask)
+    return scene
+
+
+def _option(asset, grid, note, models, refs, extra, out_dir):
+    """One independent drawing of the asset (its first frame, or the whole sheet) at one grid size."""
+    a = Asset(**{**asset.__dict__, 'grid': grid})
+    w, h = grid
+    prompt = f'{MASTER_PROMPT}\n\n{brief(a, a.frames[0], note)}'
+    for model in models:
+        try:
+            if a.kind == 'sheet':
+                cols = len(a.frames) * (w + 1) - 1
+                raw = gemini_image(model, prompt, refs + extra, cols, h)
+                cleaned = [clean(piece, w, h, bottom=False) for piece in split_sheet(raw, a)]
+                frames = [f for f, _, _ in cleaned]
+                notes = sorted({n for _, ns, bad in cleaned for n in ns + bad})
+            else:
+                raw = gemini_image(model, prompt, refs + extra, w, h)
+                frame, ns, bad = clean(raw, w, h, bottom=not a.moves)
+                frames, notes = [frame], ns + bad
+            break
+        except RuntimeError as e:
+            if not any(f'Gemini {code}' in str(e) for code in BUSY) or model == models[-1]:
+                log.warning('option for %s failed: %s', asset.id, e)
+                return None
+    out_dir.mkdir(parents=True, exist_ok=True)
+    raw.save(out_dir / 'raw.png')
+    files = []
+    for i, f in enumerate(frames):
+        f.save(out_dir / f'{i}.png')
+        files.append(str((out_dir / f'{i}.png').relative_to(ROOT)))
+    preview(frames[0], a).save(out_dir / 'preview.png')
+    return {'grid': list(grid), 'files': files, 'preview': str((out_dir / 'preview.png').relative_to(ROOT)),
+            'checks': (check(frames, a) or ['passed']) + notes, 'model': model}
+
+
+def reclean(asset_id):
+    """Re-run the cleanup on saved raw drawings (after the cleanup improves); no new Gemini calls."""
+    asset = next(a for a in ASSET_LIST if a.id == asset_id)
+    rec = manifest()[asset_id]
+    for o in rec.get('options', []):
+        a = Asset(**{**asset.__dict__, 'grid': tuple(o['grid'])})
+        folder = ROOT / Path(o['files'][0]).parent
+        raw = Image.open(folder / 'raw.png')
+        if a.kind == 'sheet':
+            cleaned = [clean(piece, *a.grid, bottom=False) for piece in split_sheet(raw, a)]
+        else:
+            cleaned = [clean(raw, *a.grid, bottom=not a.moves)]
+        frames = [f for f, _, _ in cleaned]
+        for f, path in zip(frames, o['files']):
+            f.save(ROOT / path)
+        preview(frames[0], a).save(ROOT / o['preview'])
+        o['checks'] = (check(frames, a) or ['passed']) + sorted({n for _, ns, bad in cleaned for n in ns + bad})
+    _update(asset_id, options=rec['options'])
+
+
+def bigger(grid):
+    """A second, larger size to compare against the spec's (12x16 -> 20x28)."""
+    w, h = grid
+    return (round(w * 5 / 3), round(h * 7 / 4))
+
+
+def generate_options(asset_id, count=3, both_sizes=False, note=''):
+    """Several independent drawings at the spec's grid size (and a bigger one) for Matt to choose from."""
+    from concurrent.futures import ThreadPoolExecutor
+    asset = next(a for a in ASSET_LIST if a.id == asset_id)
+    version = manifest().get(asset_id, {}).get('version', 0) + 1
+    _update(asset_id, status='generating', title=asset.title, version=version, error=None)
+    try:
+        models = image_models()
+        fallback = next((m for m in models if 'pro' not in m), None)
+        models = [models[0]] + ([fallback] if fallback and fallback != models[0] else [])
+        refs, extra = references(asset)
+        grids = [asset.grid] + ([bigger(asset.grid)] if both_sizes else [])
+        jobs = [(g, k) for g in grids for k in range(count)]
+        out = CANDIDATES / asset_id / f'v{version}'
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda job: _option(asset, job[0], note, models, refs, extra,
+                                                        out / f'{job[0][0]}x{job[0][1]}-{job[1] + 1}'), jobs))
+        options = [r for r in results if r]
+        if not options:
+            raise RuntimeError('every option failed; see the log')
+        _update(asset_id, status='choose', options=options, candidate=[], checks=[],
+                generated=time.strftime('%Y-%m-%d %H:%M'))
+    except Exception as e:
+        log.warning('options for %s failed: %s', asset_id, e)
+        _update(asset_id, status='error', error=str(e)[:300])
+
+
+def choose(asset_id, index):
+    """Matt picked an option: it becomes the approved art (single-frame assets and sheets)."""
+    rec = manifest()[asset_id]
+    option = rec['options'][index]
+    _update(asset_id, candidate=option['files'], grid=option['grid'], model=option['model'], chosen=index)
+    approve(asset_id)
+
+
+def options_in_background(asset_id, count=3, both_sizes=False, note=''):
+    threading.Thread(target=generate_options, args=(asset_id, count, both_sizes, note), name=f'options-{asset_id}',
+                     daemon=True).start()
+
+
 def approve(asset_id):
     """Copy the candidate's frames to the paths slides load, and record them as the approved version."""
     asset = next(a for a in ASSET_LIST if a.id == asset_id)
@@ -545,7 +679,8 @@ def status():
     return [{'id': a.id, 'title': a.title, 'grid': a.grid, 'frames': a.frames, 'base': a.base,
              'status': m.get(a.id, {}).get('status', 'not made'), 'candidate': m.get(a.id, {}).get('candidate', []),
              'checks': m.get(a.id, {}).get('checks', []), 'error': m.get(a.id, {}).get('error'),
-             'version': m.get(a.id, {}).get('version', 0)} for a in ASSET_LIST]
+             'version': m.get(a.id, {}).get('version', 0), 'options': m.get(a.id, {}).get('options', []),
+             'single': a.kind == 'sheet' or len(a.frames) == 1} for a in ASSET_LIST]
 
 
 def generate_in_background(asset_id, note=''):

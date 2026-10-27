@@ -335,6 +335,18 @@ class Engine:
                 if body.get('id') not in {a.id for a in factory.ASSET_LIST}:
                     raise ValueError('no such asset')
                 factory.generate_in_background(body['id'], str(body.get('note', ''))[:300])
+            elif do == 'asset_options':
+                if factory.ready():
+                    raise ValueError('the factory needs ' + ' and '.join(factory.ready()))
+                if body.get('id') not in {a.id for a in factory.ASSET_LIST}:
+                    raise ValueError('no such asset')
+                factory.options_in_background(body['id'], 3, bool(body.get('both_sizes')), str(body.get('note', ''))[:300])
+            elif do == 'asset_choose':
+                options = factory.manifest().get(body.get('id'), {}).get('options') or []
+                if not isinstance(body.get('index'), int) or not 0 <= body['index'] < len(options):
+                    raise ValueError('no such option')
+                factory.choose(body['id'], body['index'])
+                slides.asset.cache_clear()
             elif do == 'asset_approve':
                 if factory.manifest().get(body.get('id'), {}).get('status') != 'review':
                     raise ValueError('nothing to approve yet')
