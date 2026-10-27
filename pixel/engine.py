@@ -12,8 +12,10 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from .feeds import SAMPLE_GAMES
-from .slides import LIVE, SLIDES, blank, place, stale_frame
+from . import recorder
+from .feeds import SAMPLE_GAMES, GameFeed
+from .font import text_width
+from .slides import LIVE, SLIDES, W, blank, draw_ticker, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -138,9 +140,10 @@ class Output:
         self.pixoo = Pixoo(ip or '127.0.0.1', simulated=self.simulated,
                            simulation_config=SimulatorConfiguration(6))
         self.last_bytes = self.last_push = None
-        self.brightness = self.screen_on = None
+        self.brightness = self.screen_on = self.ticker_text = None
 
-    def show(self, img, screen_on, brightness):
+    def show(self, img, view, screen_on, brightness, ticker):
+        """img: the frame for the device. view: the same frame with the ticker text drawn in, for the simulator."""
         try:
             if screen_on != self.screen_on:
                 self.pixoo.set_screen(screen_on)
@@ -150,17 +153,30 @@ class Output:
                 self.brightness = brightness
             raw = img.tobytes()
             if self.simulated:  # push every tick so the Tk window stays responsive
-                self._push(img if screen_on else blank())
+                self._push(view if screen_on else blank())
+                return
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 1:
                 self._push(img)
                 self.last_bytes, self.last_push = raw, time.monotonic()
+                self.ticker_text = None  # assume a new picture clears the device's text; resend it
+            if ticker != self.ticker_text:
+                self._ticker(ticker)
+                self.ticker_text = ticker
         except requests.RequestException as e:
             log.warning('pixoo push failed: %s', e)
-            self.screen_on = self.brightness = self.last_bytes = None  # resend everything on reconnect
+            self.screen_on = self.brightness = self.last_bytes = self.ticker_text = None  # resend all on reconnect
 
     def _push(self, img):
         self.pixoo.draw_image(img)
         self.pixoo.push()
+
+    def _ticker(self, text):
+        # ponytail: font id, speed and whether a new picture clears the text are unverified until the Pixoo arrives
+        if text:
+            self.pixoo.send_text(text, xy=(2, 56), color=(255, 255, 255), identifier=1, font=2, width=60,
+                                 movement_speed=60)
+        else:
+            requests.post(f'http://{self.pixoo.ip_address}/post', json={'Command': 'Draw/ClearHttpText'}, timeout=5)
 
 
 class Engine:
@@ -168,9 +184,11 @@ class Engine:
         self.feeds, self.settings = feeds, settings
         self.scheduler = Scheduler()
         self.time_offset = timedelta()  # test mode: pretend it's another time
-        self.slide, self.frame, self.quiet = None, blank(), False
+        self.slide, self.frame, self.view, self.quiet = None, blank(), blank(), False
+        self.ticker, self.ticker_offset = '', 0
         self.lock = threading.Lock()
         self._png = None
+        self._replay = None  # (feed name, recording) while test mode replays a game
 
     def now(self):
         return datetime.now(TZ) + self.time_offset
@@ -186,9 +204,19 @@ class Engine:
             else:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
-            if img.tobytes() != self.frame.tobytes():
-                self.frame, self._png = img, None
-            return self.frame
+            self.ticker = '' if self.quiet else self.ticker_text()
+            self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
+            # the device gets the divider only (it scrolls the text itself); the simulator and console get both
+            self.frame = draw_ticker(img.copy(), '', 0) if self.ticker else img
+            view = draw_ticker(img.copy(), self.ticker, self.ticker_offset) if self.ticker else img
+            if view.tobytes() != self.view.tobytes():
+                self.view, self._png = view, None
+            return self.frame, self.view
+
+    def ticker_text(self):
+        """While any followed game is live, the ticker scrolls the other games' scores."""
+        live = [f.data for f in self.feeds.values() if isinstance(f, GameFeed) and f.data and f.data['state'] == 'in']
+        return '   '.join(dict.fromkeys(item for g in live for item in g['ticker']))
 
     @property
     def screen_on(self):
@@ -197,7 +225,7 @@ class Engine:
     def png(self):
         if self._png is None:
             buf = io.BytesIO()
-            self.frame.save(buf, 'PNG')
+            self.view.save(buf, 'PNG')
             self._png = buf.getvalue()
         return self._png
 
@@ -209,6 +237,7 @@ class Engine:
             'now': self.now().isoformat(timespec='seconds'),
             'time_offset': self.time_offset.total_seconds(),
             'samples': any(f.test_data is not None for f in self.feeds.values()),
+            'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
         }
@@ -236,7 +265,38 @@ class Engine:
                 for name, game in SAMPLE_GAMES.items():
                     self.feeds[name].test_data = game
             elif do == 'clear_samples':
+                self._replay = None
                 for f in self.feeds.values():
                     f.test_data = None
+            elif do == 'replay':
+                self.start_replay(body['file'], float(body.get('speed', 10)))
             else:
                 raise ValueError(f'unknown action {do}')
+
+    def recordings(self):
+        return sorted((str(p.relative_to(recorder.RECORDINGS)) for p in recorder.RECORDINGS.glob('*/*.jsonl.gz')),
+                      reverse=True)
+
+    def start_replay(self, file, speed):
+        """Play a recorded game back through its feed's parser at `speed` times real time."""
+        path = (recorder.RECORDINGS / file).resolve()
+        if not path.is_relative_to(recorder.RECORDINGS.resolve()) or not path.exists():
+            raise ValueError('no such recording')
+        feed = next((f for f in self.feeds.values() if isinstance(f, GameFeed) and f.folder == path.parent.name), None)
+        if not feed or not 1 <= speed <= 120:
+            raise ValueError('cannot replay that')
+        polls = recorder.read(path)
+        token = self._replay = (feed.name, file, speed)
+
+        def run():
+            start, t0 = time.monotonic(), polls[0]['t']
+            for poll in polls:
+                wait = (poll['t'] - t0) / speed - (time.monotonic() - start)
+                if wait > 0:
+                    time.sleep(wait)
+                if self._replay is not token:
+                    return
+                feed.test_data = feed.parse(poll['raw'])
+            log.info('replay of %s finished', file)
+
+        threading.Thread(target=run, name='replay', daemon=True).start()

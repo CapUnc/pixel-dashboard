@@ -69,8 +69,13 @@ assert sched.frame(ctx)[0] == 'a'
 
 # Team colors: dark main colors are swapped for a bright alternate or brightened
 from pixel.slides import team_color, period_label
-assert team_color(['860038', 'bc945c']) == (200, 157, 98)  # Cavs wine -> gold
+from pixel.slides import team_colors
+assert team_color(['4f2683', 'ffc62f']) == (121, 58, 200)  # Vikings purple stays purple, brightened
+assert team_color(['000000', 'a5acaf'])[0] > 150 and team_color(['021018', 'eb0028'])[0] >= 200  # LV silver, HOU red
 assert max(team_color(['0c2340', '000000'])) >= 200  # navy with black alternate -> brightened
+dal, phi = {'colors': ['002a5c', 'b0b7bc']}, {'colors': ['06424d', '000000']}
+lc, rc = team_colors(dal, phi)
+assert sum(abs(a - b) for a, b in zip(lc, rc)) >= 120 or rc == team_color(phi['colors'])  # look-alikes split if possible
 assert period_label({'period': 3, 'clock': '4:12', 'detail': '4:12 - 3rd'}) == 'Q3 4:12'
 assert period_label({'period': 2, 'clock': '0.0', 'detail': 'Halftime'}) == 'HALF'
 assert period_label({'period': 6, 'clock': '1:02', 'detail': '1:02 - 2OT'}) == '2OT 1:02'
@@ -82,9 +87,11 @@ wide_day = {'high': -15, 'low': -28, 'cond': 'very_cold', 'pop': 100}
 weather = {'temp': -22, 'feels': -40, 'wind_mph': 25, 'wind_dir': 'NW', 'cond': 'heavy_snow', 'high': -15,
            'low': -28, 'pop': 100, 'snow_in': 12.5,
            'days': [dict(wide_day, date=date(2026, 1, d)) for d in (14, 15, 16)]}
-game = dict(SAMPLE_GAMES['wolves'], teams=[dict(t, score=118) for t in SAMPLE_GAMES['wolves']['teams']])
+wolves, vikings = SAMPLE_GAMES['wolves'], SAMPLE_GAMES['vikings']
+wide = lambda g, n: dict(g, left=dict(g['left'], score=n), right=dict(g['right'], score=n))
 ctx = SimpleNamespace(now=datetime(2026, 1, 14, 12, 45, tzinfo=TZ),
-                      feeds={'weather': SimpleNamespace(data=weather), 'wolves': SimpleNamespace(data=game)})
+                      feeds={'weather': SimpleNamespace(data=weather), 'wolves': SimpleNamespace(data=wide(wolves, 118)),
+                             'vikings': SimpleNamespace(data=dict(wide(vikings, 48), red_zone=True, goal=True))})
 for name, (fn, _) in SLIDES.items():
     img = place(fn(ctx))
     border = [img.getpixel((x, y)) for x in range(64) for y in range(64) if min(x, y, 63 - x, 63 - y) < 2]
@@ -92,11 +99,24 @@ for name, (fn, _) in SLIDES.items():
 
 # Win chance: newest play by sequence (ESPN's list can be out of order), dropped when the feed lags the scoreboard
 from pixel.feeds import current_win_prob
-play = lambda i, seq, per, clk: {'id': i, 'sequenceNumber': str(seq), 'period': {'number': per}, 'clock': {'displayValue': clk}}
+play = lambda i, seq, per, clk, home=118, away=121: {'id': i, 'sequenceNumber': str(seq), 'period': {'number': per},
+                                                    'clock': {'displayValue': clk}, 'homeScore': home, 'awayScore': away}
 summary = {'plays': [play('a', 1, 4, '0.0'), play('b', 3, 5, '3:20'), play('c', 2, 5, '5:00')],
            'winprobability': [{'playId': 'a', 'homeWinPercentage': .5}, {'playId': 'b', 'homeWinPercentage': .76},
                               {'playId': 'c', 'homeWinPercentage': .999}]}
-assert current_win_prob(summary, 5, '3:14') == .76  # newest play, not the last list entry
+assert current_win_prob(summary, 5, '3:14', 118, 121) == .76  # newest play, not the last list entry
+assert current_win_prob(summary, 5, '3:14', 120, 121) is None  # free throws since: the chance is out of date
 stuck = {'plays': summary['plays'][:1] + [play('c', 2, 5, '5:00')], 'winprobability': summary['winprobability']}
-assert current_win_prob(stuck, 5, '3:14') is None  # OT plays stuck at 5:00 while the real clock says 3:14
+assert current_win_prob(stuck, 5, '3:14', 118, 121) is None  # OT plays stuck at 5:00 while the real clock says 3:14
+
+# Football situation: ball position from the left team's goal line, either side of midfield
+from pixel.feeds import football_situation
+L, R = {'id': '16', 'abbr': 'MIN'}, {'id': '9', 'abbr': 'GB'}
+sit = {'possession': '16', 'down': 2, 'distance': 7, 'possessionText': 'GB 34', 'shortDownDistanceText': '2nd & 7'}
+assert football_situation(sit, L, R) == {'possession': 'left', 'down': 2, 'distance': 7, 'goal': False,
+                                         'spot': 'GB 34', 'ball': 66, 'red_zone': False}
+sit = dict(sit, possession='9', possessionText='GB 20', shortDownDistanceText='3rd & Goal', isRedZone=True)
+assert football_situation(sit, L, R)['ball'] == 80 and football_situation(sit, L, R)['goal']
+assert football_situation(dict(sit, possessionText='MIN 8'), L, R)['ball'] == 8
+assert football_situation({'possession': '16'}, L, R) == {'possession': 'left', 'down': None}  # kickoff, no down yet
 print('ok')

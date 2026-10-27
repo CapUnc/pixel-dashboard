@@ -165,16 +165,31 @@ def _lum(rgb):
     return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255
 
 
+def _brighten(rgb):
+    m = max(rgb) or 1
+    return tuple(min(255, round(v * 200 / m)) for v in rgb) if m < 200 else rgb
+
+
+def _usable(rgb):
+    return max(rgb) - min(rgb) > 40 or _lum(rgb) > 0.5  # has a hue to brighten, or is already light (silver)
+
+
 def team_color(colors):
-    """Black is an LED turned off: use the alternate when the main color is too dark, then brighten."""
+    """Black is an LED turned off: brighten the team's main color, keeping its hue. Near-black or gray mains
+    (Raiders, Texans navy) fall back to the alternate."""
     rgbs = [_rgb(c) for c in colors if c and len(c) == 6]
-    if not rgbs:
-        return WHITE
-    pick = rgbs[0]
-    if _lum(pick) < 0.3 and len(rgbs) > 1 and _lum(rgbs[1]) >= 0.3 and max(rgbs[1]) - min(rgbs[1]) > 40:
-        pick = rgbs[1]  # a bright, non-gray alternate
-    m = max(pick) or 1
-    return tuple(min(255, round(v * 200 / m)) for v in pick) if m < 200 else pick
+    pick = next((c for c in rgbs if _usable(c)), None)
+    return _brighten(pick) if pick else WHITE
+
+
+def team_colors(left, right):
+    """Both teams' colors, using the right team's alternate when the two would look alike (DAL and PHI blues)."""
+    lc, rc = team_color(left['colors']), team_color(right['colors'])
+    if sum(abs(a - b) for a, b in zip(lc, rc)) < 120:
+        alts = [_brighten(c) for c in map(_rgb, filter(None, right['colors'][1:])) if _usable(c)]
+        if alts and sum(abs(a - b) for a, b in zip(lc, alts[0])) >= 120:
+            rc = alts[0]
+    return lc, rc
 
 
 def period_label(game):
@@ -188,48 +203,102 @@ def period_label(game):
     return f"{q} {game['clock']}"
 
 
-def live_basketball(feed_name, ours):
+ORDINAL = {1: '1ST', 2: '2ND', 3: '3RD', 4: '4TH'}
+
+
+def field_strip(img, d, game, left_c, right_c, y, flash):
+    """Mini field: end zones in team colors, blue line of scrimmage, yellow first-down line.
+    The end zone being attacked flashes red in the red zone."""
+    zone, field = 5, W - 10  # 50px of field: 1px = 2 yards
+    attacking_right = game['possession'] == 'left'
+    lz = RED if game['red_zone'] and not attacking_right and flash else left_c
+    rz = RED if game['red_zone'] and attacking_right and flash else right_c
+    d.rectangle([0, y, zone - 1, y + 4], fill=lz)
+    d.rectangle([W - zone, y, W - 1, y + 4], fill=rz)
+    d.rectangle([zone, y + 2, W - zone - 1, y + 2], fill=GRAY)  # the field itself, a thin line
+    x = lambda yards: zone + min(field - 1, max(0, round(yards * field / 100)))
+    if not game['goal'] and game['distance']:
+        first = game['ball'] + (game['distance'] if attacking_right else -game['distance'])
+        d.rectangle([x(first), y, x(first), y + 4], fill=YELLOW)
+    d.rectangle([x(game['ball']), y, x(game['ball']), y + 4], fill=BLUE)
+
+
+def possession_arrow(d, x, y, color, pointing_left):
+    """Small triangle pointing at the team with the ball."""
+    for i in range(3):
+        col = x + (i if pointing_left else 2 - i)
+        d.line([(col, y + 2 - i), (col, y + 2 + i)], color)
+
+
+def live_game(feed_name):
+    """Live game slide for football or basketball: big scores, clock, sport detail, win-chance bar."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if not game or game['state'] != 'in':
             return None
-        us = next(t for t in game['teams'] if t['abbr'] == ours)
-        them = next(t for t in game['teams'] if t['abbr'] != ours)
-        us_c, them_c = team_color(us['colors']), team_color(them['colors'])
+        left, right = game['left'], game['right']
+        lc, rc = team_colors(left, right)
         img = new()
         d = ImageDraw.Draw(img)
-        draw_text(img, (0, 0), us['abbr'], us_c)
-        draw_right(img, W - 1, 0, them['abbr'], them_c)
-        icon = asset('sport/basketball')
+        draw_text(img, (0, 0), left['abbr'], lc)
+        draw_right(img, W - 1, 0, right['abbr'], rc)
+        if game.get('possession'):
+            ax = text_width(left['abbr']) + 2 if game['possession'] == 'left' else W - text_width(right['abbr']) - 6
+            possession_arrow(d, ax, 0, YELLOW, game['possession'] == 'left')
+        icon = asset(f"sport/{game['sport']}")
         if icon:
-            paste(img, icon, ((W - 16) // 2, 0))
-        y = 16 if icon else 8
-        draw_text(img, (0, y), str(us['score']), WHITE, 3)
-        draw_right(img, W - 1, y, str(them['score']), WHITE, 3)
-        row = y + 19
-        draw_centered(img, row, period_label(game), YELLOW)
+            paste(img, icon, ((W - 16) // 2, 7))
+        draw_text(img, (0, 8), str(left['score']), WHITE, 3)
+        draw_right(img, W - 1, 8, str(right['score']), WHITE, 3)
 
-        if game['home_win'] is not None:  # win-chance bar, our share from the left
-            ours_win = game['home_win'] if us['home'] else 1 - game['home_win']
-            pct = round(ours_win * 100)
-            draw_text(img, (0, row), f'{pct}%', us_c)
-            draw_right(img, W - 1, row, f'{100 - pct}%', them_c)
-            split = round(W * ours_win)
+        row = 27
+        draw_centered(img, row, period_label(game), YELLOW)
+        if game['home_win'] is not None:
+            left_win = game['home_win'] if left['home'] else 1 - game['home_win']
+            pct = round(left_win * 100)
+            draw_text(img, (0, row), f'{pct}%', lc)
+            draw_right(img, W - 1, row, f'{100 - pct}%', rc)
+
+        bar_y = row + 8
+        if game['sport'] == 'football' and game.get('down'):
+            down = f"{ORDINAL.get(game['down'], '')} {'GOAL' if game['goal'] else game['distance']}"
+            draw_text(img, (0, row + 7), down, WHITE)
+            draw_right(img, W - 1, row + 7, game['spot'], GRAY)
+            field_strip(img, d, game, lc, rc, row + 14, flash=ctx.now.second % 2 == 0)
+            bar_y = row + 21
+        if game['home_win'] is not None:  # win-chance bar, left team's share from the left
+            split = round(W * left_win)
             if split > 0:
-                d.rectangle([0, row + 8, split - 1, row + 10], fill=us_c)
+                d.rectangle([0, bar_y, split - 1, bar_y + 1], fill=lc)
             if split < W:
-                d.rectangle([split, row + 8, W - 1, row + 10], fill=them_c)
+                d.rectangle([split, bar_y, W - 1, bar_y + 1], fill=rc)
         return img
     return slide
+
+
+TICKER_Y = CONTENT_H  # divider row; text sits 2 rows below
+
+
+def draw_ticker(frame, text, offset):
+    """Bottom strip: gray divider, then scrolling text, all inside the 2-pixel border.
+    On the real Pixoo the text comes from its built-in scrolling text instead (see Output)."""
+    d = ImageDraw.Draw(frame)
+    d.line([(MARGIN, TICKER_Y), (SIZE - 1 - MARGIN, TICKER_Y)], fill=(90, 90, 90))
+    if text:
+        strip = Image.new('RGB', (W, 5))
+        draw_text(strip, (W - offset, 0), text, WHITE)
+        frame.paste(strip, (MARGIN, TICKER_Y + 2))
+    return frame
 
 
 SLIDES = {
     'clock': (big_clock, ()),
     'weather': (weather_now, ('weather',)),
     'forecast': (forecast, ('weather',)),
-    'wolves': (live_basketball('wolves', 'MIN'), ('wolves',)),
+    'vikings': (live_game('vikings'), ('vikings',)),
+    'wolves': (live_game('wolves'), ('wolves',)),
 }
-LIVE = {'wolves'}  # live-game slides get the live share of screen time while they have something to show
+LIVE = {'vikings', 'wolves'}  # live-game slides get the live share of screen time while they have something to show
 
 
 def stale_frame(img):

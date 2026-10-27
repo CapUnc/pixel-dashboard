@@ -34,8 +34,8 @@ def main():
     web.serve(engine, int(os.environ.get('CONSOLE_PORT', 8064)))
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
     while True:
-        frame = engine.tick()
-        out.show(frame, engine.screen_on, engine.settings['brightness'])
+        frame, view = engine.tick()
+        out.show(frame, view, engine.screen_on, engine.settings['brightness'], engine.ticker)
         time.sleep(0.25)
 
 

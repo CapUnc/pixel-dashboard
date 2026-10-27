@@ -101,8 +101,14 @@ nav a[aria-current=page]{color:var(--teal)}
       <label class="muted" for="fakeTime">Pretend it's</label>
       <input id="fakeTime" type="datetime-local" step="1">
       <div class="btns"><button type="button" class="btn" id="timeBtn">Set time</button><button type="button" class="btn" id="clearTimeBtn">Real time</button></div>
-      <label class="muted">Sample game data (for live slides when no game is on)</label>
+      <label class="muted">Sample game data (for live slides when no game is on). Real data also stops a replay.</label>
       <div class="btns"><button type="button" class="btn" id="sampleBtn">Load samples</button><button type="button" class="btn" id="clearSampleBtn">Real data</button></div>
+      <label class="muted" for="recording">Replay a recorded game</label>
+      <select id="recording"></select>
+      <div class="grid2">
+        <div><select id="speed" aria-label="Replay speed"><option value="1">1× (real time)</option><option value="10" selected>10×</option><option value="30">30×</option><option value="60">60×</option></select></div>
+        <div><button type="button" class="btn" id="replayBtn">Replay</button></div>
+      </div>
       <p class="muted" id="testStatus"></p>
     </section>
   </div>
@@ -117,7 +123,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live'};
 let state = null;
 
 function route() {
@@ -162,7 +168,7 @@ function render() {
   }).join('');
   const sel = $('#showSlide');
   if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${NAMES[n] || n}</option>`).join('');
-  $('#testStatus').textContent = (s.time_offset ? `Display clock: ${s.now.replace('T', ' ').slice(0, 16)}` : 'Display clock: real time') + (s.forced ? ` · showing ${NAMES[s.forced] || s.forced}` : '') + (s.samples ? ' · sample game data' : '');
+  $('#testStatus').textContent = (s.time_offset ? `Display clock: ${s.now.replace('T', ' ').slice(0, 16)}` : 'Display clock: real time') + (s.forced ? ` · showing ${NAMES[s.forced] || s.forced}` : '') + (s.replay ? ` · replaying ${s.replay.file.replace('.jsonl.gz', '')} at ${s.replay.speed}×` : s.samples ? ' · sample game data' : '');
 }
 
 $('#pin').onclick = () => act({do: state.pinned ? 'unpin' : 'pin'});
@@ -173,6 +179,10 @@ $('#timeBtn').onclick = () => $('#fakeTime').value && act({do: 'set_time', time:
 $('#clearTimeBtn').onclick = () => act({do: 'clear_time'});
 $('#sampleBtn').onclick = () => act({do: 'sample_games'});
 $('#clearSampleBtn').onclick = () => act({do: 'clear_samples'});
+$('#replayBtn').onclick = () => $('#recording').value && act({do: 'replay', file: $('#recording').value, speed: Number($('#speed').value)});
+fetch('/api/recordings').then(r => r.json()).then(list => {
+  $('#recording').innerHTML = list.length ? list.map(f => `<option value="${f}">${f.replace('.jsonl.gz', '').replace('/', ' · ')}</option>`).join('') : '<option value="">No recordings yet</option>';
+});
 document.querySelectorAll('[data-setting]').forEach(b => b.onclick = () => set({[b.dataset.setting]: !state.settings[b.dataset.setting]}));
 for (const id of ['brightness', 'live_share', 'seconds_per_slide']) $('#' + id).onchange = e => set({[id]: Number(e.target.value)});
 for (const id of ['quiet_off', 'quiet_on']) $('#' + id).onchange = e => e.target.value && set({[id]: e.target.value});

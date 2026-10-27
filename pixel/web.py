@@ -31,6 +31,8 @@ def serve(engine, port):
                 self._send(200, engine.png(), 'image/png')
             elif path == '/api/state':
                 self._send(200, engine.state())
+            elif path == '/api/recordings':
+                self._send(200, engine.recordings())
             else:
                 self._send(404, {'error': 'not found'})
 

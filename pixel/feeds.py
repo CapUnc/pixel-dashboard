@@ -5,12 +5,16 @@ import os
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
+
+from . import recorder
 
 log = logging.getLogger(__name__)
 
 LAT, LON = 44.7974, -93.5273  # Shakopee, MN
+CENTRAL = ZoneInfo('America/Chicago')
 
 
 class Feed:
@@ -201,10 +205,10 @@ def _clock_secs(clock):
     return int(minutes or 0) * 60 + float(secs or 0)
 
 
-def current_win_prob(summary, period, clock):
+def current_win_prob(summary, period, clock, home_score, away_score):
     """Home win chance for the newest play, or None when ESPN's play feed doesn't match the scoreboard.
     ESPN's list isn't always in play order, and live plays sometimes lag or carry the period's start
-    clock (seen in OT: every play stamped 5:00, which pinned the chance at 99.9%)."""
+    clock (seen in OT: every play stamped 5:00, which pinned the chance at 99.9%), or trail the score."""
     plays = {p['id']: p for p in summary.get('plays') or []}
     points = [(int(plays[w['playId']].get('sequenceNumber') or 0), w) for w in summary.get('winprobability') or []
               if w['playId'] in plays]
@@ -214,45 +218,123 @@ def current_win_prob(summary, period, clock):
     play = plays[newest['playId']]
     if play['period']['number'] != period or abs(_clock_secs(play['clock']['displayValue']) - _clock_secs(clock)) > 60:
         return None
+    if (play.get('homeScore'), play.get('awayScore')) != (home_score, away_score):
+        return None  # the chance was computed before the latest points; it describes a game state that's gone
     return newest['homeWinPercentage']
 
 
-def fetch_team_game(league, abbr):
-    """Today's game for one team from ESPN's scoreboard, plus win probability while it's live."""
-    for e in _get(f'{ESPN}/{league}/scoreboard')['events']:
-        comp = e['competitions'][0]
-        teams = [{'abbr': c['team']['abbreviation'], 'score': int(c.get('score') or 0),
-                  'colors': [c['team'].get('color'), c['team'].get('alternateColor')],
-                  'home': c['homeAway'] == 'home'} for c in comp['competitors']]
-        if abbr not in (t['abbr'] for t in teams):
+def _others(events, skip_id):
+    """Other games on the same scoreboard, for the ticker: "KC 10 DEN 7", finals marked F."""
+    out = []
+    for e in events:
+        state = e['status']['type']['state']
+        if e['id'] == skip_id or state == 'pre':
             continue
-        status = e['status']
-        game = {'id': e['id'], 'state': status['type']['state'], 'period': status.get('period') or 0,
-                'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
-                'teams': teams, 'home_win': None}
-        if game['state'] == 'in':
-            summary = _get(f"{ESPN}/{league}/summary?event={e['id']}")
-            game['home_win'] = current_win_prob(summary, game['period'], game['clock'])
+        away, home = sorted(e['competitions'][0]['competitors'], key=lambda c: c['homeAway'] != 'away')
+        score = f"{away['team']['abbreviation']} {away.get('score', 0)} {home['team']['abbreviation']} {home.get('score', 0)}"
+        out.append(score + (' F' if state == 'post' else ''))
+    return out
+
+
+def fetch_game_raw(league, abbr):
+    """Raw ESPN data for one team's game today: its scoreboard event, the trimmed summary while it's live,
+    and the other games' scores. This is exactly what gets recorded for replay."""
+    events = _get(f'{ESPN}/{league}/scoreboard')['events']
+    event = next((e for e in events if abbr in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors'])),
+                 None)
+    summary = None
+    if event and event['status']['type']['state'] == 'in':
+        summary = recorder.trim_summary(_get(f"{ESPN}/{league}/summary?event={event['id']}"))
+    return {'event': event, 'summary': summary, 'others': _others(events, event and event['id'])}
+
+
+def parse_game(raw, ours, sport):
+    """Everything the live slides need. Our team goes on the left; in other teams' games, away is left."""
+    if not raw or not raw.get('event'):
+        return {'state': None, 'ticker': (raw or {}).get('others', [])}
+    e = raw['event']
+    comp, status = e['competitions'][0], e['status']
+    teams = [{'abbr': c['team']['abbreviation'], 'id': c['id'], 'score': int(c.get('score') or 0),
+              'colors': [c['team'].get('color'), c['team'].get('alternateColor')],
+              'home': c['homeAway'] == 'home'} for c in comp['competitors']]
+    teams.sort(key=lambda t: (t['abbr'] != ours, t['home']))
+    left, right = teams
+    game = {'id': e['id'], 'sport': sport, 'state': status['type']['state'], 'period': status.get('period') or 0,
+            'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
+            'left': left, 'right': right, 'home_win': None, 'ticker': raw.get('others', [])}
+    if game['state'] != 'in':
         return game
-    return None
+    sit = comp.get('situation') or {}
+    if sport == 'football':
+        game['home_win'] = ((sit.get('lastPlay') or {}).get('probability') or {}).get('homeWinPercentage')
+        game.update(football_situation(sit, left, right))
+    elif raw.get('summary'):
+        home, away = (left, right) if left['home'] else (right, left)
+        game['home_win'] = current_win_prob(raw['summary'], game['period'], game['clock'], home['score'], away['score'])
+    return game
 
 
-def _game_poll(game):
-    return 15 if game and game['state'] == 'in' else 60
+def football_situation(sit, left, right):
+    """Down, distance, and ball position measured in yards from the left team's goal line (0-100)."""
+    poss = {left['id']: 'left', right['id']: 'right'}.get(sit.get('possession'))
+    if not poss or not sit.get('down'):
+        return {'possession': poss, 'down': None}
+    side, _, yards = (sit.get('possessionText') or '50').rpartition(' ')
+    yards = int(yards)
+    ball = yards if side == left['abbr'] else 100 - yards if side == right['abbr'] else 50
+    goal = 'Goal' in (sit.get('shortDownDistanceText') or '')
+    return {'possession': poss, 'down': sit['down'], 'distance': sit.get('distance'), 'goal': goal,
+            'spot': sit.get('possessionText') or '', 'ball': ball, 'red_zone': bool(sit.get('isRedZone'))}
 
 
-# Test mode sample: a close Wolves game late in the 3rd
+def recording_path(folder, event):
+    day = datetime.fromisoformat(event['date'].replace('Z', '+00:00')).astimezone(CENTRAL).date()
+    return recorder.RECORDINGS / folder / f"{day}-{event['shortName'].replace(' ', '').replace('@', '-at-')}.jsonl.gz"
+
+
+class GameFeed(Feed):
+    """One team's game today. Every poll while it's live (and the first one after) is recorded for replay."""
+
+    def __init__(self, name, league, abbr, sport):
+        self.league, self.abbr, self.sport = league, abbr, sport
+        self.folder = league.split('/')[-1]
+        self._last_state = None
+        super().__init__(name, self._poll, lambda g: 15 if g and g['state'] == 'in' else 60, stale_after=180)
+
+    def _poll(self):
+        raw = fetch_game_raw(self.league, self.abbr)
+        state = raw['event'] and raw['event']['status']['type']['state']
+        if state == 'in' or self._last_state == 'in':
+            recorder.append(recording_path(self.folder, raw['event']), raw)
+        self._last_state = state
+        return self.parse(raw)
+
+    def parse(self, raw):
+        return parse_game(raw, self.abbr, self.sport)
+
+
+def _team(abbr, score, colors, home, tid):
+    return {'abbr': abbr, 'id': tid, 'score': score, 'colors': colors, 'home': home}
+
+
+# Test mode samples
 SAMPLE_GAMES = {
-    'wolves': {'id': 'sample', 'state': 'in', 'period': 3, 'clock': '4:12', 'detail': '4:12 - 3rd',
-               'home_win': 0.38, 'teams': [
-                   {'abbr': 'CLE', 'score': 87, 'colors': ['860038', 'bc945c'], 'home': True},
-                   {'abbr': 'MIN', 'score': 91, 'colors': ['266092', '79bc43'], 'home': False}]},
+    'wolves': {'id': 'sample', 'sport': 'basketball', 'state': 'in', 'period': 3, 'clock': '4:12',
+               'detail': '4:12 - 3rd', 'home_win': 0.38, 'ticker': ['LAL 98 DEN 101', 'BOS 110 NY 104 F'],
+               'left': _team('MIN', 91, ['266092', '79bc43'], False, '16'),
+               'right': _team('CLE', 87, ['860038', 'bc945c'], True, '5')},
+    'vikings': {'id': 'sample', 'sport': 'football', 'state': 'in', 'period': 3, 'clock': '4:12',
+                'detail': '4:12 - 3rd', 'home_win': 0.41, 'ticker': ['KC 10 DEN 7', 'SEA 24 LAR 21 F'],
+                'left': _team('MIN', 21, ['4f2683', 'ffc62f'], False, '16'),
+                'right': _team('GB', 17, ['204e32', 'ffb612'], True, '9'),
+                'possession': 'left', 'down': 2, 'distance': 7, 'goal': False, 'spot': 'GB 34', 'ball': 66,
+                'red_zone': False},
 }
 
 
 def all_feeds():
     return {
         'weather': Feed('Weather (NWS)', fetch_weather, 600),
-        'wolves': Feed('Timberwolves (ESPN)', lambda: fetch_team_game('basketball/nba', 'MIN'), _game_poll,
-                       stale_after=180),
+        'vikings': GameFeed('Vikings (ESPN)', 'football/nfl', 'MIN', 'football'),
+        'wolves': GameFeed('Timberwolves (ESPN)', 'basketball/nba', 'MIN', 'basketball'),
     }
