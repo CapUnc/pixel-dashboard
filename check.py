@@ -105,6 +105,7 @@ games.update({f'info_{t.key}': SimpleNamespace(data=SAMPLE_INFO.get(t.key)) for 
 from pixel.fantasy import HOOPS_SAMPLE
 from pathlib import Path
 from pixel import household as H
+from pixel import extras as X
 store = H.Store(Path('/nonexistent/household.json'))
 store.update(messages=[{'id': '1', 'text': 'Dinner at 6, pizza night!', 'picture': 'heart', 'expires': '2099-01-01T00:00:00-06:00'}],
              countdowns=[{'id': '1', 'name': 'Emma', 'type': 'birthday', 'date': '2021-11-05'}],
@@ -115,6 +116,9 @@ ctx = SimpleNamespace(household=store, muted=set(), now=datetime(2026, 10, 26, 1
                              'hoops': SimpleNamespace(data=HOOPS_SAMPLE),
                              'nws_alerts': SimpleNamespace(data=H.SAMPLE_ALERTS), 'radar': SimpleNamespace(data=H.sample_radar()),
                              'calendar': SimpleNamespace(data={'events': [{'title': 'Dentist', 'start': '2026-10-27T15:30:00-05:00', 'all_day': False}]}),
+                             'photos': SimpleNamespace(data=X.sample_photos()), 'stocks': SimpleNamespace(data=X.SAMPLE_STOCKS),
+                             'news': SimpleNamespace(data=X.SAMPLE_NEWS),
+                             'history': SimpleNamespace(data=dict(X.SAMPLE_HISTORY, date='2026-10-26')),
                              **games})
 for name, (fn, _) in SLIDES.items():
     inner = fn(ctx)

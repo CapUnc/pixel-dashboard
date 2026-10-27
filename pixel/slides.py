@@ -1254,6 +1254,98 @@ def agenda(ctx):
     return list_slide(ctx, 'THIS WEEK', 'NEXT 7 DAYS', out)
 
 
+# ---------- Extras (phase 6) ----------
+
+def _on(ctx, feature):
+    return ctx.settings.get(feature, True)
+
+
+def photo(ctx):
+    """A random photo from the folder, cropped to faces, filling the screen. A new one each time it comes up."""
+    data = ctx.feeds['photos'].data if 'photos' in ctx.feeds else None
+    if not data or not _on(ctx, 'photos'):
+        return None
+    pick = data[(getattr(ctx, 'cycle', 0) * 7919 + len(data)) % len(data)]
+    return pick['image'].copy()
+
+
+def sparkline(img, box, prices, prev, color):
+    """Today's prices as a line, with the last close as a dotted line."""
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = box
+    if len(prices) < 2:
+        return
+    lo, hi = min(prices + [prev]), max(prices + [prev])
+    span = (hi - lo) or 1
+    y_of = lambda v: y1 - (v - lo) / span * (y1 - y0)
+    for x in range(x0, x1 + 1, 2):
+        d.point((x, y_of(prev)), DIM)
+    step = (len(prices) - 1) / (x1 - x0)
+    d.line([(x0 + i, y_of(prices[min(len(prices) - 1, round(i * step))])) for i in range(x1 - x0 + 1)], fill=color)
+
+
+def stocks(ctx):
+    """S&P 500 and VTI: value, percent change (green up, red down), and today's sparkline."""
+    data = ctx.feeds['stocks'].data if 'stocks' in ctx.feeds else None
+    if not data or not _on(ctx, 'stocks'):
+        return None
+    img = new()
+    for i, st in enumerate(data[:2]):
+        y = i * 30
+        color = GREEN if st['change'] >= 0 else RED
+        draw_text(img, (0, y), st['name'], GRAY)
+        pct = f"{'+' if st['change'] >= 0 else ''}{st['change']:.2f}%"
+        draw_right(img, W - 1, y, pct, color)
+        draw_text(img, (0, y + 7), f"{st['price']:.0f}" if st['price'] >= 1000 else f"{st['price']:.2f}", WHITE, 2)
+        sparkline(img, (0, y + 19, W - 1, y + 27), st['prices'], st['prev'], color)
+    return img
+
+
+def news(ctx):
+    """One picked headline wrapped across a few lines, with its source and age; they take turns."""
+    data = ctx.feeds['news'].data if 'news' in ctx.feeds else None
+    if not data or not _on(ctx, 'news'):
+        return None
+    item = data[int(getattr(ctx, 'elapsed', 0) // 10 + getattr(ctx, 'cycle', 0)) % len(data)]
+    img = new()
+    draw_text(img, (0, 0), _fit(item['source']), TEAL if item['kind'] == 'local' else YELLOW if item['kind'] == 'sports' else BLUE)
+    lines = wrap(item['title'])
+    for i, line in enumerate(lines[:7]):
+        draw_text(img, (0, 8 + i * 7), line, WHITE)
+    mins = max(0, int((ctx.now.timestamp() - item['time']) // 60))
+    age = f'{mins} MIN AGO' if mins < 60 else f'{mins // 60} HR AGO'
+    draw_right(img, W - 1, FULL_H - 5, age, DIM)
+    return img
+
+
+def mn_history(ctx):
+    """This day in Minnesota history: the date, the year, and a short entry. Skipped on days with nothing good."""
+    data = ctx.feeds['history'].data if 'history' in ctx.feeds else None
+    if not data or not data.get('pick') or data['date'] != ctx.now.date().isoformat() or not _on(ctx, 'mn_history'):
+        return None
+    img = new()
+    draw_centered(img, 0, 'MN HISTORY', TEAL)
+    draw_centered(img, 7, f"{ctx.now.strftime('%b %-d').upper()}, {data['pick']['year']}", YELLOW)
+    for i, line in enumerate(wrap(data['pick']['text'])[:6]):
+        draw_centered(img, 16 + i * 7, line, WHITE)
+    return img
+
+
+def daily_scene(ctx):
+    """The day's Gemini scene (off by default), with snow or rain animated over it and the date on top."""
+    data = ctx.feeds['scene'].data if 'scene' in ctx.feeds else None
+    if not data or not ctx.settings.get('daily_scene') or data['date'] != ctx.now.date().isoformat():
+        return None
+    img = data['image'].copy()
+    weather = (ctx.feeds['weather'].data or {}) if 'weather' in ctx.feeds else {}
+    if weather.get('cond'):
+        weather_motion(ImageDraw.Draw(img), weather['cond'], time.monotonic())
+    draw_text(img, (0, 1), ctx.now.strftime('%a %b %-d').upper(), WHITE)
+    if 'temp' in weather:
+        draw_right(img, W - 1, 1, f"{weather['temp']}F", WHITE)
+    return img
+
+
 TICKER_Y = CONTENT_H  # divider row; text sits 2 rows below
 
 
@@ -1285,6 +1377,11 @@ SLIDES = {
     'countdown': (countdown, ()),
     'holiday': (holiday, ()),
     'agenda': (agenda, ('calendar',)),
+    'photo': (photo, ('photos',)),
+    'stocks': (stocks, ('stocks',)),
+    'news': (news, ('news',)),
+    'mn_history': (mn_history, ('history',)),
+    'scene': (daily_scene, ('scene',)),
 }
 for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'fantasy{_i}'] = (fantasy_matchup(_i, live=False), ('fantasy',))

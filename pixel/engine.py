@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, factory, fantasy, household, recorder, slides
+from . import alerts, anim, extras, factory, fantasy, household, recorder, slides
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
@@ -26,6 +26,7 @@ DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 90, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
+    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'daily_scene': False,  # feature switches
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
 }
@@ -272,7 +273,9 @@ class Engine:
         game = self.feeds[feed_key].data
         now = time.time()
         self.ticker_alerts = [(t, text) for t, text in self.ticker_alerts if t > now]
-        return '  |  '.join([text for _, text in self.ticker_alerts] + ((game or {}).get('ticker') or []))
+        news = [n['title'].upper() for n in (self.feeds['news'].data or [])[:3]] \
+            if 'news' in self.feeds and self.settings['news'] else []  # more headlines in the ticker
+        return '  |  '.join([text for _, text in self.ticker_alerts] + ((game or {}).get('ticker') or []) + news)
 
     def severe_active(self):
         return [a for a in self.feeds['nws_alerts'].data or [] if household.is_major(a) and a['id'] not in self.muted] \
@@ -434,6 +437,11 @@ class Engine:
                     self.feeds[name].test_data = game
                 self.feeds['fantasy'].test_data = fantasy.SAMPLE
                 self.feeds['hoops'].test_data = fantasy.HOOPS_SAMPLE
+                for key, sample in (('photos', extras.sample_photos()), ('stocks', extras.SAMPLE_STOCKS),
+                                    ('news', extras.SAMPLE_NEWS),
+                                    ('history', dict(extras.SAMPLE_HISTORY, date=self.now().date().isoformat()))):
+                    if key in self.feeds:
+                        self.feeds[key].test_data = sample
                 if 'nws_alerts' in self.feeds:
                     self.feeds['nws_alerts'].test_data = household.SAMPLE_ALERTS
                     self.feeds['radar'].test_data = household.sample_radar()
