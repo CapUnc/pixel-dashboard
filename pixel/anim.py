@@ -44,12 +44,15 @@ def small(img, y, text, color):
     draw_centered(img, y, text, color)
 
 
-def band(img, y, h, color):
-    """A full-width banner strip: dark fill in the colour, bright edges."""
+def band(img, y, h, color, text='', text_color=WHITE, max_scale=2):
+    """A full-width banner strip (dark fill in the colour, bright edges) with its text centred on it."""
     d = ImageDraw.Draw(img)
     d.rectangle([LO, y, HI, y + h - 1], fill=tuple(v // 4 for v in color))
     d.line([(LO, y), (HI, y)], fill=color)
     d.line([(LO, y + h - 1), (HI, y + h - 1)], fill=color)
+    if text:
+        scale = min(fit_scale(text, HI - LO - 1, max_scale), (h - 4) // 5)
+        draw_centered(img, y + (h - 5 * scale + 1) // 2, text, text_color, scale)
 
 
 def fireworks(img, t, palette, spots=((14, 16), (32, 10), (50, 16))):
@@ -103,8 +106,17 @@ def goalie(d, x, y, color, sad=False):
 
 
 def scoreline(img, y, alert):
+    """Both teams and scores; tighter versions when three-digit scores won't fit."""
     l, r = alert['left'], alert['right']
-    small(img, y, f"{l['abbr']} {l['score']}  {r['abbr']} {r['score']}", WHITE)
+    small(img, y, score_text(alert), WHITE)
+
+
+def score_text(alert):
+    l, r = alert['left'], alert['right']
+    for text in (f"{l['abbr']} {l['score']}  {r['abbr']} {r['score']}", f"{l['abbr']} {l['score']} {r['abbr']} {r['score']}"):
+        if text_width(text) <= HI - LO + 1:
+            return text
+    return f"{l['score']}-{r['score']}"
 
 
 def seg(fn, n=SEG):
@@ -205,6 +217,8 @@ def kick(alert, label, outcome):
             x -= 18 * t ** 2
         elif outcome == 'WIDE RIGHT':
             x += 18 * t ** 2
+        elif outcome == 'MISS':  # no reason given: a plain miss, just outside the right upright
+            x += 13 * t ** 1.5
         elif outcome == 'SHORT':
             y = 56 - 40 * math.sin(t * math.pi * 0.75)
         elif outcome in ('HIT UPRIGHT', 'HIT CROSSBAR') and t > 0.6:  # doink: bounces back off
@@ -219,7 +233,7 @@ def kick(alert, label, outcome):
     result = 'GOOD!' if outcome == 'good' else 'BLOCKED!' if outcome == 'blocked' else 'NO GOOD'
 
     def say(img, t):
-        if int(t * 12) % 2 or t > 0.5:
+        if t > 0.25 or int(t * 16) % 2:
             big(img, 14, result, GREEN if outcome == 'good' else RED, 3)
         big(img, 34, label, c, 2)
         if outcome not in ('good', 'blocked') and alert.get('reason'):
@@ -246,9 +260,8 @@ def banner(alert, color=None, lines=None, flash=True):
 
     def show(img, t):
         slide = int((1 - ease(min(1, t * 4))) * 64)
-        band(img, 10 - slide, 20, c)
-        if not flash or t > 0.3 or int(t * 20) % 2:
-            big(img, 13 - slide, alert['label'], WHITE, 2)
+        lit = not flash or t > 0.3 or int(t * 20) % 2
+        band(img, 10 - slide, 20, c, alert['label'] if lit else '')
         y = 36
         for line in lines:
             if line:
@@ -262,9 +275,7 @@ def red_zone(alert):
 
     def show(img, t):
         d = ImageDraw.Draw(img)
-        band(img, 4, 14, RED)
-        if int(t * 8) % 2 == 0:
-            big(img, 7, 'RED ZONE', WHITE, 1)
+        band(img, 4, 14, RED, 'RED ZONE' if int(t * 8) % 2 == 0 else '', max_scale=1)
         small(img, 22, alert.get('player') or alert['team']['abbr'], c)
         d.rectangle([LO, 40, HI, 50], fill=FIELD)
         d.rectangle([HI - 6, 40, HI, 50], fill=RED if int(t * 8) % 2 else (120, 0, 0))
@@ -301,8 +312,7 @@ def penalty(alert):
     minutes = alert.get('minutes') or 2
 
     def show(img, t):
-        band(img, 6, 16, c)
-        big(img, 9, 'PENALTY', WHITE, 1)
+        band(img, 6, 16, c, 'PENALTY', max_scale=1)
         small(img, 25, alert.get('player', ''), c)
         small(img, 32, alert.get('sub', ''), WHITE)
         secs = minutes * 60 - int(t * 3)
@@ -363,8 +373,8 @@ def soccer_goal(alert, kind='goal'):
     if kind in ('goal', 'pk_goal'):
         def party(img, t):
             fireworks(img, t, [c, YELLOW, WHITE])
-            big(img, 30, 'GOAL!', YELLOW, 3)
-            small(img, 46, alert.get('sub') or f"{alert['team']['abbr']} SCORES", WHITE)
+            big(img, 27, 'GOAL!', YELLOW, 3)
+            small(img, 45, alert.get('sub') or f"{alert['team']['abbr']} SCORES", WHITE)
             small(img, 53, alert.get('player', ''), c)
         return out + seg(party)
     return out + banner(alert, c, [alert['team']['abbr'], alert.get('player', '')])
@@ -374,12 +384,12 @@ def card(alert, red, second=False):
     def flip(color):
         def show(img, t):
             d = ImageDraw.Draw(img)
-            w = abs(math.cos(min(1, t * 1.5) * math.pi)) * 9 + 1  # turns over as it rises
-            y = 50 - 30 * ease(min(1, t * 2))
-            d.rectangle([32 - w, y - 12, 32 + w, y + 12], fill=color if t > 0.33 else (60, 60, 60))
+            w = abs(math.cos(min(1, t * 1.5) * math.pi)) * 8 + 1  # turns over as it rises
+            y = 52 - 20 * ease(min(1, t * 2))  # stops below the label
+            d.rectangle([32 - w, y - 10, 32 + w, y + 10], fill=color if t > 0.33 else (60, 60, 60))
             small(img, 4, 'RED CARD' if color == RED else 'YELLOW CARD', color)
             if t > 0.6:
-                small(img, 52, alert.get('player', ''), WHITE)
+                small(img, 54, alert.get('player', ''), WHITE)
         return seg(show)
     return (flip(YELLOW) if second else []) + flip(RED if red else YELLOW)
 
@@ -391,8 +401,9 @@ def home_run(alert):
 
     def fly(img, t):
         d = ImageDraw.Draw(img)
-        d.rectangle([LO, 40, HI, HI], fill=FIELD)
-        d.rectangle([LO, 30, HI, 40], fill=(30, 70, 40))  # outfield wall
+        d.rectangle([LO, 42, HI, HI], fill=FIELD)
+        d.rectangle([LO, 32, HI, 41], fill=(0, 70, 120))  # outfield wall, blue so it stands out from the grass
+        d.line([(LO, 32), (HI, 32)], fill=YELLOW)  # home run line
         x, y = LO + 4 + 55 * t, 54 - math.sin(t * math.pi * 0.8) * 50
         d.ellipse([x, y, x + 2, y + 2], fill=WHITE)
     def party(img, t):
@@ -490,8 +501,8 @@ def frames_for(alert):
         return td_run(alert, '2-PT GOOD')
     if k in ('fg_good', 'extra_point'):
         return kick(alert, 'EXTRA POINT' if k == 'extra_point' else alert.get('sub') or 'FIELD GOAL', 'good')
-    if k == 'fg_miss':  # no reason listed: a plain NO GOOD, drawn as a short kick
-        return kick(alert, 'FIELD GOAL', alert.get('reason') or 'SHORT')
+    if k == 'fg_miss':  # no reason listed: a plain NO GOOD with a generic miss
+        return kick(alert, 'FIELD GOAL', alert.get('reason') or 'MISS')
     if k == 'blocked':
         return kick(alert, alert.get('sub') or 'KICK', 'blocked')
     if k == 'safety':
@@ -519,7 +530,7 @@ def frames_for(alert):
     if k == 'close_game':
         return heartbeat(alert)
     if k == 'break':
-        return banner(alert, GRAY, [f"{alert['left']['abbr']} {alert['left']['score']}  {alert['right']['abbr']} {alert['right']['score']}"], flash=False)
+        return banner(alert, GRAY, [score_text(alert)], flash=False)
     return banner(alert)  # big plays, milestones, big runs, and any kind without its own animation
 
 
