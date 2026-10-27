@@ -70,6 +70,11 @@ nav a[aria-current=page]{color:var(--teal)}
       <input id="brightness" type="range" min="10" max="100" step="5">
       <div class="row"><h2>Display on</h2><button type="button" class="switch" aria-label="Display on" data-setting="display_on"></button></div>
     </section>
+    <section>
+      <div class="row" style="min-height:0"><h2>Alerts</h2><span class="muted" id="snoozeStatus"></span></div>
+      <div class="btns"><button type="button" class="btn snooze" data-minutes="30">Snooze 30 min</button><button type="button" class="btn snooze" data-minutes="60">1 hour</button></div>
+      <div class="btns"><button type="button" class="btn snooze" data-minutes="until8">Until 8 AM</button><button type="button" class="btn snooze" data-minutes="0">Alerts on</button></div>
+    </section>
     <section><h2>Data feeds</h2><div id="feeds"></div></section>
   </div>
 
@@ -154,6 +159,11 @@ nav a[aria-current=page]{color:var(--teal)}
       </div>
       <p class="muted" id="testStatus"></p>
     </section>
+    <section>
+      <h2>Alerts</h2>
+      <p class="muted">Play any alert over the current slide. Test alerts ignore snooze.</p>
+      <div id="alertList" style="display:flex;flex-direction:column;gap:4px"></div>
+    </section>
   </div>
 </main>
 
@@ -221,6 +231,11 @@ function render() {
   if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${nameOf(n)}</option>`).join('');
   renderLeagues(s.fantasy);
   renderLocks(s.hoops);
+  $('#snoozeStatus').textContent = s.snooze_until ? 'Snoozed until ' + new Date(s.snooze_until).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : 'On';
+  if (!$('#alertList').children.length) {
+    $('#alertList').innerHTML = s.alert_samples.map(n => `<div class="row"><span style="flex:1">${esc(n)}</span><button type="button" class="btn playAlert" data-name="${esc(n)}" style="flex:none;width:90px">Play</button></div>`).join('');
+    document.querySelectorAll('#alertList .playAlert').forEach(b => b.onclick = () => act({do: 'play_alert', name: b.dataset.name}));
+  }
   $('#tiers').innerHTML = s.teams.map(t => `<div class="row"><span style="flex:1">${esc(t.name)}${t.in_season ? '' : ' <span class="muted">· off-season</span>'}</span>
     <div class="seg" role="group" aria-label="${esc(t.name)} tier">${['live', 'digest', 'off'].map(v =>
       `<button type="button" data-team="${t.key}" data-tier="${v}" aria-pressed="${t.tier === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>`).join('');
@@ -265,6 +280,8 @@ function renderLeagues(f) {
   document.querySelectorAll('#leagues .nick').forEach(inp => inp.onchange = () =>
     act({do: 'nickname', league: inp.closest('[data-league]').dataset.league, roster: inp.dataset.roster, nick: inp.value}));
 }
+document.querySelectorAll('.snooze').forEach(b => b.onclick = () =>
+  act({do: 'snooze', minutes: b.dataset.minutes === 'until8' ? 'until8' : Number(b.dataset.minutes)}));
 let locksShown = '';
 function renderLocks(leagues) {
   const key = JSON.stringify(leagues);

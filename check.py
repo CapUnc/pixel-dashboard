@@ -256,4 +256,30 @@ assert title('ndsuconf') == r'Mountain\ West Championship' and title('ndsutitle'
 G.college_division = lambda espn_id: ('Big Ten', False)
 assert 'Playoff' in title('ndsutitle')
 G.college_division = real_div
+
+# Alerts: every row of the spec's alert table plays, 40 frames or fewer per segment, nothing on the border
+from pixel import anim
+from pixel.alerts import SAMPLES
+from pixel.slides import blank
+for name, sample in SAMPLES.items():
+    steps = anim.frames_for(sample)
+    assert steps, name
+    runs = [1]
+    for _, t in steps[1:]:
+        runs.append(1 if t == 0 else runs[-1] + 1)  # each segment starts again at t = 0
+    assert max(runs) <= anim.SEG, name
+    for img in anim.frames(sample, blank())[::7]:
+        assert all(img.getpixel((x, y)) == (0, 0, 0) for x in range(64) for y in range(64)
+                   if min(x, y, 63 - x, 63 - y) < 2), name
+
+# Alert detection: a recorded NFL game gives each play once, the try after a touchdown, and the win
+from pathlib import Path
+rec = Path('data/recordings/nfl/2026-10-26-DAL-at-PHI.jsonl.gz')
+if rec.exists():
+    from pixel.recorder import read
+    feed = G.GameFeed('t', 'football/nfl', 'football', ours='DAL')
+    for poll in read(rec):
+        feed.parse(poll['raw'])
+    kinds = [a['kind'] for a in feed.alerts]
+    assert kinds.count('td_pass') == 2 and 'two_point' in kinds and kinds[-1] == 'win', kinds
 print('ok')

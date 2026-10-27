@@ -37,8 +37,11 @@ def main():
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
     while True:
         frame, view = engine.tick()
+        if engine.animation:
+            out.play(engine.animation)
+            engine.animation = None
         out.show(frame, view, engine.screen_on, engine.settings['brightness'], engine.texts)
-        time.sleep(0.25)
+        time.sleep(0.05 if engine.overlay else 0.25)  # alerts play at 75 ms a frame
 
 
 if __name__ == '__main__':

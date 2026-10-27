@@ -1,4 +1,5 @@
 """Settings, scheduler, and frame output (simulator, real Pixoo, console live view)."""
+import base64
 import io
 import json
 import logging
@@ -12,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import factory, fantasy, recorder, slides
+from . import alerts, anim, factory, fantasy, recorder, slides
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
@@ -182,6 +183,26 @@ class Output:
             log.warning('pixoo push failed: %s', e)
             self.screen_on = self.brightness = self.last_bytes = self.texts = None  # resend all on reconnect
 
+    def play(self, frames):
+        """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
+        as one animation, so Wi-Fi speed can't make it stutter.
+        ponytail: the Pixoo takes about 60 frames per animation; longer alerts drop every other frame (the speed
+        doubles to match). Unverified until the device arrives."""
+        if self.simulated or not frames:
+            return
+        step = 2 if len(frames) > 60 else 1
+        frames = frames[::step]
+        try:
+            post = lambda body: requests.post(f'http://{self.pixoo.ip_address}/post', json=body, timeout=5)
+            post({'Command': 'Draw/ResetHttpGifId'})
+            for i, f in enumerate(frames):
+                post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
+                      'PicID': 1, 'PicSpeed': 75 * step,
+                      'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
+            self.last_bytes, self.last_push = None, time.monotonic() + len(frames) * 0.075 * step  # hold off pushes
+        except requests.RequestException as e:
+            log.warning('pixoo animation failed: %s', e)
+
     def _push(self, img):
         self.pixoo.draw_image(img)
         self.pixoo.push()
@@ -204,6 +225,9 @@ class Engine:
         self.lock = threading.Lock()
         self._png = None
         self._replay = None  # (feed name, recording) while test mode replays a game
+        self.queue, self.overlay, self.animation = [], None, None  # alerts waiting, playing, new for the device
+        self.ticker_alerts = []  # (expires, text): low-priority alerts shown in the ticker
+        self.snooze_until = None
 
     def now(self):
         return datetime.now(TZ) + self.time_offset
@@ -219,8 +243,11 @@ class Engine:
             else:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
+            self.take_alerts()
+            img = self.play_alert(img)
             # the ticker shares the screen only with live game slides; everything else gets the full screen
-            self.ticker = self.ticker_text(TICKER[self.slide]) if self.slide in TICKER and not self.quiet else ''
+            self.ticker = self.ticker_text(TICKER[self.slide]) if self.slide in TICKER and not self.quiet \
+                and not self.overlay else ''
             self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
             scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
             # the device gets the still parts (it scrolls text itself); the simulator and console get everything
@@ -234,9 +261,71 @@ class Engine:
             return self.frame, self.view
 
     def ticker_text(self, feed_key):
-        """The other games on the same league's scoreboard as the live slide showing."""
+        """Recent low-priority alerts, then the other games on the same league's scoreboard."""
         game = self.feeds[feed_key].data
-        return '  |  '.join((game or {}).get('ticker') or [])
+        now = time.time()
+        self.ticker_alerts = [(t, text) for t, text in self.ticker_alerts if t > now]
+        return '  |  '.join([text for _, text in self.ticker_alerts] + ((game or {}).get('ticker') or []))
+
+    # ---------- Alerts ----------
+
+    def fantasy_tag(self, a):
+        """'mine' when the play involves Matt's fantasy starter, 'opp' for his opponent's, else None.
+        Red zone trips count when the team with the ball has one of their starters (named on the alert)."""
+        if a['sport'] != 'football':
+            return None
+        data = self.feeds['fantasy'].data or {}
+        text = (a.get('player', '') + ' ' + a.get('text', '')).upper()
+        for whose, k in (('mine', 0), ('opp', 1)):
+            for lg in data.get('leagues', []):
+                for p in (lg['mine'][k]['starters'] if lg.get('mine') else []):
+                    if a['kind'] == 'red_zone':
+                        if p.get('team') == a['team']['abbr']:
+                            a['player'] = p['name']
+                            return whose
+                    elif p['name'] and p['name'] in text:
+                        a['player'] = p['name']
+                        return whose
+        return None
+
+    def take_alerts(self):
+        """Collect new alerts from the game feeds and sort them by the spec's priorities:
+        2 Matt's fantasy players and Minnesota games, 3 his opponent's players, 4 everything else (ticker)."""
+        now = time.time()
+        for f in self.feeds.values():
+            if not isinstance(f, GameFeed) or not f.alerts:
+                continue
+            found, f.alerts = f.alerts, []
+            for a in found:
+                a['fantasy'] = self.fantasy_tag(a)
+                if a['kind'] == 'red_zone' and not a['fantasy']:
+                    continue  # red zone alerts are for games with Matt's or his opponent's players
+                priority = 2 if a.get('mn') or a['fantasy'] == 'mine' else 3 if a['fantasy'] == 'opp' else 4
+                if priority == 4:
+                    words = [a['team']['abbr'], a['label'], a.get('sub', ''), a.get('player', '')]
+                    self.ticker_alerts.append((now + 120, ' '.join(w for w in words if w)))
+                else:
+                    self.queue.append((priority, now, a))
+        self.queue = [q for q in self.queue if now - q[1] < 180 or q[2].get('test')]  # old news isn't news
+        self.queue.sort(key=lambda q: (q[0], q[1]))
+
+    def play_alert(self, img):
+        """Start the next alert over the dimmed slide, or show the current frame of the one playing."""
+        snoozed = self.snooze_until and self.now() < self.snooze_until
+        if not self.overlay and self.queue and not self.quiet:
+            pick = next((q for q in self.queue if q[2].get('test') or not snoozed), None)
+            if pick:
+                self.queue.remove(pick)
+                frames = anim.frames(pick[2], img)
+                self.overlay = {'frames': frames, 'start': time.monotonic(), 'alert': pick[2]}
+                self.animation = frames  # the main loop sends these to the Pixoo as one animation
+        if self.overlay:
+            i = int((time.monotonic() - self.overlay['start']) * 1000 / anim.FRAME_MS)
+            if i < len(self.overlay['frames']):
+                self.slide = f"alert: {self.overlay['alert']['kind']}"
+                return self.overlay['frames'][i]
+            self.overlay = None
+        return img
 
     @property
     def screen_on(self):
@@ -264,6 +353,9 @@ class Engine:
                        'tier': self.settings['tiers'].get(t.key, t.tier),
                        'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
             'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
+            'alert_samples': list(alerts.SAMPLES), 'queued_alerts': len(self.queue),
+            'snooze_until': self.snooze_until.isoformat(timespec='minutes') if self.snooze_until and
+            self.snooze_until > self.now() else None,
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
         }
@@ -373,6 +465,20 @@ class Engine:
                     raise ValueError('nothing to approve yet')
                 factory.approve(body['id'])
                 slides.asset.cache_clear()  # slides pick up the new art right away
+            elif do == 'play_alert':
+                if body.get('name') not in alerts.SAMPLES:
+                    raise ValueError('no such alert')
+                self.queue.append((2, time.time(), dict(alerts.SAMPLES[body['name']], test=True)))
+            elif do == 'snooze':
+                minutes = body.get('minutes')
+                if minutes == 'until8':
+                    now = self.now()
+                    until = now.replace(hour=8, minute=0, second=0, microsecond=0)
+                    self.snooze_until = until if until > now else until + timedelta(days=1)
+                elif minutes in (30, 60):
+                    self.snooze_until = self.now() + timedelta(minutes=minutes)
+                else:
+                    self.snooze_until = None
             elif do == 'replay':
                 self.start_replay(body['file'], float(body.get('speed', 10)))
             else:

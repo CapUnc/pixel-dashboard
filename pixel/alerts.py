@@ -67,7 +67,7 @@ def football(p, game, scorer):
             out.append(_alert('td_pass', game, team, 'TOUCHDOWN', f'{yards} YD PASS', yards=yards,
                               player=catch[1].upper() if catch else _name(text)))
         elif 'Kickoff' in kind or 'Punt' in kind:
-            out.append(_alert('td_return', game, team, 'TOUCHDOWN', f"{yards} YD {'KICK' if 'Kickoff' in kind else 'PUNT'} RETURN",
+            out.append(_alert('td_return', game, team, 'TOUCHDOWN', f"{yards} YD RETURN",
                               player=_name(re.sub(r'^.*?(kicks|punts).*?,\s*', '', text)), yards=yards))
         else:  # interception, fumble or blocked-kick return
             what = 'PICK SIX' if 'Interception' in kind else 'FUMBLE RETURN' if 'Fumble' in kind else 'RETURN TD'
@@ -191,7 +191,7 @@ def milestones(raw, game, fired):
             for h in hits:
                 if (name, h) not in fired:
                     fired.add((name, h))
-                    out.append(_alert('milestone', game, game['left'], h, name, player=name))
+                    out.append(_alert('milestone', game, game['left'], h, '', player=name))
     return out
 
 
@@ -276,3 +276,70 @@ def detect(prev, game, raw, state):
         if state.get('ours') and left['score'] > right['score']:
             out.append(_alert('win', game, left, 'WIN', f"{left['score']}-{right['score']}"))
     return out
+
+
+# ---------- Test mode: one sample per row of the spec's alert table ----------
+
+def _sample_game(sport, left=('MIN', ['4f2683', 'ffc62f'], 21), right=('GB', ['204e32', 'ffb612'], 17)):
+    side = lambda abbr, colors, score, tid, home: {'abbr': abbr, 'colors': colors, 'score': score, 'id': tid, 'home': home}
+    return {'id': 'sample', 'sport': sport, 'left': side(*left, '1', True), 'right': side(*right, '2', False)}
+
+
+def _s(kind, sport, label, sub='', team='left', **extra):
+    g = _sample_game(sport, **({'left': ('MIN', ['154734', 'a6192e'], 3), 'right': ('DAL', ['006847', '8f8f8c'], 2)}
+                               if sport == 'hockey' else
+                               {'left': ('MIN', ['585958', '9bcee3'], 2), 'right': ('SKC', ['002f65', 'a7c6ed'], 1)}
+                               if sport == 'soccer' else
+                               {'left': ('MIN', ['031f40', 'e20e32'], 5), 'right': ('CLE', ['002b5c', 'e31937'], 4)}
+                               if sport == 'baseball' else
+                               {'left': ('MIN', ['266092', '79bc43'], 112), 'right': ('DEN', ['0e2240', 'fec524'], 108)}
+                               if sport == 'basketball' else {}))
+    return dict(_alert(kind, g, g[team]['id'], label, sub, **extra), mn=True)
+
+
+SAMPLES = {
+    'Rushing TD': _s('td_rush', 'football', 'TOUCHDOWN', '12 YD RUN', player='A.JONES', yards=12),
+    'Receiving TD': _s('td_pass', 'football', 'TOUCHDOWN', '41 YD PASS', player='J.JEFFERSON', yards=41),
+    'Kick return TD': _s('td_return', 'football', 'TOUCHDOWN', '98 YD RETURN', player='K.NWANGWU', yards=98),
+    'Pick six': _s('td_defense', 'football', 'TOUCHDOWN', 'PICK SIX', yards=37),
+    'Field goal good': _s('fg_good', 'football', 'GOOD!', '52 YD FIELD GOAL', yards=52),
+    'Field goal wide left': _s('fg_miss', 'football', 'NO GOOD', 'WIDE LEFT', reason='WIDE LEFT', team='right'),
+    'Field goal wide right': _s('fg_miss', 'football', 'NO GOOD', 'WIDE RIGHT', reason='WIDE RIGHT', team='right'),
+    'Field goal short': _s('fg_miss', 'football', 'NO GOOD', 'SHORT', reason='SHORT', team='right'),
+    'Field goal hits upright': _s('fg_miss', 'football', 'NO GOOD', 'HIT UPRIGHT', reason='HIT UPRIGHT', team='right'),
+    'Field goal hits crossbar': _s('fg_miss', 'football', 'NO GOOD', 'HIT CROSSBAR', reason='HIT CROSSBAR', team='right'),
+    'Field goal missed, no reason': _s('fg_miss', 'football', 'NO GOOD', '', reason='', team='right'),
+    'Blocked kick': _s('blocked', 'football', 'BLOCKED!', 'FIELD GOAL', team='right'),
+    'Extra point': _s('extra_point', 'football', 'EXTRA POINT'),
+    '2-point conversion': _s('two_point', 'football', '2-PT GOOD'),
+    'Safety': _s('safety', 'football', 'SAFETY', '+2'),
+    'Big play (your player)': dict(_s('big_play', 'football', 'BIG PLAY', '38 YARDS', player='J.JEFFERSON'), fantasy='mine'),
+    'Turnover': _s('big_play', 'football', 'TURNOVER', 'INTERCEPTION', player='H.SMITH'),
+    'Red zone': dict(_s('red_zone', 'football', 'RED ZONE', 'GB 14', player='J.ADDISON'), fantasy='mine'),
+    'Hockey goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', player='K.KAPRIZOV'),
+    'Empty-net goal': _s('empty_net', 'hockey', 'GOAL!', 'MIN SCORES', tag='EMPTY NET', player='J.ERIKSSON EK'),
+    'Power-play goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', tag='POWER PLAY', player='M.ZUCCARELLO'),
+    'Shorthanded goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', tag='SHORTHANDED', player='M.FOLIGNO'),
+    'Overtime goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', tag='OVERTIME', player='K.KAPRIZOV'),
+    'Penalty': dict(_s('penalty', 'hockey', 'PENALTY', 'TRIPPING', team='right', player='J.BENN', minutes=2),
+                    sub2='MIN POWER PLAY'),
+    'Penalty shot goal': _s('ps_goal', 'hockey', 'GOAL!', 'PENALTY SHOT', player='K.KAPRIZOV'),
+    'Penalty shot save': _s('ps_save', 'hockey', 'SAVE!', 'PENALTY SHOT', team='right', player='J.ROBERTSON'),
+    'Soccer goal': _s('goal_soccer', 'soccer', 'GOAL!', 'MIN SCORES', player='K.YEBOAH'),
+    'Penalty kick scored': _s('pk_goal', 'soccer', 'GOAL!', 'PENALTY', player='R.LOD'),
+    'Penalty kick saved': _s('pk_save', 'soccer', 'SAVED', 'PENALTY', team='right', player='D.ST CLAIR'),
+    'Penalty kick missed': _s('pk_miss', 'soccer', 'MISSED', 'PENALTY', team='right'),
+    'Own goal': _s('own_goal', 'soccer', 'OWN GOAL', team='right', player='J.DAVIS'),
+    'Yellow card': _s('yellow_card', 'soccer', 'YELLOW CARD', team='right', player='E.THOMMY'),
+    'Red card': _s('red_card', 'soccer', 'RED CARD', team='right', player='E.THOMMY'),
+    'Second yellow': _s('red_card', 'soccer', 'RED CARD', team='right', player='E.THOMMY', second_yellow=True),
+    'Home run': _s('home_run', 'baseball', 'HOME RUN', '431 FT', player='B.BUXTON'),
+    'Walk-off': _s('walk_off', 'baseball', 'WALK-OFF', 'WIN!'),
+    'Run scored': _s('run_scored', 'baseball', 'RUN SCORES', '+1', runs=1),
+    'Basketball win': _s('win', 'basketball', 'WIN', '112-108'),
+    'Milestone': _s('milestone', 'basketball', '40 PTS', '', player='A.EDWARDS'),
+    'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
+    'Win': _s('win', 'football', 'WIN', '21-17'),
+    'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),
+    'Score at a break': _s('break', 'football', 'HALFTIME', ''),
+}

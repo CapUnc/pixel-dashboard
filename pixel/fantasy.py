@@ -172,7 +172,8 @@ def side(m, proj, games, people):
         final += scored + rest
         remaining += rest
         var += (0.6 * rest) ** 2  # ponytail: rough spread per player; a real model would use variance by position
-        starters.append({'id': pid, 'name': player_name(p), 'points': scored})
+        starters.append({'id': pid, 'name': player_name(p), 'points': scored,
+                         'team': SLEEPER_TO_ESPN.get(p.get('team'), p.get('team'))})
     return {'roster': m['roster_id'], 'points': m.get('points') or 0.0, 'proj': final, 'left': left,
             'sd': math.sqrt(var), 'starters': starters}
 
