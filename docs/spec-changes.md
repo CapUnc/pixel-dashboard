@@ -17,3 +17,5 @@ Decisions Matt made after the spec was written. These override the spec.
 | 2026-10-26 | Long text | Text too wide for its space scrolls side to side inside that space instead of being cut off (`slides.marquee`). The fantasy matchup shows full team names this way; lists (standings, league matchups) keep 6-letter short names. On the Pixoo, scrolling areas use its built-in scrolling text, like the ticker. |
 | 2026-10-26 | NDSU | NDSU moved to the FBS (Mountain West) in 2026, so its games are looked up on the FBS scoreboard first, then FCS. The FCS championship is still followed per the spec (open question for Matt). |
 | 2026-10-26 | Digests | Team pages show record, standings (division place, then conference and league rank), results and upcoming games with TV. Live-tier teams get a dashboard; digest teams a digest every other rotation. Top-5 stat flags are not built yet. |
+| 2026-10-26 | Wild | Moved from Digest to Live by default. |
+| 2026-10-26 | Final summary | Logos 26 px (up from 18); FINAL moves under the score beside the stat name; stat leaders take turns through up to three categories (PTS, REB, AST; PASS, RUSH, REC YDS; goals, assists, points). |

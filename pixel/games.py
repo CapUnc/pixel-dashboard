@@ -31,7 +31,7 @@ TEAMS = [
     Team('wolves', 'Timberwolves', 'basketball/nba', 'MIN', 'basketball', 'live', '16'),
     Team('mnufc', 'Minnesota United', 'soccer/usa.1', 'MIN', 'soccer', 'digest', '17362'),
     Team('lynx', 'Lynx', 'basketball/wnba', 'MIN', 'basketball', 'digest', '8'),
-    Team('wild', 'Wild', 'hockey/nhl', 'MIN', 'hockey', 'digest', '30'),
+    Team('wild', 'Wild', 'hockey/nhl', 'MIN', 'hockey', 'live', '30'),  # Matt moved the Wild up to Live
     # NDSU moved to the FBS (Mountain West) in 2026: check the FBS scoreboard, then FCS
     Team('ndsu', 'NDSU Bison', 'football/college-football', 'NDSU', 'football', 'digest', '2449',
          'groups=80|groups=81'),
@@ -239,26 +239,34 @@ def close_late(game):
     return False
 
 
-SHORT_STAT = {'PASSING YARDS': 'PASS YDS', 'RUSHING YARDS': 'RUSH YDS', 'RECEIVING YARDS': 'REC YDS'}
-LEADER_PREFERENCE = {'basketball': 'points', 'football': 'passingYards', 'hockey': 'points', 'baseball': 'hits',
-                     'soccer': 'goals'}
+SHORT_STAT = {'PASSING YARDS': 'PASS YDS', 'RUSHING YARDS': 'RUSH YDS', 'RECEIVING YARDS': 'REC YDS',
+              'RUNS BATTED IN': 'RBI', 'BATTING AVERAGE': 'AVG', 'EARNED RUN AVERAGE': 'ERA',
+              'POINTS': 'PTS', 'REBOUNDS': 'REB', 'ASSISTS': 'AST', 'HOME RUNS': 'HR'}
+LEADER_ORDER = {'basketball': ['points', 'rebounds', 'assists'],
+                'football': ['passingYards', 'rushingYards', 'receivingYards'],
+                'hockey': ['goals', 'assists', 'points'], 'soccer': ['goals', 'assists'],
+                'baseball': ['hits', 'RBIs', 'homeRuns']}
 
 
 def top_performers(summary, sport):
-    """{team abbr: (J.NAME, number)} for the sport's headline stat, plus its label; None when ESPN has none."""
-    out, label = {}, ''
+    """Up to three stat categories, each {'label': 'POINTS', 'teams': {abbr: (J.NAME, number)}}, in the sport's
+    usual order (points, rebounds, assists; passing, rushing, receiving...). Empty when ESPN has no leaders."""
+    by_name = {}
     for team in (summary or {}).get('leaders') or []:
-        cats = [c for c in team.get('leaders') or [] if c.get('leaders')]
-        cat = next((c for c in cats if c.get('name') == LEADER_PREFERENCE.get(sport)), cats[0] if cats else None)
-        if not cat:
-            continue
-        label = label or SHORT_STAT.get(cat.get('displayName', '').upper(), cat.get('displayName', '').upper())
-        shown = cat['leaders'][0].get('displayValue', '')
-        yards = re.search(r'(\d+) YDS', shown)
-        number = yards.group(1) if yards else shown.split(',')[0].split()[0] if shown else ''
-        name = cat['leaders'][0].get('athlete', {}).get('shortName', '').upper().replace('. ', '.')
-        out[team.get('team', {}).get('abbreviation')] = (name, number)
-    return {'label': label, 'teams': out} if out else None
+        abbr = team.get('team', {}).get('abbreviation')
+        for cat in team.get('leaders') or []:
+            if not cat.get('leaders'):
+                continue
+            shown = cat['leaders'][0].get('displayValue', '')
+            yards = re.search(r'(\d+) YDS', shown)
+            number = yards.group(1) if yards else shown.split(',')[0].split()[0] if shown else ''
+            name = cat['leaders'][0].get('athlete', {}).get('shortName', '').upper().replace('. ', '.')
+            label = cat.get('displayName', '').upper()
+            entry = by_name.setdefault(cat.get('name'), {'label': SHORT_STAT.get(label, label), 'teams': {}})
+            entry['teams'][abbr] = (name, number)
+    order = LEADER_ORDER.get(sport, [])
+    names = [n for n in order if n in by_name] + [n for n in by_name if n not in order]
+    return [by_name[n] for n in names[:3]]
 
 
 def football_situation(sit, left, right):

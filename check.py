@@ -168,11 +168,12 @@ assert live_game('g')(c) is None and final_summary('g', live=True)(c) and final_
 from pixel.slides import shows_live
 from pixel.games import close_late
 st = lambda tiers: SimpleNamespace(settings={'tiers': tiers})
-wild = SAMPLE_GAMES['wild']  # P3, up 3-2
-assert close_late(wild) and shows_live(st({}), 'wild', wild)
+wild = SAMPLE_GAMES['wild']  # P3, up 3-2; tested as if it were the Lynx' digest-tier game
+assert close_late(wild) and shows_live(st({}), 'lynx', wild)
 blowout = dict(wild, left=dict(wild['left'], score=6))
-assert not shows_live(st({}), 'wild', blowout) and shows_live(st({'wild': 'live'}), 'wild', blowout)
-assert shows_live(st({}), 'wild', dict(blowout, postseason=True)) and not shows_live(st({'vikings': 'off'}), 'vikings', blowout)
+assert not shows_live(st({}), 'lynx', blowout) and shows_live(st({'lynx': 'live'}), 'lynx', blowout)
+assert shows_live(st({}), 'lynx', dict(blowout, postseason=True)) and not shows_live(st({'vikings': 'off'}), 'vikings', blowout)
+assert shows_live(st({}), 'wild', blowout)  # the Wild are Live now
 assert shows_live(st({}), 'champ_mlb', blowout)
 assert close_late(dict(SAMPLE_GAMES['mnufc'], period=2, clock="78'")) and not close_late(SAMPLE_GAMES['mnufc'] | {'clock': "67'"})
 print('ok')

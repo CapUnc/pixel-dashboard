@@ -538,22 +538,24 @@ def final_summary(feed_name, live):
             return None
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
-        size = 18  # leaves room for FINAL between the logos
+        size = 26  # big logos; FINAL moves down beside the stat name
         img = new()
         team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
         team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
-        centered_lines(img, game['final'], size // 2, W - 2 * size - 4, YELLOW)
         lw, rw = (WHITE, GRAY) if left['score'] > right['score'] else (GRAY, WHITE)
-        draw_text(img, (0, 22), str(left['score']), lw, 3)
-        draw_right(img, W - 1, 22, str(right['score']), rw, 3)
-        leaders = game.get('leaders')
-        if leaders:
-            for y, team, c in ((41, left, lc), (48, right, rc)):
-                name, number = leaders['teams'].get(team['abbr'], ('', ''))
+        draw_text(img, (0, 27), str(left['score']), lw, 3)
+        draw_right(img, W - 1, 27, str(right['score']), rw, 3)
+        draw_text(img, (0, 43), game['final'], YELLOW)
+        cats = game.get('leaders') or []
+        if cats:  # stat leaders take turns: points, rebounds, assists; passing, rushing, receiving...
+            cat = cats[_page(ctx, len(cats))]
+            label_x = text_width(game['final']) + 4
+            marquee(img, ctx, (label_x, 43), W - label_x, cat['label'], GRAY, 'right')
+            for y, team, c in ((49, left, lc), (55, right, rc)):
+                name, number = cat['teams'].get(team['abbr'], ('', ''))
                 if name:
                     draw_right(img, W - 1, y, number, WHITE)
                     marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)
-            draw_centered(img, 55, leaders['label'], DIM)
         return img
     return slide
 
