@@ -28,7 +28,7 @@ button.btn.on{background:var(--teal);border-color:var(--teal);color:#062A22}
 .switch[aria-pressed=true]{background:var(--teal);justify-content:flex-end}
 .switch::after{content:'';width:26px;height:26px;border-radius:999px;background:#fff}
 input[type=range]{width:100%;accent-color:var(--teal)}
-input[type=time],input[type=datetime-local],select{min-height:44px;width:100%;border-radius:10px;border:1px solid var(--ctl);background:var(--bg);color:var(--text);padding:0 12px;font:15px Inter,sans-serif;color-scheme:dark}
+input[type=time],input[type=datetime-local],input[type=text],select{min-height:44px;width:100%;border-radius:10px;border:1px solid var(--ctl);background:var(--bg);color:var(--text);padding:0 12px;font:15px Inter,sans-serif;color-scheme:dark}
 .val{color:var(--teal);font-weight:600;font-size:14px}
 .feed{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px}
 .feed span:nth-child(2){flex:1}
@@ -65,7 +65,17 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Teams -->
   <div data-tab="teams" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Teams</h1></div>
-    <section><p class="muted">Team tiers and Sleeper leagues arrive with phase 2.</p></section>
+    <section>
+      <h2>Sleeper</h2>
+      <label class="muted" for="sleeperUser">Username</label>
+      <div class="grid2">
+        <div><input id="sleeperUser" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <div><button type="button" class="btn" id="findLeagues">Find leagues</button></div>
+      </div>
+      <p class="muted" id="findStatus"></p>
+    </section>
+    <div id="leagues" style="display:flex;flex-direction:column;gap:16px"></div>
+    <section><p class="muted">Team tiers (Live, Digest, Off) arrive with phase 3.</p></section>
   </div>
 
   <!-- Messages -->
@@ -123,7 +133,10 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings'};
+const nameOf = n => NAMES[n] || n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
+  .replace(/^league(\d)$/, 'League matchups $1').replace(/^standings(\d)$/, 'Standings $1').replace(/^recap(\d)$/, 'Weekly recap $1');
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 let state = null;
 
 function route() {
@@ -149,7 +162,7 @@ function ago(ts) {
 
 function render() {
   const s = state, cfg = s.settings;
-  $('#caption').textContent = s.quiet ? 'Quiet hours: screen off' : (NAMES[s.slide] || s.slide || '') + (s.forced ? ' (test mode)' : s.pinned ? ' (pinned)' : '');
+  $('#caption').textContent = s.quiet ? 'Quiet hours: screen off' : (nameOf(s.slide || '') || '') + (s.forced ? ' (test mode)' : s.pinned ? ' (pinned)' : '');
   $('#pin').textContent = s.pinned ? 'Unpin' : 'Pin this slide';
   $('#pin').classList.toggle('on', s.pinned);
   $('#liveTag').classList.toggle('amber', !cfg.display_on);
@@ -167,8 +180,9 @@ function render() {
     return `<div class="feed${bad ? ' amber' : ''}"><span class="dot"></span><span>${f.name}</span><span class="muted${bad ? ' amber' : ''}">${status}</span></div>`;
   }).join('');
   const sel = $('#showSlide');
-  if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${NAMES[n] || n}</option>`).join('');
-  $('#testStatus').textContent = (s.time_offset ? `Display clock: ${s.now.replace('T', ' ').slice(0, 16)}` : 'Display clock: real time') + (s.forced ? ` · showing ${NAMES[s.forced] || s.forced}` : '') + (s.replay ? ` · replaying ${s.replay.file.replace('.jsonl.gz', '')} at ${s.replay.speed}×` : s.samples ? ' · sample game data' : '');
+  if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${nameOf(n)}</option>`).join('');
+  renderLeagues(s.fantasy);
+  $('#testStatus').textContent = (s.time_offset ? `Display clock: ${s.now.replace('T', ' ').slice(0, 16)}` : 'Display clock: real time') + (s.forced ? ` · showing ${nameOf(s.forced)}` : '') + (s.replay ? ` · replaying ${s.replay.file.replace('.jsonl.gz', '')} at ${s.replay.speed}×` : s.samples ? ' · sample game data' : '');
 }
 
 $('#pin').onclick = () => act({do: state.pinned ? 'unpin' : 'pin'});
@@ -186,6 +200,34 @@ fetch('/api/recordings').then(r => r.json()).then(list => {
 document.querySelectorAll('[data-setting]').forEach(b => b.onclick = () => set({[b.dataset.setting]: !state.settings[b.dataset.setting]}));
 for (const id of ['brightness', 'live_share', 'seconds_per_slide']) $('#' + id).onchange = e => set({[id]: Number(e.target.value)});
 for (const id of ['quiet_off', 'quiet_on']) $('#' + id).onchange = e => e.target.value && set({[id]: e.target.value});
+
+let leaguesShown = '';
+function renderLeagues(f) {
+  if (document.activeElement !== $('#sleeperUser')) $('#sleeperUser').value = f.username;
+  const key = JSON.stringify(f.leagues);
+  if (key === leaguesShown || document.activeElement?.closest('#leagues')) return;  // don't redraw under the user's fingers
+  leaguesShown = key;
+  $('#leagues').innerHTML = f.leagues.map(lg => `
+    <section data-league="${esc(lg.id)}">
+      <div class="row" style="min-height:0"><h2>${esc(lg.name)}</h2><span class="muted">${lg.sport === 'nfl' ? 'Football' : 'Basketball'}</span></div>
+      <label class="muted" for="pick-${esc(lg.id)}">Your team</label>
+      <select id="pick-${esc(lg.id)}" class="pick">${lg.teams.map(t => `<option value="${esc(t.roster)}" ${String(lg.roster) === t.roster ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+      <details><summary class="muted" style="min-height:44px;display:flex;align-items:center">Nicknames (6 letters max)</summary>
+        ${lg.teams.map(t => `<div class="row"><label for="nick-${esc(lg.id)}-${esc(t.roster)}" style="flex:1;font-size:14px">${esc(t.name)}</label>
+          <input id="nick-${esc(lg.id)}-${esc(t.roster)}" class="nick" data-roster="${esc(t.roster)}" type="text" maxlength="6" placeholder="${esc(t.auto)}" value="${esc(t.nick)}" style="width:96px;text-transform:uppercase"></div>`).join('')}
+      </details>
+    </section>`).join('');
+  document.querySelectorAll('#leagues .pick').forEach(sel => sel.onchange = () =>
+    act({do: 'pick_team', league: sel.closest('[data-league]').dataset.league, roster: sel.value}));
+  document.querySelectorAll('#leagues .nick').forEach(inp => inp.onchange = () =>
+    act({do: 'nickname', league: inp.closest('[data-league]').dataset.league, roster: inp.dataset.roster, nick: inp.value}));
+}
+$('#findLeagues').onclick = async () => {
+  $('#findStatus').textContent = 'Looking up leagues…';
+  leaguesShown = '';
+  await act({do: 'find_leagues', username: $('#sleeperUser').value});
+  $('#findStatus').textContent = state ? `Found ${state.fantasy.leagues.length} leagues. Check your team in each.` : '';
+};
 
 api('/api/state');
 setInterval(() => api('/api/state'), 2000);

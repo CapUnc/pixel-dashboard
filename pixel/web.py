@@ -49,8 +49,11 @@ def serve(engine, port):
                 else:
                     return self._send(404, {'error': 'not found'})
                 self._send(200, engine.state())
-            except (ValueError, KeyError) as e:
-                self._send(400, {'error': str(e)})
+            except (ValueError, KeyError, StopIteration) as e:
+                self._send(400, {'error': str(e) or 'bad request'})
+            except Exception as e:  # e.g. Sleeper unreachable during a lookup
+                log.exception('console request failed')
+                self._send(502, {'error': f'could not complete that: {e}'})
 
     server = ThreadingHTTPServer(('0.0.0.0', port), Handler)
     threading.Thread(target=server.serve_forever, name='console', daemon=True).start()

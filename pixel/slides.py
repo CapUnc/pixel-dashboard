@@ -276,6 +276,180 @@ def live_game(feed_name):
     return slide
 
 
+# ---------- Fantasy football ----------
+
+def _league(ctx, i):
+    data = ctx.feeds['fantasy'].data
+    return (data, data['leagues'][i]) if data and i < len(data['leagues']) else (None, None)
+
+
+def _fit(text, width=W):
+    while text and text_width(text) > width:
+        text = text[:-1]
+    return text
+
+
+def _pts(a, b):
+    """Both scores at 2x with one decimal, or whole numbers when two decimals won't fit side by side."""
+    sa, sb = f'{a:.1f}', f'{b:.1f}'
+    if text_width(sa, 2) + text_width(sb, 2) > W - 10:  # keep a clear gap between the two
+        sa, sb = f'{a:.0f}', f'{b:.0f}'
+    return sa, sb
+
+
+def _page(ctx, n_pages):
+    """Which page of a long list to show: pages split the slide's time evenly."""
+    per = ctx.settings['seconds_per_slide'] / max(1, n_pages)
+    return min(n_pages - 1, int(getattr(ctx, 'elapsed', 0) // per))
+
+
+def fantasy_matchup(i, live):
+    """Matt's matchup in one league: both scores, projected finals, players left, win chance.
+    The live copy joins the live share while NFL games are on; the other runs in the normal rotation."""
+    def slide(ctx):
+        data, lg = _league(ctx, i)
+        if not lg or not lg['mine'] or data['nfl_live'] != live:
+            return None
+        me, opp = lg['mine']
+        img = new()
+        d = ImageDraw.Draw(img)
+        draw_centered(img, 0, _fit(lg['name'].upper()), GRAY)
+        draw_text(img, (0, 7), lg['nick'][me['roster']], TEAL)
+        draw_right(img, W - 1, 7, lg['nick'][opp['roster']], CORAL)
+        a, b = _pts(me['points'], opp['points'])
+        draw_text(img, (0, 14), a, WHITE, 2)
+        draw_right(img, W - 1, 14, b, WHITE, 2)
+        draw_text(img, (0, 27), f"{me['proj']:.0f}", TEAL)
+        draw_centered(img, 27, 'PROJ', GRAY)
+        draw_right(img, W - 1, 27, f"{opp['proj']:.0f}", CORAL)
+        draw_text(img, (0, 34), str(me['left']), TEAL)
+        draw_centered(img, 34, 'TO PLAY', GRAY)
+        draw_right(img, W - 1, 34, str(opp['left']), CORAL)
+        pct = round(me['win'] * 100)
+        draw_text(img, (0, 41), f'{pct}%', TEAL)
+        draw_centered(img, 41, 'WIN', GRAY)
+        draw_right(img, W - 1, 41, f'{100 - pct}%', CORAL)
+        split = round(W * me['win'])
+        if split > 0:
+            d.rectangle([0, 48, split - 1, 49], fill=TEAL)
+        if split < W:
+            d.rectangle([split, 48, W - 1, 49], fill=CORAL)
+        return img
+    return slide
+
+
+def fantasy_league_matchups(i):
+    """Every matchup in the league, two lines each; the projected winner is bright. Pages through long lists."""
+    def slide(ctx):
+        data, lg = _league(ctx, i)
+        if not lg or not lg['pairs']:
+            return None
+        per_page = 3
+        pages = [lg['pairs'][k:k + per_page] for k in range(0, len(lg['pairs']), per_page)]
+        img = new()
+        draw_text(img, (0, 0), f"WEEK {data['week']}", GRAY)
+        draw_right(img, W - 1, 0, f'{_page(ctx, len(pages)) + 1}/{len(pages)}', DIM)
+        y = 8
+        for a, b in pages[_page(ctx, len(pages))]:
+            for team, other in ((a, b), (b, a)):
+                mine = lg['me'] in (a['roster'], b['roster'])
+                ahead = team['proj'] >= other['proj']
+                color = (TEAL if team['roster'] == lg['me'] else CORAL) if mine else WHITE
+                if not ahead:
+                    color = tuple(v // 2 for v in color)
+                score = team['points'] if data['week_started'] else team['proj']
+                draw_text(img, (0, y), lg['nick'][team['roster']], color)
+                draw_right(img, W - 1, y, f'{score:.1f}', color)
+                y += 6
+            y += 3
+        return img
+    return slide
+
+
+def fantasy_standings(i):
+    """Standings with the playoff line; Matt's row is teal with points for and against underneath."""
+    def slide(ctx):
+        data, lg = _league(ctx, i)
+        if not lg:
+            return None
+        rows = []
+        for rank, t in enumerate(lg['standings'], 1):
+            rows.append(('team', rank, t))
+            if t['roster'] == lg['me']:
+                rows.append(('pfpa', rank, t))
+            if rank == lg['playoff_teams']:
+                rows.append(('line', rank, t))
+        per_page = 7
+        pages = [rows[k:k + per_page] for k in range(0, len(rows), per_page)]
+        img = new()
+        d = ImageDraw.Draw(img)
+        draw_text(img, (0, 0), 'STANDINGS', GRAY)
+        draw_right(img, W - 1, 0, f'{_page(ctx, len(pages)) + 1}/{len(pages)}', DIM)
+        y = 7
+        for kind, rank, t in pages[_page(ctx, len(pages))]:
+            mine = t['roster'] == lg['me']
+            if kind == 'line':  # playoff cut
+                for x in range(0, W, 2):
+                    d.point((x, y + 1), DIM)
+                y += 3
+                continue
+            if kind == 'pfpa':
+                draw_text(img, (4, y), f"PF {t['pf']:.0f} PA {t['pa']:.0f}", GRAY)
+            else:
+                record = f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else '')
+                draw_text(img, (0, y), f"{rank} {lg['nick'][t['roster']]}", TEAL if mine else WHITE)
+                draw_right(img, W - 1, y, record, TEAL if mine else GRAY)
+            y += 6
+        return img
+    return slide
+
+
+def fantasy_recap(i):
+    """Last week's result, top scorer, and points left on the bench. Shown until this week's games start."""
+    def slide(ctx):
+        data, lg = _league(ctx, i)
+        if not lg or not lg['recap'] or data['week_started']:
+            return None
+        r = lg['recap']
+        won = r['me'] > r['opp']
+        img = new()
+        draw_text(img, (0, 0), _fit(f"WEEK {data['week'] - 1} RECAP"), GRAY)
+        draw_text(img, (0, 8), 'WON' if won else 'LOST' if r['me'] < r['opp'] else 'TIE',
+                  GREEN if won else RED, 2)
+        draw_text(img, (0, 21), f"{r['me']:.1f}", TEAL)
+        draw_centered(img, 21, '-', GRAY)
+        draw_right(img, W - 1, 21, f"{r['opp']:.1f}", CORAL)
+        draw_text(img, (0, 29), _fit(r['top']), WHITE)
+        draw_text(img, (0, 35), f"TOP {r['top_points']:.1f}", GRAY)
+        draw_text(img, (0, 44), 'BENCH', GRAY)
+        draw_right(img, W - 1, 44, f"+{r['bench']:.1f}", YELLOW)
+        return img
+    return slide
+
+
+def lineup_warnings(ctx):
+    """Starters who won't play (out, bye, empty slot) in any league, before kickoff."""
+    data = ctx.feeds['fantasy'].data
+    leagues = [lg for lg in (data or {}).get('leagues', []) if lg['warnings']]
+    if not leagues:
+        return None
+    img = new()
+    if ctx.now.second % 2 == 0:  # the header blinks for attention
+        draw_text(img, (0, 0), 'LINEUP', YELLOW, 2)
+    y = 13
+    for lg in leagues:
+        if y > H - 6:
+            break
+        draw_text(img, (0, y), _fit(lg['name'].upper()), GRAY)
+        y += 6
+        for w in lg['warnings']:
+            if y > H - 6:
+                break
+            draw_text(img, (0, y), _fit(w), YELLOW)
+            y += 6
+    return img
+
+
 TICKER_Y = CONTENT_H  # divider row; text sits 2 rows below
 
 
@@ -297,8 +471,15 @@ SLIDES = {
     'forecast': (forecast, ('weather',)),
     'vikings': (live_game('vikings'), ('vikings',)),
     'wolves': (live_game('wolves'), ('wolves',)),
+    'lineup': (lineup_warnings, ('fantasy',)),
 }
-LIVE = {'vikings', 'wolves'}  # live-game slides get the live share of screen time while they have something to show
+for _i in range(3):  # up to three fantasy football leagues
+    SLIDES[f'fantasy{_i}'] = (fantasy_matchup(_i, live=False), ('fantasy',))
+    SLIDES[f'fantasy{_i}_live'] = (fantasy_matchup(_i, live=True), ('fantasy',))
+    SLIDES[f'league{_i}'] = (fantasy_league_matchups(_i), ('fantasy',))
+    SLIDES[f'standings{_i}'] = (fantasy_standings(_i), ('fantasy',))
+    SLIDES[f'recap{_i}'] = (fantasy_recap(_i), ('fantasy',))
+LIVE = {'vikings', 'wolves'} | {f'fantasy{_i}_live' for _i in range(3)}  # live-game slides get the live share of screen time while they have something to show
 
 
 def stale_frame(img):

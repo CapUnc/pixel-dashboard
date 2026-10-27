@@ -83,17 +83,22 @@ assert period_label({'period': 6, 'clock': '1:02', 'detail': '1:02 - 2OT'}) == '
 # Every slide leaves a dark 2-pixel border, even with wide values (3-digit scores, -15 lows, 12:45)
 from pixel.feeds import SAMPLE_GAMES
 from pixel.slides import SLIDES, place
+from pixel.fantasy import SAMPLE as fantasy_sample
 wide_day = {'high': -15, 'low': -28, 'cond': 'very_cold', 'pop': 100}
 weather = {'temp': -22, 'feels': -40, 'wind_mph': 25, 'wind_dir': 'NW', 'cond': 'heavy_snow', 'high': -15,
            'low': -28, 'pop': 100, 'snow_in': 12.5,
            'days': [dict(wide_day, date=date(2026, 1, d)) for d in (14, 15, 16)]}
 wolves, vikings = SAMPLE_GAMES['wolves'], SAMPLE_GAMES['vikings']
 wide = lambda g, n: dict(g, left=dict(g['left'], score=n), right=dict(g['right'], score=n))
-ctx = SimpleNamespace(now=datetime(2026, 1, 14, 12, 45, tzinfo=TZ),
+ctx = SimpleNamespace(now=datetime(2026, 1, 14, 12, 45, tzinfo=TZ), settings={'seconds_per_slide': 30},
                       feeds={'weather': SimpleNamespace(data=weather), 'wolves': SimpleNamespace(data=wide(wolves, 118)),
-                             'vikings': SimpleNamespace(data=dict(wide(vikings, 48), red_zone=True, goal=True))})
+                             'vikings': SimpleNamespace(data=dict(wide(vikings, 48), red_zone=True, goal=True)),
+                             'fantasy': SimpleNamespace(data=fantasy_sample)})
 for name, (fn, _) in SLIDES.items():
-    img = place(fn(ctx))
+    inner = fn(ctx)
+    if inner is None:  # slides that only show in another state (live vs not, before the week starts)
+        continue
+    img = place(inner)
     border = [img.getpixel((x, y)) for x in range(64) for y in range(64) if min(x, y, 63 - x, 63 - y) < 2]
     assert all(p == (0, 0, 0) for p in border), name
 
@@ -119,4 +124,18 @@ sit = dict(sit, possession='9', possessionText='GB 20', shortDownDistanceText='3
 assert football_situation(sit, L, R)['ball'] == 80 and football_situation(sit, L, R)['goal']
 assert football_situation(dict(sit, possessionText='MIN 8'), L, R)['ball'] == 8
 assert football_situation({'possession': '16'}, L, R) == {'possession': 'left', 'down': None}  # kickoff, no down yet
+assert football_situation({'possession': '16', 'down': 1, 'distance': 10}, L, R)['down'] is None  # halftime leftovers
+
+# Fantasy: nicknames drop filler and number duplicates; win chance is symmetric
+from pixel.fantasy import nicknames, win_chance, player_name, best_lineup_points
+assert nicknames({1: 'The Mayor', 2: 'To Infinity and Bijan', 3: 'Mayor of Flavortown', 4: 'Rootin Tootin'}) == \
+    {1: 'MAYOR1', 2: 'INFINI', 3: 'MAYOR2', 4: 'ROOTIN'}
+assert player_name({'first_name': 'Harold', 'last_name': 'Fannin Jr.', 'position': 'TE'}) == 'H.FANNIN'
+a, b = {'proj': 110, 'sd': 10}, {'proj': 100, 'sd': 10}
+assert abs(win_chance(a, b) + win_chance(b, a) - 1) < 1e-9 and win_chance(a, b) > 0.7
+assert win_chance({'proj': 90, 'sd': 0}, {'proj': 80, 'sd': 0}) == 1.0  # all games over: it's decided
+people = {'q': {'fantasy_positions': ['QB']}, 'r1': {'fantasy_positions': ['RB']}, 'r2': {'fantasy_positions': ['RB']},
+          'w': {'fantasy_positions': ['WR']}}
+assert best_lineup_points(['q', 'r1', 'r2', 'w'], {'q': 10, 'r1': 20, 'r2': 15, 'w': 5}, ['QB', 'RB', 'FLEX', 'BN'],
+                          people) == 45  # RB slot takes r1, FLEX takes r2 over the WR
 print('ok')

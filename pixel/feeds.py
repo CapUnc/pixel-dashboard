@@ -24,6 +24,7 @@ class Feed:
         self.stale_after = stale_after or every * 3
         self._data = self.last_ok = self.error = None
         self.test_data = None  # test mode: shown instead of real data until cleared
+        self._wake = threading.Event()
 
     @property
     def data(self):
@@ -32,6 +33,10 @@ class Feed:
     @property
     def stale(self):
         return self.last_ok is not None and time.time() - self.last_ok > self.stale_after
+
+    def refresh(self):
+        """Fetch now instead of waiting for the next poll (after a settings change)."""
+        self._wake.set()
 
     def start(self):
         threading.Thread(target=self._run, name=self.name, daemon=True).start()
@@ -42,7 +47,8 @@ class Feed:
             try:
                 self._data = self.fetch()
                 self.last_ok, self.error, backoff = time.time(), None, 10
-                time.sleep(self.every(self._data) if callable(self.every) else self.every)
+                self._wake.wait(self.every(self._data) if callable(self.every) else self.every)
+                self._wake.clear()
             except Exception as e:
                 self.error = str(e)
                 log.warning('%s failed, retry in %ss: %s', self.name, backoff, e)
@@ -266,6 +272,8 @@ def parse_game(raw, ours, sport):
         return game
     sit = comp.get('situation') or {}
     if sport == 'football':
+        if game['detail'].upper().startswith(('HALF', 'END')):
+            sit = dict(sit, down=None, possession=None)  # no down, distance or possession during breaks
         game['home_win'] = ((sit.get('lastPlay') or {}).get('probability') or {}).get('homeWinPercentage')
         game.update(football_situation(sit, left, right))
     elif raw.get('summary'):
@@ -277,7 +285,7 @@ def parse_game(raw, ours, sport):
 def football_situation(sit, left, right):
     """Down, distance, and ball position measured in yards from the left team's goal line (0-100)."""
     poss = {left['id']: 'left', right['id']: 'right'}.get(sit.get('possession'))
-    if not poss or not sit.get('down'):
+    if not poss or not sit.get('down') or not sit.get('possessionText'):  # breaks leave a stale down with no spot
         return {'possession': poss, 'down': None}
     side, _, yards = (sit.get('possessionText') or '50').rpartition(' ')
     yards = int(yards)

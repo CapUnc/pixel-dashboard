@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import recorder
+from . import fantasy, recorder
 from .feeds import SAMPLE_GAMES, GameFeed
 from .font import text_width
 from .slides import LIVE, SLIDES, W, blank, draw_ticker, place, stale_frame
@@ -24,6 +24,7 @@ DATA = Path(__file__).resolve().parent.parent / 'data'
 DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 90, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
+    'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
 }
 RANGES = {'seconds_per_slide': (30, 120), 'live_share': (50, 95), 'brightness': (0, 100)}
 TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
@@ -41,7 +42,7 @@ class Settings(dict):
         """Apply untrusted changes from the console: known keys, right types, in range."""
         clean = {}
         for k, v in changes.items():
-            if k not in DEFAULTS or type(v) is not type(DEFAULTS[k]):
+            if k not in DEFAULTS or k == 'fantasy' or type(v) is not type(DEFAULTS[k]):
                 raise ValueError(f'bad setting {k}')
             if k in RANGES:
                 v = max(RANGES[k][0], min(RANGES[k][1], v))
@@ -49,6 +50,13 @@ class Settings(dict):
                 raise ValueError(f'bad time {v}')
             clean[k] = v
         self.update(clean)
+        self._save()
+
+    def save_fantasy(self, fantasy_settings):
+        self['fantasy'] = fantasy_settings
+        self._save()
+
+    def _save(self):
         self.path.parent.mkdir(exist_ok=True)
         self.path.write_text(json.dumps(self, indent=2))
 
@@ -105,6 +113,7 @@ class Scheduler:
             return self.forced, self.render(self.forced, ctx)
         if not self.pinned and time.monotonic() - self.since >= ctx.settings['seconds_per_slide']:
             self.skip()
+        ctx.elapsed = time.monotonic() - self.since  # long lists page through their slide time
         turn = self._live_turn(ctx)
         if turn:
             return turn
@@ -237,6 +246,7 @@ class Engine:
             'now': self.now().isoformat(timespec='seconds'),
             'time_offset': self.time_offset.total_seconds(),
             'samples': any(f.test_data is not None for f in self.feeds.values()),
+            'fantasy': self.fantasy_state(),
             'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
@@ -244,6 +254,15 @@ class Engine:
 
     def action(self, body):
         do, s = body.get('do'), self.scheduler
+        if do == 'find_leagues':  # network first, outside the lock, so the display keeps ticking
+            username = str(body.get('username', '')).strip()
+            if not re.fullmatch(r'[A-Za-z0-9_]{2,40}', username):
+                raise ValueError('enter a Sleeper username')
+            leagues = fantasy.find_leagues(username)
+            with self.lock:
+                self.settings.save_fantasy(dict(self.settings['fantasy'], username=username, leagues=leagues))
+            self.feeds['fantasy'].refresh()
+            return
         with self.lock:
             if do == 'pin':
                 s.pinned = True
@@ -264,14 +283,46 @@ class Engine:
             elif do == 'sample_games':
                 for name, game in SAMPLE_GAMES.items():
                     self.feeds[name].test_data = game
+                self.feeds['fantasy'].test_data = fantasy.SAMPLE
             elif do == 'clear_samples':
                 self._replay = None
                 for f in self.feeds.values():
                     f.test_data = None
+            elif do == 'pick_team':
+                fs = self.settings['fantasy']
+                league = next(lg for lg in fs['leagues'] if lg['id'] == body.get('league'))
+                if str(body.get('roster')) not in league['teams']:
+                    raise ValueError('no such team')
+                league['roster'] = int(body['roster'])
+                self.settings.save_fantasy(fs)
+                self.feeds['fantasy'].refresh()
+            elif do == 'nickname':
+                fs = self.settings['fantasy']
+                league = next(lg for lg in fs['leagues'] if lg['id'] == body.get('league'))
+                roster, nick = str(body.get('roster')), str(body.get('nick', '')).upper().strip()
+                if roster not in league['teams'] or not re.fullmatch(r'[A-Z0-9]{0,6}', nick):
+                    raise ValueError('nicknames are up to 6 letters or numbers')
+                names = fs.setdefault('nicknames', {}).setdefault(league['id'], {})
+                if nick:
+                    names[roster] = nick
+                else:
+                    names.pop(roster, None)  # blank goes back to the automatic nickname
+                self.settings.save_fantasy(fs)
+                self.feeds['fantasy'].refresh()
             elif do == 'replay':
                 self.start_replay(body['file'], float(body.get('speed', 10)))
             else:
                 raise ValueError(f'unknown action {do}')
+
+    def fantasy_state(self):
+        """Leagues for the Teams tab: every team with its automatic nickname and any override."""
+        fs = self.settings['fantasy']
+        return {'username': fs.get('username', ''), 'leagues': [
+            {'id': lg['id'], 'name': lg['name'], 'sport': lg['sport'], 'roster': lg.get('roster'),
+             'teams': [{'roster': r, 'name': name, 'auto': fantasy.nicknames(lg['teams'])[r],
+                        'nick': fs.get('nicknames', {}).get(lg['id'], {}).get(r, '')}
+                       for r, name in sorted(lg['teams'].items(), key=lambda t: int(t[0]))]}
+            for lg in fs.get('leagues', [])]}
 
     def recordings(self):
         return sorted((str(p.relative_to(recorder.RECORDINGS)) for p in recorder.RECORDINGS.glob('*/*.jsonl.gz')),
