@@ -1,0 +1,22 @@
+# Container Manager > Project > Create: point it at this folder on the NAS. See docs/nas-setup.md.
+services:
+  pixel:
+    build: .
+    container_name: pixel-display
+    restart: unless-stopped
+    ports:
+      - "8064:8064"  # the console: http://<nas address>:8064 on home Wi-Fi
+    environment:
+      TZ: America/Chicago
+      PIXOO_IP: ${PIXOO_IP}
+      NWS_CONTACT: ${NWS_CONTACT:-home display, Shakopee MN}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      ICLOUD_USER: ${ICLOUD_USER:-}
+      ICLOUD_APP_PASSWORD: ${ICLOUD_APP_PASSWORD:-}
+      SHORTCUT_TOKEN: ${SHORTCUT_TOKEN:-}
+      PHOTOS_DIR: /pictures
+    volumes:
+      - ./data:/app/data                    # settings, recordings, logs, caches (back this up)
+      - ./assets/approved:/app/assets/approved  # approved art (back this up)
+      - ./assets/manifest.json:/app/assets/manifest.json
+      - /volume1/photo/PixelDisplay:/pictures:ro  # the photos folder; change to yours

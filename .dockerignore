@@ -1,0 +1,9 @@
+.venv
+.env
+data
+pictures
+assets/candidates
+assets/style-refs-tecmo
+docs
+.git
+**/__pycache__
