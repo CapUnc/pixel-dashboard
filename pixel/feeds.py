@@ -263,6 +263,13 @@ def fetch_game_raw(league, abbr):
     return {'event': event, 'summary': summary, 'others': _others(events, event and event['id'])}
 
 
+def league_of(event):
+    """'nfl', 'nba'... from the event's links or uid, used to name cached logos."""
+    uid = event.get('uid', '')  # e.g. s:20~l:28~e:401873009 (football, NFL)
+    return {'l:28': 'nfl', 'l:46': 'nba', 'l:59': 'wnba', 'l:90': 'nhl', 'l:10': 'mlb', 'l:23': 'ncf',
+            'l:770': 'mls'}.get(next((p for p in uid.split('~') if p.startswith('l:')), ''), 'team')
+
+
 def parse_game(raw, ours, sport):
     """Everything the live slides need. Our team goes on the left; in other teams' games, away is left."""
     if not raw or not raw.get('event'):
@@ -271,10 +278,14 @@ def parse_game(raw, ours, sport):
     comp, status = e['competitions'][0], e['status']
     teams = [{'abbr': c['team']['abbreviation'], 'id': c['id'], 'score': int(c.get('score') or 0),
               'colors': [c['team'].get('color'), c['team'].get('alternateColor')],
-              'home': c['homeAway'] == 'home'} for c in comp['competitors']]
+              'home': c['homeAway'] == 'home', 'logo': c['team'].get('logo'),
+              'record': next((r.get('summary') for r in c.get('records') or [] if r.get('summary')), '')}
+             for c in comp['competitors']]
     teams.sort(key=lambda t: (t['abbr'] != ours, t['home']))
     left, right = teams
-    game = {'id': e['id'], 'sport': sport, 'state': status['type']['state'], 'period': status.get('period') or 0,
+    tv = next((n for b in comp.get('broadcasts') or [] for n in b.get('names') or []), '')
+    game = {'id': e['id'], 'sport': sport, 'league': league_of(e), 'start': e.get('date'), 'tv': tv,
+            'state': status['type']['state'], 'period': status.get('period') or 0,
             'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
             'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', [])}
     if game['state'] != 'in':
@@ -332,20 +343,21 @@ class GameFeed(Feed):
         return parse_game(raw, self.abbr, self.sport)
 
 
-def _team(abbr, score, colors, home, tid):
-    return {'abbr': abbr, 'id': tid, 'score': score, 'colors': colors, 'home': home}
+def _team(abbr, score, colors, home, tid, league):
+    return {'abbr': abbr, 'id': tid, 'score': score, 'colors': colors, 'home': home, 'record': '',
+            'logo': f'https://a.espncdn.com/i/teamlogos/{league}/500/scoreboard/{abbr.lower()}.png'}
 
 
 # Test mode samples
 SAMPLE_GAMES = {
     'wolves': {'id': 'sample', 'sport': 'basketball', 'state': 'in', 'period': 3, 'clock': '4:12',
                'detail': '4:12 - 3rd', 'home_win': 0.38, 'ticker': ['LAL 98 DEN 101 Q4', 'BOS 110 NY 104 FINAL'],
-               'left': _team('MIN', 91, ['266092', '79bc43'], False, '16'),
-               'right': _team('CLE', 87, ['860038', 'bc945c'], True, '5')},
+               'league': 'nba', 'left': _team('MIN', 91, ['266092', '79bc43'], False, '16', 'nba'),
+               'right': _team('CLE', 87, ['860038', 'bc945c'], True, '5', 'nba')},
     'vikings': {'id': 'sample', 'sport': 'football', 'state': 'in', 'period': 3, 'clock': '4:12',
                 'detail': '4:12 - 3rd', 'home_win': 0.41, 'ticker': ['KC 10 DEN 7 Q2', 'SEA 24 LAR 21 FINAL'],
-                'left': _team('MIN', 21, ['4f2683', 'ffc62f'], False, '16'),
-                'right': _team('GB', 17, ['204e32', 'ffb612'], True, '9'),
+                'league': 'nfl', 'left': _team('MIN', 21, ['4f2683', 'ffc62f'], False, '16', 'nfl'),
+                'right': _team('GB', 17, ['204e32', 'ffb612'], True, '9', 'nfl'),
                 'possession': 'left', 'down': 2, 'distance': 7, 'goal': False, 'spot': 'GB 34', 'ball': 66,
                 'red_zone': False},
 }

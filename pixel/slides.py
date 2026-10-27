@@ -1,13 +1,14 @@
 """Slides. Each takes the render context and returns an image, or None when its data isn't there yet.
 Slides draw on a W x H inner canvas that sits 2 pixels in from the display edges (see place()), so nothing
 touches the border. The bottom 10 rows of the display belong to the ticker."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from .feeds import sun_times
+from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
 SIZE, CONTENT_H = 64, 54
@@ -230,51 +231,124 @@ def possession_arrow(d, x, y, color, pointing_left):
         d.line([(col, y + 2 - i), (col, y + 2 + i)], color)
 
 
+LOGO_SIZE = {'football': 14, 'basketball': 20}  # biggest that leaves room for each sport's details
+
+
+def team_mark(img, team, league, size, x, y, color):
+    """The team's logo, or its letters (vertically centered in the logo's space) until a logo is available."""
+    art = logo(team, league, size)
+    if art:
+        paste(img, art, (x, y))
+    else:
+        tx = x if x == 0 else W - text_width(team['abbr'])
+        draw_text(img, (tx, y + (size - 5) // 2), team['abbr'], color)
+
+
+def centered_lines(img, text, y_mid, width, color):
+    """Text centered between the logos; splits onto two lines when one doesn't fit."""
+    lines = [text] if text_width(text) <= width else text.split(' ', 1)
+    y = y_mid - (len(lines) * 6 - 1) // 2
+    for line in lines:
+        draw_centered(img, y, line, color)
+        y += 6
+
+
+def win_row(img, d, y, left_win, lc, rc, current):
+    """59% [======bar======] 41%  (dimmed while ESPN hasn't caught up with the latest points)."""
+    if not current:
+        lc, rc = (tuple(v // 3 for v in c) for c in (lc, rc))
+    pct = round(left_win * 100)
+    draw_text(img, (0, y), f'{pct}%', lc)
+    draw_right(img, W - 1, y, f'{100 - pct}%', rc)
+    x0, x1 = 17, W - 18
+    split = x0 + round((x1 - x0 + 1) * left_win)
+    if split > x0:
+        d.rectangle([x0, y + 1, split - 1, y + 3], fill=lc)
+    if split <= x1:
+        d.rectangle([split, y + 1, x1, y + 3], fill=rc)
+
+
 def live_game(feed_name):
-    """Live game slide for football or basketball: big scores, clock, sport detail, win-chance bar."""
+    """Live game: logos in the top corners with the clock between, big scores, sport detail, win chance."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if not game or game['state'] != 'in':
             return None
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
+        size = LOGO_SIZE.get(game['sport'], 16)
         img = new()
         d = ImageDraw.Draw(img)
-        draw_text(img, (0, 0), left['abbr'], lc)
-        draw_right(img, W - 1, 0, right['abbr'], rc)
-        if game.get('possession'):
-            ax = text_width(left['abbr']) + 2 if game['possession'] == 'left' else W - text_width(right['abbr']) - 6
-            possession_arrow(d, ax, 0, YELLOW, game['possession'] == 'left')
-        icon = asset(f"sport/{game['sport']}")
-        if icon:
-            paste(img, icon, ((W - 16) // 2, 7))
-        draw_text(img, (0, 8), str(left['score']), WHITE, 3)
-        draw_right(img, W - 1, 8, str(right['score']), WHITE, 3)
+        team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
+        team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
+        centered_lines(img, period_label(game), size // 2, W - 2 * size - 4, YELLOW)
 
-        row = 27
-        draw_centered(img, row, period_label(game), YELLOW)
-        if game['home_win'] is not None:
-            left_win = game['home_win'] if left['home'] else 1 - game['home_win']
-            pct = round(left_win * 100)
-            wl, wr = lc, rc
-            if not game.get('win_current', True):  # ESPN hasn't caught up with the latest points: dim it
-                wl, wr = (tuple(v // 3 for v in c) for c in (lc, rc))
-            draw_text(img, (0, row), f'{pct}%', wl)
-            draw_right(img, W - 1, row, f'{100 - pct}%', wr)
+        top = size + 1
+        draw_text(img, (0, top), str(left['score']), WHITE, 3)
+        draw_right(img, W - 1, top, str(right['score']), WHITE, 3)
+        if game.get('possession') == 'left':
+            possession_arrow(d, text_width(str(left['score']), 3) + 2, top + 5, YELLOW, True)
+        elif game.get('possession') == 'right':
+            possession_arrow(d, W - text_width(str(right['score']), 3) - 6, top + 5, YELLOW, False)
 
-        bar_y = row + 8
+        row = top + 17
         if game['sport'] == 'football' and game.get('down'):
             down = f"{ORDINAL.get(game['down'], '')} {'GOAL' if game['goal'] else game['distance']}"
-            draw_text(img, (0, row + 7), down, WHITE)
-            draw_right(img, W - 1, row + 7, game['spot'], GRAY)
-            field_strip(img, d, game, lc, rc, row + 14, flash=ctx.now.second % 2 == 0)
-            bar_y = row + 21
-        if game['home_win'] is not None:  # win-chance bar, left team's share from the left
-            split = round(W * left_win)
-            if split > 0:
-                d.rectangle([0, bar_y, split - 1, bar_y + 1], fill=wl)
-            if split < W:
-                d.rectangle([split, bar_y, W - 1, bar_y + 1], fill=wr)
+            draw_text(img, (0, row), down, WHITE)
+            draw_right(img, W - 1, row, game['spot'], GRAY)
+            field_strip(img, d, game, lc, rc, row + 6, flash=ctx.now.second % 2 == 0)
+            row += 13
+        elif game['sport'] == 'football':
+            row += 13  # keep the win row in the same place between plays
+        if game['home_win'] is not None:
+            left_win = game['home_win'] if left['home'] else 1 - game['home_win']
+            win_row(img, d, row, left_win, lc, rc, game.get('win_current', True))
+        return img
+    return slide
+
+
+# ---------- Game preview (game day, before it starts) ----------
+
+PREVIEW_LOGO = 24
+
+
+def clock_short(t):
+    if (t.hour, t.minute) == (12, 0):
+        return 'NOON'
+    h = t.hour % 12 or 12
+    return f"{h}{'' if t.minute == 0 else f':{t.minute:02d}'}{'AM' if t.hour < 12 else 'PM'}"
+
+
+def game_preview(feed_name):
+    """Before a game day's kickoff: both logos, records, start time and TV channel."""
+    def slide(ctx):
+        game = ctx.feeds[feed_name].data
+        if not game or game['state'] != 'pre' or not game.get('start'):
+            return None
+        start = datetime.fromisoformat(game['start'].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
+        if start.date() != ctx.now.date():
+            return None
+        left, right = game['left'], game['right']
+        lc, rc = team_colors(left, right)
+        img = new()
+        for team, x, c in ((left, 0, lc), (right, W - PREVIEW_LOGO, rc)):
+            art = logo(team, game.get('league', 'team'), PREVIEW_LOGO)
+            cx = x + PREVIEW_LOGO // 2
+            if art:
+                paste(img, art, (x, 0))
+                draw_text(img, (cx - text_width(team['abbr']) // 2, 26), team['abbr'], c)
+            else:
+                draw_text(img, (cx - text_width(team['abbr'], 2) // 2, 9), team['abbr'], c, 2)
+            if team['record']:
+                draw_text(img, (cx - text_width(team['record']) // 2, 33), team['record'], GRAY)
+        draw_centered(img, 9, '@' if right['home'] else 'VS', GRAY)  # our team is on the left: MIN @ DET, MIN VS GS
+        when = f"{start.strftime('%a').upper()} {clock_short(start)}"
+        tv = game['tv'].upper()
+        if text_width(f'{when}  {tv}') <= W:
+            draw_centered(img, 42, f'{when}  {tv}' if tv else when, YELLOW)
+        else:
+            draw_centered(img, 39, when, YELLOW)
+            draw_centered(img, 45, _fit(tv), YELLOW)
         return img
     return slide
 
@@ -474,6 +548,8 @@ SLIDES = {
     'forecast': (forecast, ('weather',)),
     'vikings': (live_game('vikings'), ('vikings',)),
     'wolves': (live_game('wolves'), ('wolves',)),
+    'vikings_preview': (game_preview('vikings'), ('vikings',)),
+    'wolves_preview': (game_preview('wolves'), ('wolves',)),
     'lineup': (lineup_warnings, ('fantasy',)),
 }
 for _i in range(3):  # up to three fantasy football leagues
