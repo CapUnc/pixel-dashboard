@@ -22,6 +22,8 @@ section{background:var(--card);border:1px solid var(--line);border-radius:16px;p
 .live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--teal)}
 .dot{width:8px;height:8px;border-radius:999px;background:var(--teal);flex-shrink:0}
 button.btn{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--ctl);background:transparent;color:var(--text);font:500 14px Inter,sans-serif}
+button.btn:disabled{opacity:.35}
+.eyebrow a{color:var(--muted)}
 button.btn.on{background:var(--teal);border-color:var(--teal);color:#062A22}
 .btns{display:flex;gap:8px}
 .switch{width:52px;height:32px;flex-shrink:0;border-radius:999px;border:none;padding:3px;background:var(--ctl);display:flex;justify-content:flex-start}
@@ -33,6 +35,10 @@ input[type=time],input[type=datetime-local],input[type=text],select{min-height:4
 .feed{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px}
 .feed span:nth-child(2){flex:1}
 .amber{color:var(--amber)} .amber .dot,.dot.amber{background:var(--amber)}
+.frames{display:flex;gap:8px;flex-wrap:wrap}
+.frame{position:relative;background:#000;border-radius:6px;overflow:hidden}
+.frame img{display:block;image-rendering:pixelated;width:100%;height:100%}
+.frame::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,transparent 0 52%,#000 68%);background-size:var(--px) var(--px)}
 .seg{display:flex;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;flex-shrink:0}
 .seg button{min-height:40px;padding:0 12px;border:none;background:transparent;color:var(--muted);font:500 13px Inter,sans-serif}
 .seg button[aria-pressed=true]{background:var(--teal);color:#062A22}
@@ -91,6 +97,13 @@ nav a[aria-current=page]{color:var(--teal)}
     <section><p class="muted">Messages and countdowns arrive with phase 5.</p></section>
   </div>
 
+  <!-- Assets (asset factory review) -->
+  <div data-tab="assets" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Assets</h1></div>
+    <section id="assetsReady"></section>
+    <div id="assetList" style="display:flex;flex-direction:column;gap:16px"></div>
+  </div>
+
   <!-- Settings -->
   <div data-tab="settings" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Settings</h1></div>
@@ -109,6 +122,10 @@ nav a[aria-current=page]{color:var(--teal)}
       </div>
       <div class="row"><span>Severe weather wakes the screen</span><button type="button" class="switch" aria-label="Severe weather wakes the screen" data-setting="severe_wakes"></button></div>
       <div class="row"><span>Stay on if a live game runs late</span><button type="button" class="switch" aria-label="Stay on if a live game runs late" data-setting="late_game_stays_on"></button></div>
+    </section>
+    <section>
+      <div class="row"><h2>Art</h2><a href="#assets" class="btn" style="flex:0;padding:12px 16px;text-decoration:none;border:1px solid var(--ctl);border-radius:12px;color:var(--text)">Assets</a></div>
+      <p class="muted">Review and approve the Gemini-drawn icons and sprites.</p>
     </section>
     <section>
       <h2>Test mode</h2>
@@ -151,6 +168,7 @@ let state = null;
 
 function route() {
   const tab = (location.hash || '#home').slice(1);
+  if (tab === 'assets') loadAssets();
   document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('shown', el.dataset.tab === tab));
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
@@ -242,6 +260,37 @@ $('#findLeagues').onclick = async () => {
   await act({do: 'find_leagues', username: $('#sleeperUser').value});
   $('#findStatus').textContent = state ? `Found ${state.fantasy.leagues.length} leagues. Check your team in each.` : '';
 };
+
+const PX = 6;  // LED preview scale
+async function loadAssets() {
+  const r = await (await fetch('/api/assets')).json();
+  $('#assetsReady').innerHTML = r.ready.length
+    ? `<h2>Before the first image</h2><p class="muted">Needed: ${r.ready.map(esc).join(', ')}. Then restart the display service.</p>`
+    : `<p class="muted">Gemini is ready. Base athletes come first: every character is an edit of an approved base.</p>`;
+  $('#assetList').innerHTML = r.assets.map(a => {
+    const busy = a.status === 'generating';
+    const frames = a.candidate.map(f => `<div class="frame" style="--px:${PX}px;width:${a.grid[0] * PX}px;height:${a.grid[1] * PX}px"><img src="/${esc(f)}?v=${a.version}" alt=""></div>`).join('');
+    const checks = a.checks.length ? `<p class="muted">Checks: ${a.checks.map(esc).join('; ')}</p>` : '';
+    return `<section data-asset="${esc(a.id)}">
+      <div class="row" style="min-height:0"><h2>${esc(a.title)}</h2><span class="muted">${esc(a.status)}${a.version ? ' · v' + a.version : ''}</span></div>
+      <p class="muted">${a.grid[0]}×${a.grid[1]} · ${a.frames.map(esc).join(' / ')}${a.base ? ' · edited from ' + esc(a.base) : ''}</p>
+      ${frames ? `<div class="frames">${frames}</div>` : ''}${checks}${a.error ? `<p class="muted amber">${esc(a.error)}</p>` : ''}
+      <label class="muted" for="note-${esc(a.id)}">Note for Gemini (optional)</label>
+      <input id="note-${esc(a.id)}" type="text" placeholder="e.g. make the helmet bigger">
+      <div class="btns">
+        <button type="button" class="btn gen" ${busy || r.ready.length ? 'disabled' : ''}>${busy ? 'Drawing…' : a.version ? 'Regenerate' : 'Generate'}</button>
+        <button type="button" class="btn approve" ${a.status === 'review' ? '' : 'disabled'}>Approve</button>
+      </div></section>`;
+  }).join('');
+  document.querySelectorAll('#assetList .gen').forEach(b => b.onclick = async () => {
+    const id = b.closest('[data-asset]').dataset.asset;
+    await act({do: 'asset_generate', id, note: $('#note-' + id).value}); loadAssets();
+  });
+  document.querySelectorAll('#assetList .approve').forEach(b => b.onclick = async () => {
+    await act({do: 'asset_approve', id: b.closest('[data-asset]').dataset.asset}); loadAssets();
+  });
+  if (r.assets.some(a => a.status === 'generating') && location.hash === '#assets') setTimeout(loadAssets, 4000);
+}
 
 api('/api/state');
 setInterval(() => api('/api/state'), 2000);

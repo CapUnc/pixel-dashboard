@@ -5,6 +5,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import factory
+
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
 
@@ -33,6 +35,14 @@ def serve(engine, port):
                 self._send(200, engine.state())
             elif path == '/api/recordings':
                 self._send(200, engine.recordings())
+            elif path == '/api/assets':
+                self._send(200, {'assets': factory.status(), 'ready': factory.ready()})
+            elif path.startswith('/assets/') and path.endswith('.png'):
+                file = (factory.ROOT / path.lstrip('/')).resolve()
+                if file.is_relative_to(factory.ASSETS.resolve()) and file.is_file():
+                    self._send(200, file.read_bytes(), 'image/png')
+                else:
+                    self._send(404, {'error': 'not found'})
             else:
                 self._send(404, {'error': 'not found'})
 

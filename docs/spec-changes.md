@@ -19,3 +19,4 @@ Decisions Matt made after the spec was written. These override the spec.
 | 2026-10-26 | Digests | Team pages show record, standings (division place, then conference and league rank), results and upcoming games with TV. Live-tier teams get a dashboard; digest teams a digest every other rotation. Top-5 stat flags are not built yet. |
 | 2026-10-26 | Wild | Moved from Digest to Live by default. |
 | 2026-10-26 | Final summary | Logos 26 px (up from 18); FINAL moves under the score beside the stat name; stat leaders take turns through up to three categories (PTS, REB, AST; PASS, RUSH, REC YDS; goals, assists, points). |
+| 2026-10-26 | Return TDs | Kick and punt return touchdowns use style C: close-up runner with speed lines and a yards-to-go counter, then TOUCHDOWN with fireworks. Sprites come from the Gemini asset factory (returner close-up #11, firework burst #29); speed lines, counter and text are drawn by code. |

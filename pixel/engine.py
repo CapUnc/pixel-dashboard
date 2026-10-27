@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import fantasy, recorder
+from . import factory, fantasy, recorder, slides
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
@@ -329,6 +329,17 @@ class Engine:
                     names.pop(roster, None)  # blank goes back to the automatic nickname
                 self.settings.save_fantasy(fs)
                 self.feeds['fantasy'].refresh()
+            elif do == 'asset_generate':
+                if factory.ready():
+                    raise ValueError('the factory needs ' + ' and '.join(factory.ready()))
+                if body.get('id') not in {a.id for a in factory.ASSET_LIST}:
+                    raise ValueError('no such asset')
+                factory.generate_in_background(body['id'], str(body.get('note', ''))[:300])
+            elif do == 'asset_approve':
+                if factory.manifest().get(body.get('id'), {}).get('status') != 'review':
+                    raise ValueError('nothing to approve yet')
+                factory.approve(body['id'])
+                slides.asset.cache_clear()  # slides pick up the new art right away
             elif do == 'replay':
                 self.start_replay(body['file'], float(body.get('speed', 10)))
             else:
