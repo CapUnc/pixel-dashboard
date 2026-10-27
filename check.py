@@ -248,4 +248,12 @@ fake = {'leaders': {'categories': [
 real_get, G._get = G._get, lambda url: fake
 assert G.top5_flags(next(t for t in G.TEAMS if t.key == 'wild')) == [('KAPRIZOV', '1ST IN GOALS')]
 G._get = real_get
+
+# College football: a followed team's conference title game and its division's national title come from ESPN
+real_div, G.college_division = G.college_division, lambda espn_id: ('Mountain West', True)
+title = lambda key: next(c for c in G.CHAMPIONSHIPS if c[0] == key)[3]()
+assert title('ndsuconf') == r'Mountain\ West Championship' and title('ndsutitle') == G.FCS_TITLE
+G.college_division = lambda espn_id: ('Big Ten', False)
+assert 'Playoff' in title('ndsutitle')
+G.college_division = real_div
 print('ok')

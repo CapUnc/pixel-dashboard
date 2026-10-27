@@ -5,6 +5,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime, timedelta
 
 import requests
@@ -45,7 +46,8 @@ TEAMS = [
 TIERS = ('live', 'digest', 'off')
 
 # The final of every league followed gets live treatment, whoever plays. Matched against ESPN's game notes.
-# ponytail: the MLS Cup and FCS title note wording is a best guess until those games appear; check in December
+# ponytail: the MLS Cup note wording is a best guess until that game appears; check in December
+FCS_TITLE = r'FCS Championship(?!.*(Round|Quarter|Semi))'
 CHAMPIONSHIPS = [
     ('nfl', 'football/nfl', 'football', r'Super Bowl', ''),
     ('mlb', 'baseball/mlb', 'baseball', r'World Series', ''),
@@ -53,9 +55,28 @@ CHAMPIONSHIPS = [
     ('nhl', 'hockey/nhl', 'hockey', r'Stanley Cup Final', ''),
     ('mls', 'soccer/usa.1', 'soccer', r'MLS Cup(?! Playoffs)', ''),
     ('wnba', 'basketball/wnba', 'basketball', r'WNBA Finals', ''),
-    ('fcs', 'football/college-football', 'football', r'FCS.*Championship(?!.*(Round|Quarter|Semi))', 'groups=81'),
-    ('mwc', 'football/college-football', 'football', r'Mountain West Championship', 'groups=80'),  # NDSU's conference
+    ('fcs', 'football/college-football', 'football', FCS_TITLE, 'groups=81'),  # Matt follows it since NDSU's FCS years
 ]
+
+
+@lru_cache
+def college_division(espn_id):
+    """(conference name, is FCS) for a college football team, from ESPN: ('Mountain West', False).
+    ponytail: cached until restart; conferences change at most once a year."""
+    team = _get(f'{ESPN}/football/college-football/teams/{espn_id}')['team']
+    conference = (team.get('standingSummary') or '').partition(' in ')[2]
+    return conference, ((team.get('groups') or {}).get('parent') or {}).get('id') == '81'
+
+
+# Each followed college football team adds its conference title game and its division's national title game.
+for _t in TEAMS:
+    if 'college' in _t.league:
+        CHAMPIONSHIPS += [
+            (f'{_t.key}conf', _t.league, 'football',
+             lambda t=_t: re.escape(college_division(t.espn_id)[0]) + r' Championship', 'groups=80|groups=81'),
+            (f'{_t.key}title', _t.league, 'football',
+             lambda t=_t: FCS_TITLE if college_division(t.espn_id)[1] else r'College Football Playoff National Championship',
+             'groups=80|groups=81')]
 
 REGULATION = {'football': 4, 'basketball': 4, 'hockey': 3, 'soccer': 2, 'baseball': 9}
 LEAGUES = {'l:28': 'nfl', 'l:46': 'nba', 'l:59': 'wnba', 'l:90': 'nhl', 'l:10': 'mlb', 'l:23': 'ncf', 'l:770': 'mls'}
@@ -432,17 +453,21 @@ class GameFeed(Feed):
 
 
 def championship_pick(pattern, exclude):
-    """Today's championship game in a league, unless a followed team plays in it (its own feed covers it)."""
-    rx = re.compile(pattern)
-    return lambda e: (any(rx.search(n.get('headline', '')) for n in e['competitions'][0].get('notes') or [])
-                      and exclude not in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors']))
+    """Today's championship game in a league, unless a followed team plays in it (its own feed covers it).
+    pattern: a regex, or a function returning one."""
+    def pick(e):
+        rx = re.compile(pattern() if callable(pattern) else pattern)  # college patterns are looked up from ESPN
+        return (any(rx.search(n.get('headline', '')) for n in e['competitions'][0].get('notes') or [])
+                and exclude not in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors']))
+    return pick
 
 
 def game_feeds():
     feeds = {t.key: GameFeed(f'{t.name} (ESPN)', t.league, t.sport, ours=t.abbr, query=t.query) for t in TEAMS}
     ours = {t.league: t.abbr for t in TEAMS}
     for key, league, sport, pattern, query in CHAMPIONSHIPS:
-        feeds[f'champ_{key}'] = GameFeed(f'{key.upper()} final (ESPN)', league, sport,
+        label = re.sub(r'(CONF|TITLE)$', lambda m: ' conference' if m[1] == 'CONF' else ' title', key.upper())
+        feeds[f'champ_{key}'] = GameFeed(f'{label} final (ESPN)', league, sport,
                                          pick=championship_pick(pattern, ours.get(league)), query=query)
     return feeds
 
