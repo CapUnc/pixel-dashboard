@@ -35,6 +35,25 @@ def _lift(c):
     return tuple(min(255, round(v * 140 / m)) for v in c) if m < 140 else c  # dark navy or purple: lift it
 
 
+def outline_color(src):
+    """The color of the logo's outermost stroke (the Vikings' white edge), or None when its edge isn't one color."""
+    im = src.copy()
+    im.thumbnail((300, 300))
+    px, (w, h) = im.load(), im.size
+    buckets = {}
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] >= 200 and any(not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] < 50
+                                          for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                buckets.setdefault(tuple(v // 32 for v in px[x, y][:3]), []).append(px[x, y][:3])
+    if not buckets:
+        return None
+    top = max(buckets.values(), key=len)
+    if len(top) < 0.9 * sum(map(len, buckets.values())):
+        return None  # two-color edges (Twins red and white) stay as they are
+    return _lift(tuple(sum(ch) // len(top) for ch in zip(*top)))
+
+
 def shrink(img, size, method='smooth8', colors=None):
     """Logo -> size x size LED art, by one of several methods (compare them with docs/logo-options.png):
     smooth8: smooth resize, 8 colors. smooth16: smooth resize, 16 colors (keeps whites apart from golds).
@@ -86,6 +105,15 @@ def shrink(img, size, method='smooth8', colors=None):
                 c = _lift(rgb.getpixel((x, y)))
                 if c:
                     out.putpixel((ox + x, oy + y), c)
+    ring = outline_color(src) if method == 'average' else None
+    if ring:
+        # A thin outer stroke blends with the black line inside it into dim grays that look like gaps:
+        # draw the shape's outer ring of LEDs solid in the stroke's color instead.
+        inside = lambda x, y: 0 <= x < tw and 0 <= y < th and alpha.getpixel((x, y))
+        for y in range(th):
+            for x in range(tw):
+                if inside(x, y) and not all(inside(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    out.putpixel((ox + x, oy + y), ring)
     return out
 
 

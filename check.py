@@ -216,4 +216,15 @@ for x in range(14, 90, 9):
 smooth, crisp = shrink(logo_src, 26, 'average'), shrink(logo_src, 26, 'majority')
 lit = lambda im: {(x, y) for y in range(26) for x in range(26) if im.getpixel((x, y)) != (0, 0, 0)}
 assert lit(smooth) <= lit(crisp)
+
+# Logos: a thin one-color outer stroke (the Vikings' white edge) comes out as a solid ring, not dim gaps
+ringed = Image.new('RGBA', (300, 300))
+_d = _D.Draw(ringed)
+_d.ellipse([0, 0, 299, 299], fill=(255, 255, 255, 255))
+_d.ellipse([4, 4, 295, 295], fill=(0, 0, 0, 255))  # black line inside the thin white stroke
+_d.ellipse([16, 16, 283, 283], fill=(40, 90, 200, 255))
+small = shrink(ringed, 26, 'average')
+rows = [[x for x in range(26) if (x, y) in lit(small)] for y in range(26)]
+edge = [(r[0], y) for y, r in enumerate(rows) if r] + [(r[-1], y) for y, r in enumerate(rows) if r]
+assert edge and all(small.getpixel(p) == (255, 255, 255) for p in edge)
 print('ok')
