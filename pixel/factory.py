@@ -295,7 +295,9 @@ def references(asset):
 
 def brief(asset, frame_text, extra=''):
     w, h = asset.grid
-    lines = [f'ASSET: {asset.title}.', f'GRID: {w} x {h} art pixels per cell.']
+    lines = [f'ASSET: {asset.title}.', f'GRID: {w} x {h} art pixels per cell.',
+             'The style reference images set the look only. Their characters are shown in particular moments '
+             '(the keeper and goalie are dejected after a goal); do not copy their poses, moods or scenes.']
     if asset.kind == 'sheet':
         lines.append(f'ONE ROW of {len(asset.frames)} cells, left to right: ' + ', '.join(asset.frames) + '.')
     else:
