@@ -103,10 +103,19 @@ games['vikings'].data.update(red_zone=True, goal=True)
 from pixel.games import SAMPLE_INFO, TEAMS
 games.update({f'info_{t.key}': SimpleNamespace(data=SAMPLE_INFO.get(t.key)) for t in TEAMS})
 from pixel.fantasy import HOOPS_SAMPLE
-ctx = SimpleNamespace(now=datetime(2026, 10, 26, 12, 45, tzinfo=TZ),
+from pathlib import Path
+from pixel import household as H
+store = H.Store(Path('/nonexistent/household.json'))
+store.update(messages=[{'id': '1', 'text': 'Dinner at 6, pizza night!', 'picture': 'heart', 'expires': '2099-01-01T00:00:00-06:00'}],
+             countdowns=[{'id': '1', 'name': 'Emma', 'type': 'birthday', 'date': '2021-11-05'}],
+             grocery={'items': ['Milk', 'Eggs', 'Coffee beans, the good ones'], 'updated': 0})
+ctx = SimpleNamespace(household=store, muted=set(), now=datetime(2026, 10, 26, 12, 45, tzinfo=TZ),
                       settings={'seconds_per_slide': 30, 'tiers': {}, 'big_beat': 25},
                       feeds={'weather': SimpleNamespace(data=weather), 'fantasy': SimpleNamespace(data=fantasy_sample),
-                             'hoops': SimpleNamespace(data=HOOPS_SAMPLE), **games})
+                             'hoops': SimpleNamespace(data=HOOPS_SAMPLE),
+                             'nws_alerts': SimpleNamespace(data=H.SAMPLE_ALERTS), 'radar': SimpleNamespace(data=H.sample_radar()),
+                             'calendar': SimpleNamespace(data={'events': [{'title': 'Dentist', 'start': '2026-10-27T15:30:00-05:00', 'all_day': False}]}),
+                             **games})
 for name, (fn, _) in SLIDES.items():
     inner = fn(ctx)
     if inner is None:  # slides that only show in another state (live vs not, before the week starts)
@@ -282,4 +291,24 @@ if rec.exists():
         feed.parse(poll['raw'])
     kinds = [a['kind'] for a in feed.alerts]
     assert kinds.count('td_pass') == 2 and 'two_point' in kinds and kinds[-1] == 'win', kinds
+
+# Household: trash night (and a delayed week), countdown wording, holidays, New Year's Eve
+from datetime import date as _date
+assert H.trash_night(datetime(2026, 11, 1, 18, 0, tzinfo=TZ), None)
+assert not H.trash_night(datetime(2026, 11, 1, 18, 0, tzinfo=TZ), '2026-11-02')  # delayed: Monday night instead
+assert H.trash_night(datetime(2026, 11, 2, 18, 0, tzinfo=TZ), '2026-11-02')
+assert not H.trash_night(datetime(2026, 11, 1, 12, 0, tzinfo=TZ), None)  # evening only
+assert H.countdown_text({'type': 'birthday', 'date': '2021-11-15'}, _date(2026, 10, 27)) == (19, 'TURNS 5')
+assert H.countdown_text({'type': 'anniversary', 'date': '2005-11-01'}, _date(2026, 10, 27))[1] == '21ST ANNIVERSARY'
+assert H.countdown_text({'type': 'anniversary', 'date': '2015-11-01'}, _date(2026, 10, 27))[1] == '11TH ANNIVERSARY'
+assert H.holidays(2026)['THANKSGIVING'] == _date(2026, 11, 26) and H.easter(2027) == _date(2027, 3, 28)
+assert H.holidays(2026)['MEMORIAL DAY'] == _date(2026, 5, 25) and H.holidays(2026)["MOTHER'S DAY"] == _date(2026, 5, 10)
+from pixel.slides import new_years_eve
+nye = lambda h, m, s: new_years_eve(SimpleNamespace(now=datetime(2026, 12, 31, h, m, s, tzinfo=TZ)))
+assert nye(23, 49, 0) is None and nye(23, 50, 0) is not None and nye(23, 59, 55) is not None
+assert new_years_eve(SimpleNamespace(now=datetime(2027, 1, 1, 0, 1, 0, tzinfo=TZ))) is not None
+assert new_years_eve(SimpleNamespace(now=datetime(2027, 1, 1, 0, 5, 0, tzinfo=TZ))) is None
+motion = {'event': 'Tornado Warning', 'description': '', 'ends': '2026-05-01T17:45:00-05:00',
+          'parameters': {'eventMotionDescription': ['...storm...235DEG...25KT...44.7,-93.6']}}
+assert H.alert_details(motion, datetime.fromisoformat('2026-05-01T17:20:00-05:00')) == ['ENDS IN 25 MIN', 'MOVING NE 29 MPH']
 print('ok')

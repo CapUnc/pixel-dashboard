@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, factory, fantasy, recorder, slides
+from . import alerts, anim, factory, fantasy, household, recorder, slides
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
@@ -216,8 +216,11 @@ class Output:
 
 
 class Engine:
-    def __init__(self, feeds, settings):
+    def __init__(self, feeds, settings, store=None):
         self.feeds, self.settings = feeds, settings
+        self.store = store if store is not None else household.Store()
+        self.muted = set()  # severe weather alerts muted from the console, until they end
+        self.severe_shown = {}  # alert id -> when its overlay last played
         self.scheduler = Scheduler()
         self.time_offset = timedelta()  # test mode: pretend it's another time
         self.slide, self.frame, self.view, self.quiet = None, blank(), blank(), False
@@ -235,15 +238,19 @@ class Engine:
     def tick(self):
         with self.lock:
             now = self.now()
-            ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0)
-            # ponytail: plain quiet window; severe-weather wake and late-game hold arrive with phases 2 and 5
-            self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced
+            ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0,
+                                  household=self.store, muted=self.muted)
+            self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
+            nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
             if self.quiet:
                 self.slide, img = None, blank()
+            elif nye:  # New Year's Eve takes the whole screen from 11:50 PM
+                self.slide, img = 'nye', place(nye)
             else:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
             self.take_alerts()
+            self.severe_overlay()
             img = self.play_alert(img)
             # the ticker shares the screen only with live game slides; everything else gets the full screen
             self.ticker = self.ticker_text(TICKER[self.slide]) if self.slide in TICKER and not self.quiet \
@@ -266,6 +273,29 @@ class Engine:
         now = time.time()
         self.ticker_alerts = [(t, text) for t, text in self.ticker_alerts if t > now]
         return '  |  '.join([text for _, text in self.ticker_alerts] + ((game or {}).get('ticker') or []))
+
+    def severe_active(self):
+        return [a for a in self.feeds['nws_alerts'].data or [] if a['id'] not in self.muted] \
+            if 'nws_alerts' in self.feeds else []
+
+    def stay_on(self):
+        """Quiet hours give way to severe weather, and to a live-tier team's game still going."""
+        if self.settings['severe_wakes'] and self.severe_active():
+            return True
+        return self.settings['late_game_stays_on'] and any(
+            (self.feeds[t.key].data or {}).get('state') == 'in' and self.settings['tiers'].get(t.key, t.tier) == 'live'
+            for t in TEAMS)
+
+    def severe_overlay(self):
+        """Severe weather is priority 1: a flashing banner over the dimmed slide when an alert starts, and again
+        every 5 minutes until it ends or is muted."""
+        now = time.time()
+        self.muted &= {a['id'] for a in self.feeds['nws_alerts'].data or []} if 'nws_alerts' in self.feeds else set()
+        for a in self.severe_active():
+            if now - self.severe_shown.get(a['id'], 0) >= 300 and not any(q[2]['kind'] == 'severe' for q in self.queue):
+                self.severe_shown[a['id']] = now
+                self.queue.insert(0, (1, now, {'kind': 'severe', 'label': 'WEATHER', 'sub': a['event'].upper(),
+                                               'details': a['details'], 'test': True}))  # ignores snooze
 
     # ---------- Alerts ----------
 
@@ -354,6 +384,16 @@ class Engine:
                        'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
             'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
             'alert_samples': list(alerts.SAMPLES), 'queued_alerts': len(self.queue),
+            'severe': [dict(a, muted=a['id'] in self.muted) for a in (self.feeds['nws_alerts'].data or [])]
+            if 'nws_alerts' in self.feeds else [],
+            'household': {'messages': household.live_messages(self.store, self.now()),
+                          'countdowns': self.store['countdowns'], 'trash_delayed': self.store['trash_delayed'],
+                          'grocery': self.store['grocery'],
+                          'calendars': [{'name': n, 'on': bool(self.store['calendars'].get(n))} for n in
+                                        ((self.feeds['calendar'].data or {}).get('calendars') or [])]
+                          if 'calendar' in self.feeds else [],
+                          'calendar_configured': bool((self.feeds['calendar'].data or {}).get('configured'))
+                          if 'calendar' in self.feeds else False},
             'snooze_until': self.snooze_until.isoformat(timespec='minutes') if self.snooze_until and
             self.snooze_until > self.now() else None,
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
@@ -393,6 +433,9 @@ class Engine:
                     self.feeds[name].test_data = game
                 self.feeds['fantasy'].test_data = fantasy.SAMPLE
                 self.feeds['hoops'].test_data = fantasy.HOOPS_SAMPLE
+                if 'nws_alerts' in self.feeds:
+                    self.feeds['nws_alerts'].test_data = household.SAMPLE_ALERTS
+                    self.feeds['radar'].test_data = household.sample_radar()
                 for name, info in SAMPLE_INFO.items():
                     self.feeds[f'info_{name}'].test_data = info
             elif do == 'clear_samples':
@@ -465,6 +508,44 @@ class Engine:
                     raise ValueError('nothing to approve yet')
                 factory.approve(body['id'])
                 slides.asset.cache_clear()  # slides pick up the new art right away
+            elif do == 'mute_severe':
+                self.muted |= {a['id'] for a in self.feeds['nws_alerts'].data or []}
+            elif do == 'unmute_severe':
+                self.muted.clear()
+            elif do == 'message_add':
+                text = str(body.get('text', '')).strip()[:200]
+                hours = float(body.get('hours') or 0)
+                picture = str(body.get('picture') or 'none')
+                if not text or not 0 < hours <= 24 * 60:
+                    raise ValueError('a message needs text and how long to keep it')
+                if picture not in ('none', 'heart', 'cake', 'star', 'cart') and picture not in factory.manifest():
+                    raise ValueError('no such picture')
+                self.store['messages'].append({'id': f'{time.time():.0f}', 'text': text, 'picture': picture,
+                                               'expires': (self.now() + timedelta(hours=hours)).isoformat()})
+                self.store.save()
+            elif do == 'message_delete':
+                self.store['messages'] = [m for m in self.store['messages'] if m['id'] != body.get('id')]
+                self.store.save()
+            elif do == 'countdown_add':
+                name, kind = str(body.get('name', '')).strip()[:40], body.get('type')
+                if not name or kind not in ('birthday', 'anniversary', 'other'):
+                    raise ValueError('a countdown needs a name and a type')
+                when = datetime.fromisoformat(str(body.get('date'))).date()  # raises on a bad date
+                self.store['countdowns'].append({'id': f'{time.time():.0f}', 'name': name, 'type': kind,
+                                                 'date': when.isoformat()})
+                self.store.save()
+            elif do == 'countdown_delete':
+                self.store['countdowns'] = [c for c in self.store['countdowns'] if c['id'] != body.get('id')]
+                self.store.save()
+            elif do == 'trash_delay':
+                today = self.now().date()
+                monday = today + timedelta(days=(7 - today.weekday()) % 7)  # this coming (or today's) Monday
+                self.store['trash_delayed'] = None if self.store['trash_delayed'] == monday.isoformat() else monday.isoformat()
+                self.store.save()
+            elif do == 'calendar_toggle':
+                self.store['calendars'][str(body.get('name'))] = bool(body.get('on'))
+                self.store.save()
+                self.feeds['calendar'].refresh()
             elif do == 'play_alert':
                 if body.get('name') not in alerts.SAMPLES:
                     raise ValueError('no such alert')

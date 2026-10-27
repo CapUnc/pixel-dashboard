@@ -476,6 +476,8 @@ def walk_off(alert):
 def frames_for(alert):
     """(draw function, t) steps for an alert."""
     k, label = alert['kind'], alert.get('label', '')
+    if k == 'severe':
+        return banner(alert, RED, [alert['sub']] + alert.get('details', [])[:2]) * 2
     if k == 'td_rush':
         return td_run(alert, 'TOUCHDOWN')
     if k == 'td_pass':

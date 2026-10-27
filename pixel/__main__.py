@@ -5,7 +5,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import fantasy, feeds, games, web
+from . import fantasy, feeds, games, household, web
 from .engine import DATA, Engine, Output, Settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,11 +28,12 @@ def main():
                         handlers=[logging.StreamHandler(),
                                   RotatingFileHandler(DATA / 'logs' / 'pixel.log', maxBytes=2_000_000, backupCount=5)])
     settings = Settings()
-    all_feeds = {**feeds.all_feeds(), **games.game_feeds(), **games.info_feeds(),
+    store = household.Store()
+    all_feeds = {**feeds.all_feeds(), **games.game_feeds(), **games.info_feeds(), **household.feeds(store),
                  'fantasy': fantasy.fantasy_feed(settings), 'hoops': fantasy.hoops_feed(settings)}
     for f in all_feeds.values():
         f.start()
-    engine = Engine(all_feeds, settings)
+    engine = Engine(all_feeds, settings, store)
     web.serve(engine, int(os.environ.get('CONSOLE_PORT', 8064)))
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
     while True:

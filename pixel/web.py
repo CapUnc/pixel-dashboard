@@ -1,7 +1,10 @@
 """Admin console: one static page plus a small JSON API. Home Wi-Fi only, no login (v1)."""
+import hmac
 import json
 import logging
+import os
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -56,6 +59,20 @@ def serve(engine, port):
                         engine.settings.update_from(body)
                 elif self.path == '/api/action':
                     engine.action(body)
+                elif self.path == '/api/grocery':  # the iPhone Shortcut sends the Reminders list here
+                    token = os.environ.get('SHORTCUT_TOKEN')
+                    if token and not hmac.compare_digest(self.headers.get('X-Token', ''), token):
+                        return self._send(403, {'error': 'wrong token'})
+                    items = body.get('items')
+                    if isinstance(items, str):  # a Shortcut list often arrives as one string, a line per item
+                        items = items.splitlines()
+                    if not isinstance(items, list):
+                        raise ValueError('send {"items": [...]}')
+                    with engine.lock:
+                        engine.store['grocery'] = {'items': [str(i).strip()[:60] for i in items if str(i).strip()][:60],
+                                                   'updated': time.time()}
+                        engine.store.save()
+                    return self._send(200, {'ok': True, 'items': len(engine.store['grocery']['items'])})
                 else:
                     return self._send(404, {'error': 'not found'})
                 self._send(200, engine.state())

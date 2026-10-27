@@ -4,12 +4,13 @@ touches the border. Live game slides use W x H and leave the bottom 10 rows to t
 gets the full W x FULL_H."""
 import math
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from . import household
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
 from .games import CHAMPIONSHIPS, TEAMS, close_late, team_active
@@ -941,6 +942,305 @@ def hoops_lock(ctx):
     return img
 
 
+# ---------- Household (phase 5) ----------
+
+def icon(img, kind, x, y, color=None):
+    """Small 7x7 code-drawn icons: bin, heart, cake, star, cart, card."""
+    d = ImageDraw.Draw(img)
+    if kind == 'bin':
+        c = color or GREEN
+        d.rectangle([x, y + 1, x + 6, y + 1], fill=c)
+        d.rectangle([x + 2, y, x + 4, y], fill=c)
+        d.rectangle([x + 1, y + 2, x + 5, y + 7], outline=c)
+        d.line([(x + 3, y + 3), (x + 3, y + 6)], fill=c)
+    elif kind == 'heart':
+        c = color or RED
+        d.point([(x + 1, y), (x + 2, y), (x + 4, y), (x + 5, y)], fill=c)
+        d.rectangle([x, y + 1, x + 6, y + 2], fill=c)
+        d.rectangle([x + 1, y + 3, x + 5, y + 3], fill=c)
+        d.rectangle([x + 2, y + 4, x + 4, y + 4], fill=c)
+        d.point((x + 3, y + 5), fill=c)
+    elif kind == 'cake':
+        d.point([(x + 1, y), (x + 3, y), (x + 5, y)], fill=YELLOW)
+        d.point([(x + 1, y + 1), (x + 3, y + 1), (x + 5, y + 1)], fill=WHITE)
+        d.rectangle([x, y + 2, x + 6, y + 6], fill=color or CORAL)
+        d.line([(x, y + 4), (x + 6, y + 4)], fill=WHITE)
+    elif kind == 'cart':
+        c = color or TEAL
+        d.line([(x, y), (x + 1, y), (x + 2, y + 4), (x + 6, y + 4), (x + 6, y + 1), (x + 2, y + 1)], fill=c)
+        d.point([(x + 2, y + 6), (x + 5, y + 6)], fill=c)
+    else:  # star
+        c = color or YELLOW
+        d.line([(x + 3, y), (x + 3, y + 6)], fill=c)
+        d.line([(x, y + 3), (x + 6, y + 3)], fill=c)
+        d.point([(x + 1, y + 1), (x + 5, y + 1), (x + 1, y + 5), (x + 5, y + 5)], fill=c)
+
+
+def wrap(text, width=W):
+    """Words into lines that fit; a word too long for a line is cut."""
+    lines, line = [], ''
+    for word in text.upper().split():
+        trial = f'{line} {word}'.strip()
+        if text_width(trial) <= width:
+            line = trial
+        else:
+            if line:
+                lines.append(line)
+            line = _fit(word, width)
+    return lines + ([line] if line else [])
+
+
+def _store(ctx):
+    return getattr(ctx, 'household', None)
+
+
+def severe_weather(ctx):
+    """Severe weather takes over: flashing banner, the alert, its details. One slide per alert, in turn."""
+    data = ctx.feeds['nws_alerts'].data if 'nws_alerts' in ctx.feeds else None
+    active = [a for a in data or [] if a['id'] not in getattr(ctx, 'muted', set())]
+    if not active:
+        return None
+    a = active[int(getattr(ctx, 'elapsed', 0) // 10) % len(active)]
+    img = new()
+    d = ImageDraw.Draw(img)
+    color = RED if a['severity'] in ('Extreme', 'Severe') else YELLOW
+    if int(time.monotonic() * 2) % 2 == 0:
+        d.rectangle([0, 0, W - 1, 12], fill=color)
+        draw_centered(img, 4, 'WEATHER ALERT', (0, 0, 0))
+    else:
+        d.rectangle([0, 0, W - 1, 12], outline=color)
+        draw_centered(img, 4, 'WEATHER ALERT', color)
+    y = 16
+    for line in wrap(a['event'])[:3]:
+        draw_centered(img, y, line, WHITE)
+        y += 7
+    y += 2
+    for line in a['details'][:3]:
+        marquee(img, ctx, (0, y), W, line, YELLOW)
+        y += 7
+    if len(active) > 1:
+        draw_right(img, W - 1, FULL_H - 5, f'{active.index(a) + 1}/{len(active)}', DIM)
+    return img
+
+
+def radar(ctx):
+    """The last hour of radar, looping; Shakopee is the blinking white dot in the middle."""
+    alerts_now = ctx.feeds['nws_alerts'].data if 'nws_alerts' in ctx.feeds else None
+    if not [a for a in alerts_now or [] if a['id'] not in getattr(ctx, 'muted', set())]:
+        return None
+    data = ctx.feeds['radar'].data
+    if not data or not data['frames']:
+        return None
+    frames = data['frames']
+    step = int(getattr(ctx, 'elapsed', 0) * 2) % (len(frames) + 3)  # half a second a frame, hold the newest
+    img = new()
+    img.paste(frames[min(step, len(frames) - 1)].resize((W, FULL_H)), (0, 0))
+    if int(time.monotonic() * 2) % 2 == 0:
+        ImageDraw.Draw(img).rectangle([W // 2 - 1, FULL_H // 2 - 1, W // 2, FULL_H // 2], fill=WHITE)
+    draw_text(img, (0, 0), 'RADAR', GRAY)
+    return img
+
+
+def trash(ctx):
+    store = _store(ctx)
+    if store is None or not household.trash_night(ctx.now, store['trash_delayed']):
+        return None
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([20, 6, 39, 8], fill=GREEN)
+    d.rectangle([26, 4, 33, 5], fill=GREEN)
+    d.rectangle([22, 10, 37, 34], outline=GREEN)
+    for x in (26, 30, 34):
+        d.line([(x, 13), (x, 31)], fill=GREEN)
+    draw_centered(img, 39, 'TRASH', WHITE, 2)
+    draw_centered(img, 53, 'TONIGHT', YELLOW)
+    return img
+
+
+def grocery(ctx):
+    store = _store(ctx)
+    items = (store or {}).get('grocery', {}).get('items') or []
+    if not items:
+        return None
+    rows = [(ROW, lambda img, y, it=it: draw_text(img, (0, y), _fit(it.upper()), WHITE)) for it in items]
+    return list_slide(ctx, 'GROCERY LIST', f'{len(items)} ITEMS', rows)
+
+
+def message(ctx):
+    """Messages Matt sent from the console, until each expires (no timer shown). Several take turns."""
+    store = _store(ctx)
+    msgs = household.live_messages(store, ctx.now) if store else []
+    if not msgs:
+        return None
+    m = msgs[int(getattr(ctx, 'elapsed', 0) // 10) % len(msgs)]
+    img = new()
+    y = 1
+    if m.get('picture') and m['picture'] != 'none':
+        art = asset(m['picture']) if m['picture'] not in ('heart', 'cake', 'star', 'cart', 'bin') else None
+        if art:
+            art.thumbnail((W, 28))
+            paste(img, art, ((W - art.width) // 2, 0))
+            y = art.height + 2
+        else:
+            big_icon = Image.new('RGB', (7, 8))
+            icon(big_icon, m['picture'], 0, 0)
+            big_icon = big_icon.resize((21, 24), Image.NEAREST)
+            img.paste(big_icon, ((W - 21) // 2, 0))
+            y = 27
+    lines = wrap(m['text'])
+    scale = 2 if all(text_width(l, 2) <= W for l in wrap(m['text'], W // 2)) and len(wrap(m['text'], W // 2)) * 12 <= FULL_H - y else 1
+    for line in (wrap(m['text'], W // 2) if scale == 2 else lines):
+        if y > FULL_H - 5 * scale:
+            break
+        draw_centered(img, y, line, WHITE, scale)
+        y += 6 * scale + (1 if scale == 2 else 0)
+    return img
+
+
+def countdown(ctx):
+    """Birthdays, anniversaries and other dates within 30 days, then a celebration on the day.
+    Christmas counts down the same way."""
+    store = _store(ctx)
+    today = ctx.now.date()
+    entries = []
+    for c in (store or {}).get('countdowns', []):
+        days, line = household.countdown_text(c, today)
+        if days is not None and days <= 30:
+            entries.append((days, c['name'].upper(), line, {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star')))
+    xmas = date(today.year, 12, 25)
+    if 0 < (xmas - today).days <= 30:
+        entries.append(((xmas - today).days, 'CHRISTMAS', '', 'star'))
+    if not entries:
+        return None
+    days, name, line, kind = sorted(entries)[int(getattr(ctx, 'elapsed', 0) // 10) % len(entries)]
+    img = new()
+    if days == 0:  # the day itself
+        if int(time.monotonic() * 3) % 2:
+            for k in range(30):
+                ImageDraw.Draw(img).point(((k * 37) % W, (k * 23 + int(time.monotonic() * 20)) % FULL_H),
+                                          [YELLOW, TEAL, CORAL, WHITE][k % 4])
+        icon(img, kind, W // 2 - 4, 2)
+        for i, l in enumerate(wrap(name)[:2]):
+            draw_centered(img, 13 + i * 7, l, WHITE)
+        draw_centered(img, 28, 'TODAY!', YELLOW, 2)
+        for i, l in enumerate(wrap(line)[:2]):
+            draw_centered(img, 44 + i * 7, l, TEAL)
+        return img
+    icon(img, kind, W // 2 - 4, 1)
+    for i, l in enumerate(wrap(name)[:2]):
+        draw_centered(img, 11 + i * 7, l, WHITE)
+    draw_centered(img, 27, str(days), YELLOW, 3)
+    draw_centered(img, 46, 'DAY' if days == 1 else 'DAYS', GRAY)
+    draw_centered(img, 53, _fit(line), TEAL)
+    return img
+
+
+def holiday(ctx):
+    """Day-of holidays. The Fourth of July gets a waving flag and heavy fireworks."""
+    name = household.holiday_today(ctx.now.date())
+    if not name:
+        return None
+    img = new()
+    d = ImageDraw.Draw(img)
+    t = time.monotonic()
+    if name == 'FOURTH OF JULY':
+        for row in range(7):
+            for x in range(28):
+                y = 6 + row * 2 + round(math.sin(t * 4 + x / 4))
+                d.line([(16 + x, y), (16 + x, y + 1)], fill=RED if row % 2 == 0 else WHITE)
+        d.rectangle([16, 6, 27, 13], fill=BLUE)
+        for k in range(6):
+            cx, cy = (8, 30, 52, 18, 42, 30)[k], (8, 4, 8, 24, 24, 26)[k]
+            r = (t * 8 + k * 3) % 10
+            for a in range(8):
+                d.point((cx + r * math.cos(a * math.pi / 4), cy + r * math.sin(a * math.pi / 4)),
+                        [RED, WHITE, BLUE][k % 3])
+    else:
+        for k in range(24):
+            d.point(((k * 41) % W, (k * 17 + int(t * 15)) % 30), [YELLOW, TEAL, CORAL, WHITE, GREEN][k % 5])
+    words = wrap(name)
+    y = 38 if len(words) == 1 else 34
+    if name != 'MEMORIAL DAY':
+        draw_centered(img, y - 9, 'HAPPY', TEAL)
+    for i, l in enumerate(words[:3]):
+        draw_centered(img, y + i * 8, l, YELLOW)
+    return img
+
+
+def new_years_eve(ctx):
+    """From 11:50 PM on December 31: minutes and seconds, giant popping numbers for the last 10, then HAPPY NEW
+    YEAR with fireworks and confetti at midnight, for two minutes. Timed from the clock a little early
+    (EARLY) so Wi-Fi delay doesn't make it late."""
+    now = ctx.now + timedelta(seconds=EARLY)
+    midnight = datetime(now.year + (now.month == 12), 1, 1, tzinfo=now.tzinfo)
+    left = (midnight - now).total_seconds()
+    since = (now - datetime(now.year, 1, 1, tzinfo=now.tzinfo)).total_seconds()
+    img = new()
+    if 0 < left <= 600:
+        secs = math.ceil(left)
+        if secs <= 10:
+            pop = left - int(left)  # each number starts big and settles
+            draw_centered(img, 8, str(secs), YELLOW if secs > 3 else RED, 6 if pop > 0.7 else 5)
+        else:
+            draw_centered(img, 6, 'NEW YEAR IN', GRAY)
+            draw_centered(img, 22, f'{secs // 60}:{secs % 60:02d}', WHITE, 3)
+        return img
+    if now.month == 1 and now.day == 1 and since < 120:
+        d = ImageDraw.Draw(img)
+        t = since
+        for k in range(3):
+            cx, cy, r = (12, 30, 48)[k], (12, 8, 12)[k], (t * 9 + k * 4) % 12
+            for a in range(10):
+                d.point((cx + r * math.cos(a * math.pi / 5), cy + r * math.sin(a * math.pi / 5)), [YELLOW, TEAL, CORAL][k])
+        for k in range(30):
+            d.point(((k * 37) % W, (k * 13 + int(t * 25)) % FULL_H), [YELLOW, TEAL, CORAL, WHITE][k % 4])
+        draw_centered(img, 24, 'HAPPY', WHITE, 2)
+        draw_centered(img, 36, 'NEW YEAR', YELLOW)
+        draw_centered(img, 44, str(now.year), TEAL, 2)
+        return img
+    return None
+
+
+EARLY = 0.3  # seconds: frames are timed this far ahead to cover the trip to the Pixoo
+
+
+def agenda(ctx):
+    """This week, one row each: iCloud calendar events, trash day, countdowns."""
+    store = _store(ctx)
+    today = ctx.now.date()
+    rows = []
+    cal = ctx.feeds['calendar'].data if 'calendar' in ctx.feeds else None
+    for e in (cal or {}).get('events', []):
+        when = datetime.fromisoformat(e['start'])
+        if today <= when.date() < today + timedelta(days=7):
+            rows.append((when.date(), '' if e['all_day'] else clock_short(when).replace('NOON', '12PM').replace('M', ''),
+                         e['title'], 'star'))
+    if store is not None:
+        monday = today + timedelta(days=(7 - today.weekday()) % 7)
+        pickup = monday + timedelta(days=1) if store['trash_delayed'] == monday.isoformat() else monday
+        if pickup < today + timedelta(days=7):
+            rows.append((pickup, '', 'TRASH', 'bin'))
+        for c in store['countdowns']:
+            days, line = household.countdown_text(c, today)
+            if days is not None and days < 7:
+                rows.append((today + timedelta(days=days), '', c['name'], {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star')))
+    if not rows:
+        return None
+    out = []
+    for day, hhmm, title, kind in sorted(rows, key=lambda r: (r[0], r[1])):
+        def draw(img, y, day=day, hhmm=hhmm, title=title, kind=kind):
+            icon(img, kind, 0, y - 1)
+            label = 'TODAY' if day == today else day.strftime('%a').upper()
+            draw_text(img, (9, y), label, TEAL if day == today else GRAY)
+            x = 9 + text_width(label) + 2
+            if hhmm:
+                draw_text(img, (x, y), hhmm, YELLOW)
+                x += text_width(hhmm) + 2
+            draw_text(img, (x, y), _fit(title.upper(), W - x), WHITE)
+        out.append((ROW + 2, draw))
+    return list_slide(ctx, 'THIS WEEK', 'NEXT 7 DAYS', out)
+
+
 TICKER_Y = CONTENT_H  # divider row; text sits 2 rows below
 
 
@@ -962,6 +1262,15 @@ SLIDES = {
     'forecast': (forecast, ('weather',)),
     'lineup': (lineup_warnings, ('fantasy', 'hoops')),
     'hoops_lock': (hoops_lock, ('hoops',)),
+    'severe': (severe_weather, ('nws_alerts',)),
+    'radar': (radar, ('radar',)),
+    'nye': (new_years_eve, ()),
+    'trash': (trash, ()),
+    'grocery': (grocery, ()),
+    'message': (message, ()),
+    'countdown': (countdown, ()),
+    'holiday': (holiday, ()),
+    'agenda': (agenda, ('calendar',)),
 }
 for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'fantasy{_i}'] = (fantasy_matchup(_i, live=False), ('fantasy',))
@@ -983,7 +1292,8 @@ for _k in [t.key for t in TEAMS if t.sport == 'baseball'] + ['champ_mlb']:
     SLIDES[f'{_k}_pitches'] = (pitch_tracker(_k), (_k,))
 # slides that share the screen with the ticker, and which game feed's scoreboard fills it
 TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
-LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith('_pitches')}  # slides that get the live share of screen time
+LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith('_pitches')} | \
+    {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 
 
 def stale_frame(img, bottom=CONTENT_H - 1):

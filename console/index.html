@@ -70,6 +70,11 @@ nav a[aria-current=page]{color:var(--teal)}
       <input id="brightness" type="range" min="10" max="100" step="5">
       <div class="row"><h2>Display on</h2><button type="button" class="switch" aria-label="Display on" data-setting="display_on"></button></div>
     </section>
+    <section id="severeCard" style="display:none;border-color:#FF3232">
+      <h2>Severe weather</h2>
+      <div id="severeList"></div>
+      <button type="button" class="btn" id="severeMute">Mute until it ends</button>
+    </section>
     <section>
       <div class="row" style="min-height:0"><h2>Alerts</h2><span class="muted" id="snoozeStatus"></span></div>
       <div class="btns"><button type="button" class="btn snooze" data-minutes="30">Snooze 30 min</button><button type="button" class="btn snooze" data-minutes="60">1 hour</button></div>
@@ -102,7 +107,45 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Messages -->
   <div data-tab="messages" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Messages</h1></div>
-    <section><p class="muted">Messages and countdowns arrive with phase 5.</p></section>
+    <section>
+      <h2>New message</h2>
+      <label class="muted" for="msgText">Message</label>
+      <input id="msgText" type="text" maxlength="200" placeholder="Dinner at 6!">
+      <div class="grid2">
+        <div><label class="muted" for="msgPic">Picture</label>
+          <select id="msgPic"><option value="none">None</option><option value="heart">Heart</option><option value="star">Star</option><option value="cake">Cake</option><option value="cart">Cart</option></select></div>
+        <div><label class="muted" for="msgKeep">Keep it for</label>
+          <select id="msgKeep"><option value="1">1 hour</option><option value="24" selected>1 day</option><option value="72">3 days</option><option value="custom">Custom…</option></select></div>
+      </div>
+      <input id="msgHours" type="number" min="1" max="1440" placeholder="Hours" style="display:none" aria-label="Custom hours">
+      <button type="button" class="btn" id="msgSend">Show it</button>
+      <div id="msgList" style="display:flex;flex-direction:column;gap:4px"></div>
+    </section>
+    <section>
+      <h2>Countdowns</h2>
+      <p class="muted">Shown for the 30 days before, then a celebration on the day. Use the real year: it drives "TURNS 5" and "10TH ANNIVERSARY."</p>
+      <input id="cdName" type="text" maxlength="40" placeholder="Name" aria-label="Countdown name">
+      <div class="grid2">
+        <div><select id="cdType" aria-label="Countdown type"><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="other">Other</option></select></div>
+        <div><input id="cdDate" type="date" aria-label="Date, with the year"></div>
+      </div>
+      <button type="button" class="btn" id="cdAdd">Add countdown</button>
+      <div id="cdList" style="display:flex;flex-direction:column;gap:4px"></div>
+    </section>
+    <section>
+      <div class="row"><h2>Trash pickup delayed this week</h2><button type="button" class="switch" id="trashDelay" aria-label="Trash pickup delayed this week"></button></div>
+      <p class="muted">Pickup is Monday morning, so the reminder shows Sunday evening. Delayed weeks move it to Monday evening.</p>
+    </section>
+    <section>
+      <h2>Grocery list</h2>
+      <p class="muted" id="groceryStatus"></p>
+      <p class="muted">The iPhone Shortcut sends the Reminders list "Grocery List" as JSON <code>{"items": [...]}</code> to <code>/api/grocery</code> on this console's address (with an <code>X-Token</code> header if SHORTCUT_TOKEN is set).</p>
+    </section>
+    <section>
+      <h2>Calendars</h2>
+      <p class="muted" id="calStatus"></p>
+      <div id="calList"></div>
+    </section>
   </div>
 
   <!-- Assets (asset factory review) -->
@@ -176,7 +219,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_lock: 'Basketball lock suggestion'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_lock: 'Basketball lock suggestion', severe: 'Severe weather', radar: 'Radar', nye: "New Year's Eve", trash: 'Trash night', grocery: 'Grocery list', message: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week'};
 const nameOf = n => NAMES[n] || n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
   .replace(/^(\w+)_pitches$/, '$1 pitch tracker').replace(/^(\w+)_team$/, '$1 dashboard').replace(/^calendar$/, 'Game calendar')
   .replace(/^champ_([a-z]+?)(conf|title)?(_|$)/, (m, l, kind, rest) => l.toUpperCase() + (kind === 'conf' ? ' conference' : kind ? ' title' : '') + ' final' + rest)
@@ -231,6 +274,10 @@ function render() {
   if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${nameOf(n)}</option>`).join('');
   renderLeagues(s.fantasy);
   renderLocks(s.hoops);
+  renderHousehold(s.household);
+  $('#severeCard').style.display = s.severe.length ? '' : 'none';
+  $('#severeList').innerHTML = s.severe.map(a => `<p>${esc(a.event)}${a.muted ? ' <span class="muted">(muted)</span>' : ''}<br><span class="muted">${a.details.map(esc).join(' · ')}</span></p>`).join('');
+  $('#severeMute').textContent = s.severe.length && s.severe.every(a => a.muted) ? 'Unmute' : 'Mute until it ends';
   $('#snoozeStatus').textContent = s.snooze_until ? 'Snoozed until ' + new Date(s.snooze_until).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : 'On';
   if (!$('#alertList').children.length) {
     $('#alertList').innerHTML = s.alert_samples.map(n => `<div class="row"><span style="flex:1">${esc(n)}</span><button type="button" class="btn playAlert" data-name="${esc(n)}" style="flex:none;width:90px">Play</button></div>`).join('');
@@ -282,6 +329,33 @@ function renderLeagues(f) {
 }
 document.querySelectorAll('.snooze').forEach(b => b.onclick = () =>
   act({do: 'snooze', minutes: b.dataset.minutes === 'until8' ? 'until8' : Number(b.dataset.minutes)}));
+let householdShown = '';
+function renderHousehold(h) {
+  $('#trashDelay').setAttribute('aria-pressed', String(!!h.trash_delayed));
+  $('#groceryStatus').textContent = h.grocery.items.length ? `${h.grocery.items.length} items, updated ${ago(h.grocery.updated)} ago` : 'Nothing received yet.';
+  $('#calStatus').textContent = h.calendar_configured ? 'Switch on the calendars to show on the display.' : 'Not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display.';
+  const key = JSON.stringify([h.messages, h.countdowns, h.calendars]);
+  if (key === householdShown) return;
+  householdShown = key;
+  const day = iso => new Date(iso).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
+  $('#msgList').innerHTML = h.messages.map(m => `<div class="row"><span style="flex:1">${esc(m.text)}<br><span class="muted">until ${day(m.expires)}</span></span><button type="button" class="btn del" data-do="message_delete" data-id="${esc(m.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
+  $('#cdList').innerHTML = h.countdowns.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted">${esc(c.type)} · ${esc(c.date)}</span></span><button type="button" class="btn del" data-do="countdown_delete" data-id="${esc(c.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
+  $('#calList').innerHTML = h.calendars.map(c => `<div class="row"><span>${esc(c.name)}</span><button type="button" class="switch cal" data-name="${esc(c.name)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button></div>`).join('');
+  document.querySelectorAll('.del').forEach(b => b.onclick = () => act({do: b.dataset.do, id: b.dataset.id}));
+  document.querySelectorAll('.cal').forEach(b => b.onclick = () => act({do: 'calendar_toggle', name: b.dataset.name, on: b.getAttribute('aria-pressed') !== 'true'}));
+}
+$('#msgKeep').onchange = () => $('#msgHours').style.display = $('#msgKeep').value === 'custom' ? '' : 'none';
+$('#msgSend').onclick = async () => {
+  const hours = $('#msgKeep').value === 'custom' ? Number($('#msgHours').value) : Number($('#msgKeep').value);
+  await act({do: 'message_add', text: $('#msgText').value, picture: $('#msgPic').value, hours});
+  $('#msgText').value = '';
+};
+$('#cdAdd').onclick = async () => {
+  await act({do: 'countdown_add', name: $('#cdName').value, type: $('#cdType').value, date: $('#cdDate').value});
+  $('#cdName').value = '';
+};
+$('#trashDelay').onclick = () => act({do: 'trash_delay'});
+$('#severeMute').onclick = () => act({do: state.severe.every(a => a.muted) ? 'unmute_severe' : 'mute_severe'});
 let locksShown = '';
 function renderLocks(leagues) {
   const key = JSON.stringify(leagues);

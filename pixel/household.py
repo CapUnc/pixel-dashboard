@@ -1,0 +1,328 @@
+"""Phase 5, household: severe weather (NWS alerts and radar), iCloud calendars, trash night, the grocery list,
+messages, countdowns and holidays. Matt's own entries (messages, countdowns, the grocery list, trash delays)
+live in data/household.json; the console and the iPhone Shortcut change them."""
+import io
+import json
+import logging
+import os
+import re
+import threading
+import time
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import requests
+from PIL import Image
+
+from .feeds import CENTRAL, LAT, LON, NWS, Feed, _session
+
+log = logging.getLogger(__name__)
+DATA = Path(__file__).resolve().parent.parent / 'data'
+
+
+# ---------- Matt's entries ----------
+
+class Store(dict):
+    """data/household.json: messages, countdowns, grocery list, calendar switches, trash delay."""
+    DEFAULTS = {'messages': [], 'countdowns': [], 'grocery': {'items': [], 'updated': None},
+                'calendars': {}, 'trash_delayed': None}
+
+    def __init__(self, path=DATA / 'household.json'):
+        self.path, self.lock = path, threading.Lock()
+        saved = json.loads(path.read_text()) if path.exists() else {}
+        super().__init__({**self.DEFAULTS, **{k: v for k, v in saved.items() if k in self.DEFAULTS}})
+
+    def save(self):
+        self.path.parent.mkdir(exist_ok=True)
+        tmp = self.path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(self, indent=2))
+        tmp.replace(self.path)
+
+
+def live_messages(store, now):
+    return [m for m in store['messages'] if datetime.fromisoformat(m['expires']) > now]
+
+
+# ---------- Severe weather ----------
+
+COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+
+
+def _first(params, key):
+    return ((params or {}).get(key) or [''])[0]
+
+
+def alert_details(p, now):
+    """The extra lines for an NWS alert, by kind (tornado, thunderstorm, winter, cold or heat)."""
+    event, desc = p['event'], (p.get('description') or '').replace('\n', ' ')
+    params, out = p.get('parameters') or {}, []
+    ends = p.get('ends') or p.get('expires')
+    if 'Tornado' in event:
+        if ends:
+            mins = int((datetime.fromisoformat(ends) - now).total_seconds() // 60)
+            out.append(f'ENDS IN {mins} MIN' if mins < 120 else f"UNTIL {datetime.fromisoformat(ends).astimezone(CENTRAL):%-I:%M %p}")
+        motion = re.search(r'(\d+)DEG\.\.\.(\d+)KT', _first(params, 'eventMotionDescription'))
+        if motion:  # NWS gives where the storm comes from; it moves the other way
+            toward = (int(motion[1]) + 180) % 360
+            out.append(f"MOVING {COMPASS[round(toward / 45) % 8]} {round(int(motion[2]) * 1.15)} MPH")
+    elif 'Thunderstorm' in event:
+        gust, hail = _first(params, 'maxWindGust'), _first(params, 'maxHailSize')
+        if gust:
+            out.append(f"GUSTS {gust.upper().replace('MPH', '').strip()} MPH")
+        if hail and hail not in ('0.00', '0'):
+            out.append(f'HAIL {hail} IN')
+    elif any(w in event for w in ('Winter', 'Blizzard', 'Snow', 'Ice')):
+        snow = re.search(r'(\d+) to (\d+) inches', desc, re.I) or re.search(r'(\d+) inches', desc, re.I)
+        if snow:
+            out.append(f"SNOW {snow[1]}-{snow[2]} IN" if snow.lastindex == 2 else f'SNOW {snow[1]} IN')
+        when = re.search(r'WHEN\.\.\.(.*?)(\*|$)', desc)
+        if when:
+            out.append(when[1].strip().rstrip('.').upper())
+        chill = re.search(r'wind chills? (?:as low as|of) (-?\d+)', desc, re.I)
+        if chill:
+            out.append(f'WIND CHILL {chill[1]}')
+    elif any(w in event for w in ('Cold', 'Chill', 'Heat', 'Freeze')):
+        feels = re.search(r'(?:wind chills?|heat ind(?:ex|ices)|temperatures?) (?:as low as|as high as|up to|of) (-?\d+)', desc, re.I)
+        if feels:
+            out.append(f'FEELS LIKE {feels[1]}')
+        if ends:
+            out.append(f"UNTIL {datetime.fromisoformat(ends).astimezone(CENTRAL):%a %-I %p}".upper())
+    return out
+
+
+def fetch_nws_alerts():
+    """Every active NWS alert for Shakopee (an advisory counts, per the spec)."""
+    now = datetime.now(timezone.utc)
+    feats = (_session.get(f'{NWS}/alerts/active?point={LAT},{LON}', timeout=15).json() or {}).get('features') or []
+    out = []
+    for f in feats:
+        p = f['properties']
+        if p.get('status') not in (None, 'Actual'):
+            continue  # tests and exercises
+        out.append({'id': p['id'], 'event': p['event'], 'severity': p.get('severity'),
+                    'ends': p.get('ends') or p.get('expires'), 'details': alert_details(p, now)})
+    order = {'Extreme': 0, 'Severe': 1, 'Moderate': 2}
+    return sorted(out, key=lambda a: order.get(a['severity'], 3))
+
+
+RADAR_WMS = ('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&version=1.1.1'
+             '&request=GetMap&layers=conus_bref_qcd&styles=&srs=EPSG:4326&width=60&height=60&format=image/png'
+             '&transparent=true&bbox={bbox}&time={time}')
+RADAR_SPAN = 1.6  # degrees of longitude across the 60 pixels: about 80 miles, Shakopee in the middle
+
+
+def fetch_radar(frames=6):
+    """The last hour of radar around Shakopee: radar echoes only (no map), on black, oldest first."""
+    caps = requests.get('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS'
+                        '&version=1.3.0&request=GetCapabilities', timeout=30).text
+    times = re.search(r'<Dimension name="time"[^>]*>([^<]+)', caps)[1].split(',')
+    picks = times[-1::-5][:frames][::-1]  # about every 10 minutes
+    half_w, half_h = RADAR_SPAN / 2, RADAR_SPAN / 2 * 0.71  # a degree of longitude is shorter up here
+    bbox = f'{LON - half_w},{LAT - half_h},{LON + half_w},{LAT + half_h}'
+    out = []
+    for t in picks:
+        r = requests.get(RADAR_WMS.format(bbox=bbox, time=t), timeout=30)
+        r.raise_for_status()
+        img = Image.open(io.BytesIO(r.content)).convert('RGBA')
+        frame = Image.new('RGB', img.size)
+        frame.paste(img, mask=img.split()[3].point(lambda a: 255 if a > 60 else 0))
+        out.append(frame)
+    return {'frames': out, 'time': picks[-1] if picks else None}
+
+
+# ---------- Countdowns and holidays ----------
+
+def ordinal(n):
+    return f"{n}{'TH' if 10 <= n % 100 <= 20 else {1: 'ST', 2: 'ND', 3: 'RD'}.get(n % 10, 'TH')}"
+
+
+def next_date(d, today):
+    """This year's (or next year's) date for a yearly event. Feb 29 falls on Feb 28 in other years."""
+    for year in (today.year, today.year + 1):
+        try:
+            when = d.replace(year=year)
+        except ValueError:
+            when = date(year, 2, 28)
+        if when >= today:
+            return when
+
+
+def countdown_text(c, today):
+    """(days left, the line under the name): 'TURNS 5', '10TH ANNIVERSARY', or the event's own name."""
+    born = date.fromisoformat(c['date'])
+    when = next_date(born, today) if c['type'] in ('birthday', 'anniversary') else born
+    if not when or when < today:
+        return None, ''
+    years = when.year - born.year
+    line = f'TURNS {years}' if c['type'] == 'birthday' else f'{ordinal(years)} ANNIVERSARY' \
+        if c['type'] == 'anniversary' else ''
+    return (when - today).days, line
+
+
+def easter(year):
+    """Anonymous Gregorian algorithm."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    return date(year, month, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def nth_weekday(year, month, weekday, n):
+    """n-th weekday (0 = Monday) of a month; n = -1 for the last."""
+    if n > 0:
+        first = date(year, month, 1)
+        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    last = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def holidays(year):
+    """Day-of holidays: name -> date."""
+    return {
+        "NEW YEAR'S DAY": date(year, 1, 1), "VALENTINE'S DAY": date(year, 2, 14),
+        "ST. PATRICK'S DAY": date(year, 3, 17), 'EASTER': easter(year),
+        "MOTHER'S DAY": nth_weekday(year, 5, 6, 2), "FATHER'S DAY": nth_weekday(year, 6, 6, 3),
+        'MEMORIAL DAY': nth_weekday(year, 5, 0, -1), 'FOURTH OF JULY': date(year, 7, 4),
+        'LABOR DAY': nth_weekday(year, 9, 0, 1), 'HALLOWEEN': date(year, 10, 31),
+        'THANKSGIVING': nth_weekday(year, 11, 3, 4), 'CHRISTMAS': date(year, 12, 25),
+    }
+
+
+def holiday_today(today):
+    return next((name for name, d in holidays(today.year).items() if d == today), None)
+
+
+# ---------- Trash ----------
+
+def trash_night(now, delayed_week):
+    """Pickup is Monday morning, so the reminder shows Sunday evening (Monday evening in a delayed week).
+    delayed_week: the ISO date of a Monday whose pickup moved to Tuesday, set from the console."""
+    tomorrow = now.date() + timedelta(days=1)
+    monday = tomorrow - timedelta(days=tomorrow.weekday())
+    pickup = monday + timedelta(days=1) if delayed_week == monday.isoformat() else monday
+    return tomorrow == pickup and now.hour >= 17
+
+
+# ---------- iCloud calendars (CalDAV) ----------
+
+DAV = {'d': 'DAV:', 'c': 'urn:ietf:params:xml:ns:caldav'}
+
+
+def _dav(method, url, body, auth, depth='0'):
+    r = requests.request(method, url, data=body, auth=auth, timeout=30,
+                         headers={'Depth': depth, 'Content-Type': 'application/xml; charset=utf-8'})
+    r.raise_for_status()
+    return ET.fromstring(r.content)
+
+
+def _href(root, path):
+    el = root.find(f'.//{path}/d:href', DAV)
+    return el.text if el is not None else None
+
+
+_dav_cache = {}
+
+
+def icloud_calendars(auth):
+    """[(name, url)] of the account's calendars. ponytail: discovery cached until restart."""
+    if 'calendars' not in _dav_cache:
+        base = 'https://caldav.icloud.com'
+        prop = lambda p: f'<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>{p}</d:prop></d:propfind>'
+        principal = _href(_dav('PROPFIND', base + '/', prop('<d:current-user-principal/>'), auth), 'd:current-user-principal')
+        home = _href(_dav('PROPFIND', base + principal, prop('<c:calendar-home-set/>'), auth), 'c:calendar-home-set')
+        home = home if home.startswith('http') else base + home
+        root = _dav('PROPFIND', home, prop('<d:displayname/><d:resourcetype/>'), auth, depth='1')
+        cals = []
+        for resp in root.findall('d:response', DAV):
+            if resp.find('.//c:calendar', DAV) is None:
+                continue
+            name = resp.find('.//d:displayname', DAV)
+            href = resp.find('d:href', DAV).text
+            cals.append((name.text if name is not None else href, href if href.startswith('http') else
+                         home.split('/', 3)[0] + '//' + home.split('/', 3)[2] + href))
+        _dav_cache['calendars'] = cals
+    return _dav_cache['calendars']
+
+
+def _ics_events(text):
+    """SUMMARY and DTSTART of each VEVENT in server-expanded iCalendar text."""
+    text = re.sub(r'\r?\n[ \t]', '', text)  # unfold long lines
+    for block in re.findall(r'BEGIN:VEVENT(.*?)END:VEVENT', text, re.S):
+        summary = re.search(r'^SUMMARY[^:]*:(.*)$', block, re.M)
+        start = re.search(r'^DTSTART([^:]*):(\d{8})(T(\d{6})(Z?))?', block, re.M)
+        if not start:
+            continue
+        d = datetime.strptime(start[2], '%Y%m%d')
+        all_day = not start[3]
+        if not all_day:
+            d = datetime.strptime(start[2] + start[4], '%Y%m%d%H%M%S')
+            d = d.replace(tzinfo=timezone.utc).astimezone(CENTRAL) if start[5] else d.replace(tzinfo=CENTRAL)
+        else:
+            d = d.replace(tzinfo=CENTRAL)
+        yield {'title': (summary[1] if summary else 'EVENT').replace('\\,', ','), 'start': d.isoformat(),
+               'all_day': all_day}
+
+
+def fetch_calendar(store):
+    """The next 7 days of events from the iCloud calendars Matt switched on. Needs ICLOUD_USER and
+    ICLOUD_APP_PASSWORD (an app-specific password) in the environment; without them there are no events.
+    ponytail: untested against iCloud until those are set."""
+    user, pw = os.environ.get('ICLOUD_USER'), os.environ.get('ICLOUD_APP_PASSWORD')
+    if not user or not pw:
+        return {'calendars': [], 'events': [], 'configured': False}
+    auth = (user, pw)
+    cals = icloud_calendars(auth)
+    now = datetime.now(timezone.utc)
+    span = f'start="{now:%Y%m%dT000000Z}" end="{now + timedelta(days=8):%Y%m%dT000000Z}"'
+    body = ('<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data>'
+            f'<c:expand {span}/></c:calendar-data></d:prop><c:filter><c:comp-filter name="VCALENDAR">'
+            f'<c:comp-filter name="VEVENT"><c:time-range {span}/></c:comp-filter></c:comp-filter></c:filter>'
+            '</c:calendar-query>')
+    events = []
+    for name, url in cals:
+        if not store['calendars'].get(name):
+            continue  # switched off (the default) in the console
+        root = _dav('REPORT', url, body, auth, depth='1')
+        for data in root.findall('.//c:calendar-data', DAV):
+            events += [dict(e, calendar=name) for e in _ics_events(data.text or '')]
+    return {'calendars': [n for n, _ in cals], 'events': sorted(events, key=lambda e: e['start']), 'configured': True}
+
+
+def feeds(store):
+    alerts_feed = Feed('NWS alerts', fetch_nws_alerts, 120, stale_after=900)
+
+    def radar():  # only while there's an alert: no need to fetch radar on a quiet day
+        return fetch_radar() if alerts_feed.data else None
+    return {'nws_alerts': alerts_feed,
+            'radar': Feed('Radar (NOAA)', radar, lambda d: 300 if d else 120, stale_after=1800),
+            'calendar': Feed('iCloud calendars', lambda: fetch_calendar(store), 900, stale_after=7200)}
+
+
+# ---------- Test mode ----------
+
+SAMPLE_ALERTS = [{'id': 'sample-tornado', 'event': 'Tornado Warning', 'severity': 'Extreme',
+                  'ends': None, 'details': ['ENDS IN 25 MIN', 'MOVING NE 29 MPH']},
+                 {'id': 'sample-winter', 'event': 'Winter Storm Warning', 'severity': 'Severe', 'ends': None,
+                  'details': ['SNOW 8-12 IN', 'FROM 6 PM FRIDAY TO NOON SATURDAY', 'WIND CHILL -25']}]
+
+
+def sample_radar():
+    """A made-up storm line crossing the middle, for test mode."""
+    frames = []
+    for k in range(6):
+        img = Image.new('RGB', (60, 60))
+        px = img.load()
+        for y in range(60):
+            for x in range(60):
+                dist = abs(x - (8 + k * 6) - (y - 30) * 0.4)
+                if dist < 9 and (x * 7 + y * 3) % 5:
+                    px[x, y] = (40, 200, 60) if dist > 5 else (240, 220, 40) if dist > 2 else (230, 40, 40)
+        frames.append(img)
+    return {'frames': frames, 'time': 'sample'}
