@@ -256,8 +256,11 @@ def live_game(feed_name):
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
             pct = round(left_win * 100)
-            draw_text(img, (0, row), f'{pct}%', lc)
-            draw_right(img, W - 1, row, f'{100 - pct}%', rc)
+            wl, wr = lc, rc
+            if not game.get('win_current', True):  # ESPN hasn't caught up with the latest points: dim it
+                wl, wr = (tuple(v // 3 for v in c) for c in (lc, rc))
+            draw_text(img, (0, row), f'{pct}%', wl)
+            draw_right(img, W - 1, row, f'{100 - pct}%', wr)
 
         bar_y = row + 8
         if game['sport'] == 'football' and game.get('down'):
@@ -269,9 +272,9 @@ def live_game(feed_name):
         if game['home_win'] is not None:  # win-chance bar, left team's share from the left
             split = round(W * left_win)
             if split > 0:
-                d.rectangle([0, bar_y, split - 1, bar_y + 1], fill=lc)
+                d.rectangle([0, bar_y, split - 1, bar_y + 1], fill=wl)
             if split < W:
-                d.rectangle([split, bar_y, W - 1, bar_y + 1], fill=rc)
+                d.rectangle([split, bar_y, W - 1, bar_y + 1], fill=wr)
         return img
     return slide
 

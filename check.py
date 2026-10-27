@@ -109,8 +109,8 @@ play = lambda i, seq, per, clk, home=118, away=121: {'id': i, 'sequenceNumber': 
 summary = {'plays': [play('a', 1, 4, '0.0'), play('b', 3, 5, '3:20'), play('c', 2, 5, '5:00')],
            'winprobability': [{'playId': 'a', 'homeWinPercentage': .5}, {'playId': 'b', 'homeWinPercentage': .76},
                               {'playId': 'c', 'homeWinPercentage': .999}]}
-assert current_win_prob(summary, 5, '3:14', 118, 121) == .76  # newest play, not the last list entry
-assert current_win_prob(summary, 5, '3:14', 120, 121) is None  # free throws since: the chance is out of date
+assert current_win_prob(summary, 5, '3:14', 118, 121) == (.76, True)  # newest play, not the last list entry
+assert current_win_prob(summary, 5, '3:14', 120, 121) == (.76, False)  # free throws since: shown, marked not current
 stuck = {'plays': summary['plays'][:1] + [play('c', 2, 5, '5:00')], 'winprobability': summary['winprobability']}
 assert current_win_prob(stuck, 5, '3:14', 118, 121) is None  # OT plays stuck at 5:00 while the real clock says 3:14
 

@@ -225,7 +225,7 @@ class Engine:
     def ticker_text(self):
         """While any followed game is live, the ticker scrolls the other games' scores."""
         live = [f.data for f in self.feeds.values() if isinstance(f, GameFeed) and f.data and f.data['state'] == 'in']
-        return '   '.join(dict.fromkeys(item for g in live for item in g['ticker']))
+        return '  |  '.join(dict.fromkeys(item for g in live for item in g['ticker']))
 
     @property
     def screen_on(self):

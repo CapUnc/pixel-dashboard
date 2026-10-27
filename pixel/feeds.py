@@ -212,9 +212,10 @@ def _clock_secs(clock):
 
 
 def current_win_prob(summary, period, clock, home_score, away_score):
-    """Home win chance for the newest play, or None when ESPN's play feed doesn't match the scoreboard.
-    ESPN's list isn't always in play order, and live plays sometimes lag or carry the period's start
-    clock (seen in OT: every play stamped 5:00, which pinned the chance at 99.9%), or trail the score."""
+    """(home win chance for the newest play, whether it reflects the current score), or None.
+    ESPN's list isn't always in play order. Its play feed often trails the scoreboard by a few points late in
+    games (free throws, reviews): then the number is still shown, marked not current. When the play's period
+    or clock is off, the number is garbage (seen in OT: every play stamped 5:00, chance pinned at 99.9%)."""
     plays = {p['id']: p for p in summary.get('plays') or []}
     points = [(int(plays[w['playId']].get('sequenceNumber') or 0), w) for w in summary.get('winprobability') or []
               if w['playId'] in plays]
@@ -224,21 +225,29 @@ def current_win_prob(summary, period, clock, home_score, away_score):
     play = plays[newest['playId']]
     if play['period']['number'] != period or abs(_clock_secs(play['clock']['displayValue']) - _clock_secs(clock)) > 60:
         return None
-    if (play.get('homeScore'), play.get('awayScore')) != (home_score, away_score):
-        return None  # the chance was computed before the latest points; it describes a game state that's gone
-    return newest['homeWinPercentage']
+    current = (play.get('homeScore'), play.get('awayScore')) == (home_score, away_score)
+    return newest['homeWinPercentage'], current
+
+
+def game_status(status, periods=4):
+    """Short status for the ticker: Q3, HALF, OT, 2OT, FINAL."""
+    state, p = status['type']['state'], status.get('period') or 0
+    if state == 'post':
+        return 'FINAL'
+    if status['type'].get('shortDetail', '').upper().startswith('HALF'):
+        return 'HALF'
+    return f'Q{p}' if p <= periods else ('OT' if p == periods + 1 else f'{p - periods}OT')
 
 
 def _others(events, skip_id):
-    """Other games on the same scoreboard, for the ticker: "KC 10 DEN 7", finals marked F."""
+    """Other games on the same scoreboard, for the ticker: "KC 10 DEN 7 Q3"."""
     out = []
     for e in events:
-        state = e['status']['type']['state']
-        if e['id'] == skip_id or state == 'pre':
+        if e['id'] == skip_id or e['status']['type']['state'] == 'pre':
             continue
         away, home = sorted(e['competitions'][0]['competitors'], key=lambda c: c['homeAway'] != 'away')
-        score = f"{away['team']['abbreviation']} {away.get('score', 0)} {home['team']['abbreviation']} {home.get('score', 0)}"
-        out.append(score + (' F' if state == 'post' else ''))
+        out.append(f"{away['team']['abbreviation']} {away.get('score', 0)} {home['team']['abbreviation']} "
+                   f"{home.get('score', 0)} {game_status(e['status'])}")
     return out
 
 
@@ -267,7 +276,7 @@ def parse_game(raw, ours, sport):
     left, right = teams
     game = {'id': e['id'], 'sport': sport, 'state': status['type']['state'], 'period': status.get('period') or 0,
             'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
-            'left': left, 'right': right, 'home_win': None, 'ticker': raw.get('others', [])}
+            'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', [])}
     if game['state'] != 'in':
         return game
     sit = comp.get('situation') or {}
@@ -278,7 +287,9 @@ def parse_game(raw, ours, sport):
         game.update(football_situation(sit, left, right))
     elif raw.get('summary'):
         home, away = (left, right) if left['home'] else (right, left)
-        game['home_win'] = current_win_prob(raw['summary'], game['period'], game['clock'], home['score'], away['score'])
+        win = current_win_prob(raw['summary'], game['period'], game['clock'], home['score'], away['score'])
+        if win:
+            game['home_win'], game['win_current'] = win
     return game
 
 
@@ -328,11 +339,11 @@ def _team(abbr, score, colors, home, tid):
 # Test mode samples
 SAMPLE_GAMES = {
     'wolves': {'id': 'sample', 'sport': 'basketball', 'state': 'in', 'period': 3, 'clock': '4:12',
-               'detail': '4:12 - 3rd', 'home_win': 0.38, 'ticker': ['LAL 98 DEN 101', 'BOS 110 NY 104 F'],
+               'detail': '4:12 - 3rd', 'home_win': 0.38, 'ticker': ['LAL 98 DEN 101 Q4', 'BOS 110 NY 104 FINAL'],
                'left': _team('MIN', 91, ['266092', '79bc43'], False, '16'),
                'right': _team('CLE', 87, ['860038', 'bc945c'], True, '5')},
     'vikings': {'id': 'sample', 'sport': 'football', 'state': 'in', 'period': 3, 'clock': '4:12',
-                'detail': '4:12 - 3rd', 'home_win': 0.41, 'ticker': ['KC 10 DEN 7', 'SEA 24 LAR 21 F'],
+                'detail': '4:12 - 3rd', 'home_win': 0.41, 'ticker': ['KC 10 DEN 7 Q2', 'SEA 24 LAR 21 FINAL'],
                 'left': _team('MIN', 21, ['4f2683', 'ffc62f'], False, '16'),
                 'right': _team('GB', 17, ['204e32', 'ffb612'], True, '9'),
                 'possession': 'left', 'down': 2, 'distance': 7, 'goal': False, 'spot': 'GB 34', 'ball': 66,
