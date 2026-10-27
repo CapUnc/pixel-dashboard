@@ -54,6 +54,7 @@ CHAMPIONSHIPS = [
     ('mls', 'soccer/usa.1', 'soccer', r'MLS Cup(?! Playoffs)', ''),
     ('wnba', 'basketball/wnba', 'basketball', r'WNBA Finals', ''),
     ('fcs', 'football/college-football', 'football', r'FCS.*Championship(?!.*(Round|Quarter|Semi))', 'groups=81'),
+    ('mwc', 'football/college-football', 'football', r'Mountain West Championship', 'groups=80'),  # NDSU's conference
 ]
 
 REGULATION = {'football': 4, 'basketball': 4, 'hockey': 3, 'soccer': 2, 'baseball': 9}
