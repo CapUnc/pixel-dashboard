@@ -2,6 +2,7 @@
 Slides draw on an inner canvas that sits 2 pixels in from the display edges (see place()), so nothing
 touches the border. Live game slides use W x H and leave the bottom 10 rows to the ticker; every other slide
 gets the full W x FULL_H."""
+import math
 import time
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -126,12 +127,42 @@ COND_LABEL = {
 }
 
 
+PRECIP = {'light_rain': 'rain', 'heavy_rain': 'rain', 'thunderstorm': 'rain', 'light_snow': 'snow',
+          'heavy_snow': 'snow', 'sleet': 'sleet', 'windy': 'wind'}
+
+
+def weather_motion(d, cond, t):
+    """Falling rain or snow, or wind streaks, drawn dim behind the text (the spec: precipitation is code-drawn).
+    ponytail: the simulator animates every tick; the Pixoo gets one frame a second until slides can push
+    multi-frame loops (phase 4 animation engine)."""
+    kind = PRECIP.get(cond)
+    heavy = cond.startswith('heavy')
+    if kind in ('rain', 'sleet'):
+        for k in range(26 if heavy else 16):
+            x = (k * 37 + int(t * 6)) % W
+            y = (k * 23 + int(t * 34)) % (FULL_H + 4) - 2
+            d.line([(x, y), (x - 1, y + 2)], fill=(40, 75, 150))
+    if kind in ('snow', 'sleet'):
+        for k in range(28 if heavy else 18):
+            x = (k * 41 + round(2 * math.sin(t * 1.5 + k))) % W
+            y = (k * 17 + int(t * (7 + k % 3))) % FULL_H
+            d.point((x, y), fill=(120, 120, 135))
+    if kind == 'wind':
+        for k in range(7):
+            y = 4 + k * 8
+            x = (k * 29 + int(t * 28)) % (W + 12) - 6
+            d.line([(x, y), (x + 5, y)], fill=(80, 80, 80))
+    if cond == 'thunderstorm' and int(t * 4) % 23 == 0:  # an occasional lightning flicker
+        d.rectangle([0, 0, W - 1, 1], fill=(120, 110, 40))
+
+
 def weather_now(ctx):
     w = ctx.feeds['weather'].data
     if not w:
         return None
     img = new()
     d = ImageDraw.Draw(img)
+    weather_motion(d, w['cond'], ctx.now.timestamp())
     temp = str(w['temp'])
     icon = asset(f"weather/{w['cond']}")
     if icon:
