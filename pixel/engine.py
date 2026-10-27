@@ -15,7 +15,7 @@ import requests
 from . import fantasy, recorder
 from .feeds import SAMPLE_GAMES, GameFeed
 from .font import text_width
-from .slides import LIVE, SLIDES, W, blank, draw_ticker, place, stale_frame
+from .slides import LIVE, MARGIN, SLIDES, W, blank, draw_ticker, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -89,9 +89,10 @@ class Scheduler:
             return None
         if img is None:
             return None
+        bottom = MARGIN * 2 + img.height - 1  # stale frame wraps the slide's own area
         img = place(img)
         if any(ctx.feeds[f].stale for f in feeds):
-            stale_frame(img)  # the warning frame is the one thing allowed on the border
+            stale_frame(img, bottom)  # the warning frame is the one thing allowed on the border
         return img
 
     def _live_turn(self, ctx):
@@ -213,7 +214,8 @@ class Engine:
             else:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
-            self.ticker = '' if self.quiet else self.ticker_text()
+            # the ticker shares the screen only with live game slides; everything else gets the full screen
+            self.ticker = self.ticker_text() if self.slide in LIVE and not self.quiet else ''
             self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
             # the device gets the divider only (it scrolls the text itself); the simulator and console get both
             self.frame = draw_ticker(img.copy(), '', 0) if self.ticker else img

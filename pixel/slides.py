@@ -1,6 +1,7 @@
 """Slides. Each takes the render context and returns an image, or None when its data isn't there yet.
-Slides draw on a W x H inner canvas that sits 2 pixels in from the display edges (see place()), so nothing
-touches the border. The bottom 10 rows of the display belong to the ticker."""
+Slides draw on an inner canvas that sits 2 pixels in from the display edges (see place()), so nothing
+touches the border. Live game slides use W x H and leave the bottom 10 rows to the ticker; every other slide
+gets the full W x FULL_H."""
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -13,16 +14,17 @@ from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
 SIZE, CONTENT_H = 64, 54
 MARGIN = 2
-W, H = SIZE - 2 * MARGIN, CONTENT_H - 2 * MARGIN  # 60 x 50 inner canvas
+W, H = SIZE - 2 * MARGIN, CONTENT_H - 2 * MARGIN  # 60 x 50: live slides, above the ticker
+FULL_H = SIZE - 2 * MARGIN  # 60 x 60: everything else
 WHITE, GRAY, DIM = (255, 255, 255), (160, 160, 160), (110, 110, 110)
 TEAL, CORAL, BLUE = (47, 211, 176), (255, 122, 89), (90, 160, 255)
 YELLOW, GREEN, RED = (255, 210, 74), (61, 190, 106), (255, 50, 50)
 ASSETS = Path(__file__).resolve().parent.parent / 'assets' / 'approved'
 
 
-def new():
-    """A slide's inner canvas."""
-    return Image.new('RGB', (W, H))
+def new(height=FULL_H):
+    """A slide's inner canvas: full height, or H for live slides that share the screen with the ticker."""
+    return Image.new('RGB', (W, height))
 
 
 def blank():
@@ -74,9 +76,9 @@ def big_clock(ctx):
     img = new()
     hm, ampm = clock_text(ctx.now)
     s = fit_scale(hm, W, 4)
-    draw_centered(img, 5, hm, WHITE, s)
-    draw_centered(img, 31, ampm, GRAY)
-    draw_centered(img, 41, ctx.now.strftime('%a %b %-d').upper(), TEAL)
+    draw_centered(img, 8, hm, WHITE, s)
+    draw_centered(img, 35, ampm, GRAY)
+    draw_centered(img, 46, ctx.now.strftime('%a %b %-d').upper(), TEAL)
     return img
 
 
@@ -104,23 +106,23 @@ def weather_now(ctx):
     x = W - 4 - text_width(temp, s) if icon else (W - 3 - text_width(temp, s)) // 2  # 3px left for the °
     draw_text(img, (x, 0), temp, WHITE, s)
     draw_text(img, (x + text_width(temp, s) + 1, 0), '°', WHITE)  # small degree mark beside big digits
-    draw_text(img, (0, 17), COND_LABEL.get(w['cond'], ''), TEAL)
+    draw_text(img, (0, 18), COND_LABEL.get(w['cond'], ''), TEAL)
 
-    draw_text(img, (0, 24), f"FEELS {w['feels']}°", WHITE)
-    draw_text(img, (0, 31), f"WIND {w['wind_dir']} {w['wind_mph']}" if w['wind_mph'] else 'WIND CALM', WHITE)
+    draw_text(img, (0, 26), f"FEELS {w['feels']}°", WHITE)
+    draw_text(img, (0, 34), f"WIND {w['wind_dir']} {w['wind_mph']}" if w['wind_mph'] else 'WIND CALM', WHITE)
     hl = f"H{w['high']} L{w['low']}" if w['high'] is not None else f"LOW {w['low']}"
-    draw_text(img, (0, 38), hl, WHITE)
+    draw_text(img, (0, 42), hl, WHITE)
     if w['snow_in'] >= 0.5:
-        draw_right(img, W - 1, 38, f"{w['snow_in']:g}IN", BLUE)
+        draw_right(img, W - 1, 42, f"{w['snow_in']:g}IN", BLUE)
     elif w['pop'] >= 30:
-        draw_right(img, W - 1, 38, f"{w['pop']}%", BLUE)
+        draw_right(img, W - 1, 42, f"{w['pop']}%", BLUE)
 
     rise, sset = ((t + timedelta(seconds=30)).astimezone(ctx.now.tzinfo) for t in sun_times(ctx.now.date()))
-    up_arrow(d, 0, 45, YELLOW)
-    draw_text(img, (6, 45), clock_text(rise)[0], GRAY)
+    up_arrow(d, 0, 51, YELLOW)
+    draw_text(img, (6, 51), clock_text(rise)[0], GRAY)
     sx = W - text_width(clock_text(sset)[0])
-    down_arrow(d, sx - 6, 45, CORAL)
-    draw_text(img, (sx, 45), clock_text(sset)[0], GRAY)
+    down_arrow(d, sx - 6, 51, CORAL)
+    draw_text(img, (sx, 51), clock_text(sset)[0], GRAY)
     return img
 
 
@@ -138,13 +140,13 @@ def forecast(ctx):
         today = day['date'] == ctx.now.date()
         name = day['date'].strftime('%a').upper()
         icon = asset(f"weather/{day['cond']}")
-        y = 0 if icon else 5
+        y = 1 if icon else 8
         draw_text(img, (cx - text_width(name) // 2, y), name, TEAL if today else GRAY)
         if icon:
-            paste(img, icon, (cx - 8, 6))
-            y = 23
+            paste(img, icon, (cx - 8, 8))
+            y = 27
         else:
-            y = 15
+            y = 19
         hi = str(day['high'])
         draw_text(img, (cx - text_width(hi, 2) // 2, y), hi, WHITE, 2)
         if day['low'] is not None:
@@ -277,7 +279,7 @@ def live_game(feed_name):
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
         size = LOGO_SIZE.get(game['sport'], 16)
-        img = new()
+        img = new(H)
         d = ImageDraw.Draw(img)
         team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
         team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
@@ -335,20 +337,20 @@ def game_preview(feed_name):
             art = logo(team, game.get('league', 'team'), PREVIEW_LOGO)
             cx = x + PREVIEW_LOGO // 2
             if art:
-                paste(img, art, (x, 0))
-                draw_text(img, (cx - text_width(team['abbr']) // 2, 26), team['abbr'], c)
+                paste(img, art, (x, 2))
+                draw_text(img, (cx - text_width(team['abbr']) // 2, 30), team['abbr'], c)
             else:
-                draw_text(img, (cx - text_width(team['abbr'], 2) // 2, 9), team['abbr'], c, 2)
+                draw_text(img, (cx - text_width(team['abbr'], 2) // 2, 11), team['abbr'], c, 2)
             if team['record']:
-                draw_text(img, (cx - text_width(team['record']) // 2, 33), team['record'], GRAY)
-        draw_centered(img, 9, '@' if right['home'] else 'VS', GRAY)  # our team is on the left: MIN @ DET, MIN VS GS
+                draw_text(img, (cx - text_width(team['record']) // 2, 38), team['record'], GRAY)
+        draw_centered(img, 11, '@' if right['home'] else 'VS', GRAY)  # our team is on the left: MIN @ DET, MIN VS GS
         when = f"{start.strftime('%a').upper()} {clock_short(start)}"
         tv = game['tv'].upper()
         if text_width(f'{when}  {tv}') <= W:
-            draw_centered(img, 42, f'{when}  {tv}' if tv else when, YELLOW)
+            draw_centered(img, 49, f'{when}  {tv}' if tv else when, YELLOW)
         else:
-            draw_centered(img, 39, when, YELLOW)
-            draw_centered(img, 45, _fit(tv), YELLOW)
+            draw_centered(img, 47, when, YELLOW)
+            draw_centered(img, 54, _fit(tv), YELLOW)
         return img
     return slide
 
@@ -388,29 +390,32 @@ def fantasy_matchup(i, live):
         if not lg or not lg['mine'] or data['nfl_live'] != live:
             return None
         me, opp = lg['mine']
-        img = new()
+        # live: shares the screen with the ticker; otherwise spread over the full height
+        name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = \
+            (0, 7, 14, 27, 34, 41, 48) if live else (1, 9, 18, 32, 40, 48, 56)
+        img = new(H if live else FULL_H)
         d = ImageDraw.Draw(img)
-        draw_centered(img, 0, _fit(lg['name'].upper()), GRAY)
-        draw_text(img, (0, 7), lg['nick'][me['roster']], TEAL)
-        draw_right(img, W - 1, 7, lg['nick'][opp['roster']], CORAL)
+        draw_centered(img, name_y, _fit(lg['name'].upper()), GRAY)
+        draw_text(img, (0, nick_y), lg['nick'][me['roster']], TEAL)
+        draw_right(img, W - 1, nick_y, lg['nick'][opp['roster']], CORAL)
         a, b = _pts(me['points'], opp['points'])
-        draw_text(img, (0, 14), a, WHITE, 2)
-        draw_right(img, W - 1, 14, b, WHITE, 2)
-        draw_text(img, (0, 27), f"{me['proj']:.0f}", TEAL)
-        draw_centered(img, 27, 'PROJ', GRAY)
-        draw_right(img, W - 1, 27, f"{opp['proj']:.0f}", CORAL)
-        draw_text(img, (0, 34), str(me['left']), TEAL)
-        draw_centered(img, 34, 'TO PLAY', GRAY)
-        draw_right(img, W - 1, 34, str(opp['left']), CORAL)
+        draw_text(img, (0, pts_y), a, WHITE, 2)
+        draw_right(img, W - 1, pts_y, b, WHITE, 2)
+        draw_text(img, (0, proj_y), f"{me['proj']:.0f}", TEAL)
+        draw_centered(img, proj_y, 'PROJ', GRAY)
+        draw_right(img, W - 1, proj_y, f"{opp['proj']:.0f}", CORAL)
+        draw_text(img, (0, left_y), str(me['left']), TEAL)
+        draw_centered(img, left_y, 'TO PLAY', GRAY)
+        draw_right(img, W - 1, left_y, str(opp['left']), CORAL)
         pct = round(me['win'] * 100)
-        draw_text(img, (0, 41), f'{pct}%', TEAL)
-        draw_centered(img, 41, 'WIN', GRAY)
-        draw_right(img, W - 1, 41, f'{100 - pct}%', CORAL)
+        draw_text(img, (0, win_y), f'{pct}%', TEAL)
+        draw_centered(img, win_y, 'WIN', GRAY)
+        draw_right(img, W - 1, win_y, f'{100 - pct}%', CORAL)
         split = round(W * me['win'])
         if split > 0:
-            d.rectangle([0, 48, split - 1, 49], fill=TEAL)
+            d.rectangle([0, bar_y, split - 1, bar_y + 1], fill=TEAL)
         if split < W:
-            d.rectangle([split, 48, W - 1, 49], fill=CORAL)
+            d.rectangle([split, bar_y, W - 1, bar_y + 1], fill=CORAL)
         return img
     return slide
 
@@ -438,7 +443,7 @@ def fantasy_league_matchups(i):
                 draw_text(img, (0, y), lg['nick'][team['roster']], color)
                 draw_right(img, W - 1, y, f'{score:.1f}', color)
                 y += 6
-            y += 3
+            y += 6
         return img
     return slide
 
@@ -456,7 +461,7 @@ def fantasy_standings(i):
                 rows.append(('pfpa', rank, t))
             if rank == lg['playoff_teams']:
                 rows.append(('line', rank, t))
-        per_page = 7
+        per_page = 8
         pages = [rows[k:k + per_page] for k in range(0, len(rows), per_page)]
         img = new()
         d = ImageDraw.Draw(img)
@@ -490,16 +495,16 @@ def fantasy_recap(i):
         r = lg['recap']
         won = r['me'] > r['opp']
         img = new()
-        draw_text(img, (0, 0), _fit(f"WEEK {data['week'] - 1} RECAP"), GRAY)
-        draw_text(img, (0, 8), 'WON' if won else 'LOST' if r['me'] < r['opp'] else 'TIE',
+        draw_text(img, (0, 1), _fit(f"WEEK {data['week'] - 1} RECAP"), GRAY)
+        draw_text(img, (0, 10), 'WON' if won else 'LOST' if r['me'] < r['opp'] else 'TIE',
                   GREEN if won else RED, 2)
-        draw_text(img, (0, 21), f"{r['me']:.1f}", TEAL)
-        draw_centered(img, 21, '-', GRAY)
-        draw_right(img, W - 1, 21, f"{r['opp']:.1f}", CORAL)
-        draw_text(img, (0, 29), _fit(r['top']), WHITE)
-        draw_text(img, (0, 35), f"TOP {r['top_points']:.1f}", GRAY)
-        draw_text(img, (0, 44), 'BENCH', GRAY)
-        draw_right(img, W - 1, 44, f"+{r['bench']:.1f}", YELLOW)
+        draw_text(img, (0, 25), f"{r['me']:.1f}", TEAL)
+        draw_centered(img, 25, '-', GRAY)
+        draw_right(img, W - 1, 25, f"{r['opp']:.1f}", CORAL)
+        draw_text(img, (0, 34), _fit(r['top']), WHITE)
+        draw_text(img, (0, 40), f"TOP {r['top_points']:.1f}", GRAY)
+        draw_text(img, (0, 51), 'BENCH', GRAY)
+        draw_right(img, W - 1, 51, f"+{r['bench']:.1f}", YELLOW)
         return img
     return slide
 
@@ -515,12 +520,12 @@ def lineup_warnings(ctx):
         draw_text(img, (0, 0), 'LINEUP', YELLOW, 2)
     y = 13
     for lg in leagues:
-        if y > H - 6:
+        if y > FULL_H - 6:
             break
         draw_text(img, (0, y), _fit(lg['name'].upper()), GRAY)
         y += 6
         for w in lg['warnings']:
-            if y > H - 6:
+            if y > FULL_H - 6:
                 break
             draw_text(img, (0, y), _fit(w), YELLOW)
             y += 6
@@ -561,10 +566,10 @@ for _i in range(3):  # up to three fantasy football leagues
 LIVE = {'vikings', 'wolves'} | {f'fantasy{_i}_live' for _i in range(3)}  # live-game slides get the live share of screen time while they have something to show
 
 
-def stale_frame(img):
-    """Red frame and '!' badge: this slide's data stopped updating."""
+def stale_frame(img, bottom=CONTENT_H - 1):
+    """Red frame and '!' badge: this slide's data stopped updating. Hugs the slide's own area."""
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 63, CONTENT_H - 1], outline=RED)
+    d.rectangle([0, 0, 63, bottom], outline=RED)
     d.rectangle([58, 0, 63, 7], fill=RED)
     draw_text(img, (60, 1), '!', WHITE)
     return img
