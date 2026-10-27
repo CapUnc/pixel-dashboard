@@ -68,7 +68,8 @@ game['on'] = False
 assert sched.frame(ctx)[0] == 'a'
 
 # Team colors: dark main colors are swapped for a bright alternate or brightened
-from pixel.slides import team_color, period_label
+from pixel.slides import team_color
+from pixel.games import clock_label
 from pixel.slides import team_colors
 assert team_color(['4f2683', 'ffc62f']) == (121, 58, 200)  # Vikings purple stays purple, brightened
 assert team_color(['000000', 'a5acaf'])[0] > 150 and team_color(['021018', 'eb0028'])[0] >= 200  # LV silver, HOU red
@@ -76,24 +77,32 @@ assert max(team_color(['0c2340', '000000'])) >= 200  # navy with black alternate
 dal, phi = {'colors': ['002a5c', 'b0b7bc']}, {'colors': ['06424d', '000000']}
 lc, rc = team_colors(dal, phi)
 assert sum(abs(a - b) for a, b in zip(lc, rc)) >= 120 or rc == team_color(phi['colors'])  # look-alikes split if possible
-assert period_label({'period': 3, 'clock': '4:12', 'detail': '4:12 - 3rd'}) == 'Q3 4:12'
-assert period_label({'period': 2, 'clock': '0.0', 'detail': 'Halftime'}) == 'HALF'
-assert period_label({'period': 6, 'clock': '1:02', 'detail': '1:02 - 2OT'}) == '2OT 1:02'
+assert clock_label('basketball', 3, '4:12', '4:12 - 3rd') == 'Q3 4:12'
+assert clock_label('basketball', 2, '0.0', 'Halftime') == 'HALF'
+assert clock_label('basketball', 6, '1:02', '1:02 - 2OT') == '2OT 1:02'
+assert clock_label('hockey', 2, '12:41', '12:41 - 2nd') == 'P2 12:41' and clock_label('hockey', 3, '0:00', 'End of 3rd') == 'END P3'
+assert clock_label('hockey', 5, '0:00', 'Final/SO') == 'SO' and clock_label('baseball', 7, '', 'Top 7th') == 'TOP 7'
+assert clock_label('baseball', 7, '', 'Bot 7th') == 'BOT 7' and clock_label('soccer', 2, "67'", "67'") == "67'"
+assert clock_label('soccer', 1, "45'", 'Halftime') == 'HT'
 
 # Every slide leaves a dark 2-pixel border, even with wide values (3-digit scores, -15 lows, 12:45)
-from pixel.feeds import SAMPLE_GAMES
+from pixel.games import SAMPLE_GAMES
 from pixel.slides import SLIDES, place
 from pixel.fantasy import SAMPLE as fantasy_sample
 wide_day = {'high': -15, 'low': -28, 'cond': 'very_cold', 'pop': 100}
 weather = {'temp': -22, 'feels': -40, 'wind_mph': 25, 'wind_dir': 'NW', 'cond': 'heavy_snow', 'high': -15,
            'low': -28, 'pop': 100, 'snow_in': 12.5,
            'days': [dict(wide_day, date=date(2026, 1, d)) for d in (14, 15, 16)]}
-wolves, vikings = SAMPLE_GAMES['wolves'], SAMPLE_GAMES['vikings']
+from pixel.slides import GAME_FEEDS
 wide = lambda g, n: dict(g, left=dict(g['left'], score=n), right=dict(g['right'], score=n))
-ctx = SimpleNamespace(now=datetime(2026, 1, 14, 12, 45, tzinfo=TZ), settings={'seconds_per_slide': 30},
-                      feeds={'weather': SimpleNamespace(data=weather), 'wolves': SimpleNamespace(data=wide(wolves, 118)),
-                             'vikings': SimpleNamespace(data=dict(wide(vikings, 48), red_zone=True, goal=True)),
-                             'fantasy': SimpleNamespace(data=fantasy_sample)})
+games = {k: SimpleNamespace(data=None) for k in GAME_FEEDS}
+games.update({k: SimpleNamespace(data=wide(g, 118 if g['sport'] == 'basketball' else 48)) for k, g in SAMPLE_GAMES.items()})
+games['vikings'].data.update(red_zone=True, goal=True)
+from pixel.games import SAMPLE_INFO, TEAMS
+games.update({f'info_{t.key}': SimpleNamespace(data=SAMPLE_INFO.get(t.key)) for t in TEAMS})
+ctx = SimpleNamespace(now=datetime(2026, 10, 26, 12, 45, tzinfo=TZ), settings={'seconds_per_slide': 30, 'tiers': {}},
+                      feeds={'weather': SimpleNamespace(data=weather), 'fantasy': SimpleNamespace(data=fantasy_sample),
+                             **games})
 for name, (fn, _) in SLIDES.items():
     inner = fn(ctx)
     if inner is None:  # slides that only show in another state (live vs not, before the week starts)
@@ -103,7 +112,7 @@ for name, (fn, _) in SLIDES.items():
     assert all(p == (0, 0, 0) for p in border), name
 
 # Win chance: newest play by sequence (ESPN's list can be out of order), dropped when the feed lags the scoreboard
-from pixel.feeds import current_win_prob
+from pixel.games import current_win_prob
 play = lambda i, seq, per, clk, home=118, away=121: {'id': i, 'sequenceNumber': str(seq), 'period': {'number': per},
                                                     'clock': {'displayValue': clk}, 'homeScore': home, 'awayScore': away}
 summary = {'plays': [play('a', 1, 4, '0.0'), play('b', 3, 5, '3:20'), play('c', 2, 5, '5:00')],
@@ -115,7 +124,7 @@ stuck = {'plays': summary['plays'][:1] + [play('c', 2, 5, '5:00')], 'winprobabil
 assert current_win_prob(stuck, 5, '3:14', 118, 121) is None  # OT plays stuck at 5:00 while the real clock says 3:14
 
 # Football situation: ball position from the left team's goal line, either side of midfield
-from pixel.feeds import football_situation
+from pixel.games import football_situation
 L, R = {'id': '16', 'abbr': 'MIN'}, {'id': '9', 'abbr': 'GB'}
 sit = {'possession': '16', 'down': 2, 'distance': 7, 'possessionText': 'GB 34', 'shortDownDistanceText': '2nd & 7'}
 assert football_situation(sit, L, R) == {'possession': 'left', 'down': 2, 'distance': 7, 'goal': False,
@@ -140,7 +149,7 @@ assert best_lineup_points(['q', 'r1', 'r2', 'w'], {'q': 10, 'r1': 20, 'r2': 15, 
                           people) == 45  # RB slot takes r1, FLEX takes r2 over the WR
 
 # Game over only when ESPN says Final; then the summary replaces the live slide right away
-from pixel.feeds import parse_game
+from pixel.games import parse_game
 def ev(state, period, clock, a, b, detail=''):
     team = lambda abbr, score, home: {'id': abbr, 'homeAway': 'home' if home else 'away', 'score': str(score),
                                       'team': {'abbreviation': abbr}}
@@ -152,6 +161,18 @@ assert parse_game(ev('post', 5, '0.0', 127, 125, 'Final/OT'), 'MIN', 'basketball
 assert parse_game(ev('post', 4, '0:00', 20, 17, 'Final'), 'MIN', 'football')['final'] == 'FINAL'
 from pixel.slides import final_summary, live_game
 over = dict(parse_game(ev('post', 5, '0.0', 127, 125, 'Final/OT'), 'MIN', 'basketball'), ended_at=__import__('time').time())
-c = SimpleNamespace(now=datetime(2026, 10, 26, 21, 0, tzinfo=TZ), feeds={'g': SimpleNamespace(data=over)})
+c = SimpleNamespace(now=datetime(2026, 10, 26, 21, 0, tzinfo=TZ), settings={}, feeds={'g': SimpleNamespace(data=over)})
 assert live_game('g')(c) is None and final_summary('g', live=True)(c) and final_summary('g', live=False)(c) is None
+
+# Tiers: digest teams show live only in the playoffs or a close game late; championships always
+from pixel.slides import shows_live
+from pixel.games import close_late
+st = lambda tiers: SimpleNamespace(settings={'tiers': tiers})
+wild = SAMPLE_GAMES['wild']  # P3, up 3-2
+assert close_late(wild) and shows_live(st({}), 'wild', wild)
+blowout = dict(wild, left=dict(wild['left'], score=6))
+assert not shows_live(st({}), 'wild', blowout) and shows_live(st({'wild': 'live'}), 'wild', blowout)
+assert shows_live(st({}), 'wild', dict(blowout, postseason=True)) and not shows_live(st({'vikings': 'off'}), 'vikings', blowout)
+assert shows_live(st({}), 'champ_mlb', blowout)
+assert close_late(dict(SAMPLE_GAMES['mnufc'], period=2, clock="78'")) and not close_late(SAMPLE_GAMES['mnufc'] | {'clock': "67'"})
 print('ok')

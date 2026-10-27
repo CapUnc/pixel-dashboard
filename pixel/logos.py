@@ -59,7 +59,9 @@ def _fetch(key, url, size, path):
                     break
         if raw.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            shrink(Image.open(raw), size).save(path)
+            tmp = path.with_suffix('.tmp')
+            shrink(Image.open(raw), size).save(tmp, 'PNG')
+            tmp.replace(path)  # atomic: readers never see half a file
     except Exception as e:
         log.warning('logo %s failed: %s', key, e)
     finally:
@@ -78,8 +80,11 @@ def logo(team, league, size):
         return _ready[key, size]
     for path in (HAND / f'{key}-{size}.png', CACHE / str(size) / f'{key}.png'):
         if path.exists():
-            _ready[key, size] = Image.open(path).convert('RGB')
-            return _ready[key, size]
+            try:
+                _ready[key, size] = Image.open(path).convert('RGB')
+                return _ready[key, size]
+            except OSError:
+                return None  # still being written by another process; try again next frame
     with _lock:
         if (key, size) not in _pending:
             _pending.add((key, size))

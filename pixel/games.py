@@ -1,0 +1,580 @@
+"""Followed teams, live games and championships from ESPN (power plays from the NHL, pitches from MLB).
+Every poll of a live game is recorded for test-mode replay."""
+import re
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+import requests
+
+from . import recorder
+from .feeds import CENTRAL, Feed, _get
+
+ESPN = 'https://site.api.espn.com/apis/site/v2/sports'
+
+
+@dataclass(frozen=True)
+class Team:
+    key: str
+    name: str
+    league: str  # ESPN path, e.g. football/nfl
+    abbr: str
+    sport: str
+    tier: str  # default: live, digest or off
+    espn_id: str = ''
+    query: str = ''  # scoreboard parameters; several separated by | are tried in order
+
+
+TEAMS = [
+    Team('vikings', 'Vikings', 'football/nfl', 'MIN', 'football', 'live', '16'),
+    Team('twins', 'Twins', 'baseball/mlb', 'MIN', 'baseball', 'live', '9'),
+    Team('wolves', 'Timberwolves', 'basketball/nba', 'MIN', 'basketball', 'live', '16'),
+    Team('mnufc', 'Minnesota United', 'soccer/usa.1', 'MIN', 'soccer', 'digest', '17362'),
+    Team('lynx', 'Lynx', 'basketball/wnba', 'MIN', 'basketball', 'digest', '8'),
+    Team('wild', 'Wild', 'hockey/nhl', 'MIN', 'hockey', 'digest', '30'),
+    # NDSU moved to the FBS (Mountain West) in 2026: check the FBS scoreboard, then FCS
+    Team('ndsu', 'NDSU Bison', 'football/college-football', 'NDSU', 'football', 'digest', '2449',
+         'groups=80|groups=81'),
+]
+TIERS = ('live', 'digest', 'off')
+
+# The final of every league followed gets live treatment, whoever plays. Matched against ESPN's game notes.
+# ponytail: the MLS Cup and FCS title note wording is a best guess until those games appear; check in December
+CHAMPIONSHIPS = [
+    ('nfl', 'football/nfl', 'football', r'Super Bowl', ''),
+    ('mlb', 'baseball/mlb', 'baseball', r'World Series', ''),
+    ('nba', 'basketball/nba', 'basketball', r'NBA Finals', ''),
+    ('nhl', 'hockey/nhl', 'hockey', r'Stanley Cup Final', ''),
+    ('mls', 'soccer/usa.1', 'soccer', r'MLS Cup(?! Playoffs)', ''),
+    ('wnba', 'basketball/wnba', 'basketball', r'WNBA Finals', ''),
+    ('fcs', 'football/college-football', 'football', r'FCS.*Championship(?!.*(Round|Quarter|Semi))', 'groups=81'),
+]
+
+REGULATION = {'football': 4, 'basketball': 4, 'hockey': 3, 'soccer': 2, 'baseball': 9}
+LEAGUES = {'l:28': 'nfl', 'l:46': 'nba', 'l:59': 'wnba', 'l:90': 'nhl', 'l:10': 'mlb', 'l:23': 'ncf', 'l:770': 'mls'}
+
+
+def _clock_secs(clock):
+    minutes, _, secs = (clock or '0').replace("'", '').rpartition(':')
+    try:
+        return int(minutes or 0) * 60 + float(secs or 0)
+    except ValueError:
+        return 0.0
+
+
+# ---------- Labels ----------
+
+def clock_label(sport, period, clock, detail):
+    """What goes between the logos: Q3 4:12, P2 12:41, TOP 7, 67', HALF, END Q3, OT, SO."""
+    d = (detail or '').upper()
+    if sport == 'baseball':
+        m = re.match(r'(TOP|BOT|BOTTOM|MID|MIDDLE|END) (\d+)', d)
+        return f"{m.group(1)[:3]} {m.group(2)}" if m else d[:7]
+    if sport == 'soccer':
+        if d in ('HT', 'HALFTIME') or d.startswith('HALF'):
+            return 'HT'
+        return (clock or '').replace("'+", '+')
+    if d.startswith('HALF'):
+        return 'HALF'
+    reg = REGULATION[sport]
+    q = f"{'P' if sport == 'hockey' else 'Q'}{period}" if period <= reg else \
+        ('OT' if period == reg + 1 else f'{period - reg}OT')
+    if sport == 'hockey' and re.search(r'\bSO\b|SHOOTOUT', d):
+        return 'SO'
+    if d.startswith('END'):
+        return f'END {q}'
+    return f'{q} {clock}'
+
+
+def ticker_status(sport, status):
+    """Short status after a score in the ticker: Q3, P2, TOP 7, 67', HALF, OT, FINAL."""
+    if status['type']['state'] == 'post':
+        return 'FINAL'
+    label = clock_label(sport, status.get('period') or 0, status.get('displayClock', ''),
+                        status['type'].get('shortDetail', ''))
+    return label if sport in ('baseball', 'soccer') else label.split(' ')[0] if not label.startswith('END') else label
+
+
+def final_label(sport, period, detail):
+    reg = REGULATION[sport]
+    if sport == 'hockey' and re.search(r'\bSO\b|SHOOTOUT', (detail or '').upper()):
+        return 'FINAL SO'
+    if sport == 'baseball' or period <= reg:
+        return 'FINAL'
+    return 'FINAL OT' if period == reg + 1 else f'FINAL {period - reg}OT'
+
+
+# ---------- Win probability (basketball; football reads its own from the play) ----------
+
+def current_win_prob(summary, period, clock, home_score, away_score):
+    """(home win chance for the newest play, whether it reflects the current score), or None.
+    ESPN's list isn't always in play order. Its play feed often trails the scoreboard by a few points late in
+    games (free throws, reviews): then the number is still shown, marked not current. When the play's period
+    or clock is off, the number is garbage (seen in OT: every play stamped 5:00, chance pinned at 99.9%)."""
+    plays = {p['id']: p for p in summary.get('plays') or []}
+    points = [(int(plays[w['playId']].get('sequenceNumber') or 0), w) for w in summary.get('winprobability') or []
+              if w['playId'] in plays]
+    if not points:
+        return None
+    _, newest = max(points, key=lambda pw: pw[0])
+    play = plays[newest['playId']]
+    if play['period']['number'] != period or abs(_clock_secs(play['clock']['displayValue']) - _clock_secs(clock)) > 60:
+        return None
+    current = (play.get('homeScore'), play.get('awayScore')) == (home_score, away_score)
+    return newest['homeWinPercentage'], current
+
+
+# ---------- Fetching ----------
+
+def _others(events, skip_id, sport):
+    """Other games on the same scoreboard, for the ticker: "KC 10 DEN 7 Q3"."""
+    out = []
+    for e in events:
+        if e['id'] == skip_id or e['status']['type']['state'] == 'pre':
+            continue
+        away, home = sorted(e['competitions'][0]['competitors'], key=lambda c: c['homeAway'] != 'away')
+        out.append(f"{away['team']['abbreviation']} {away.get('score', 0)} {home['team']['abbreviation']} "
+                   f"{home.get('score', 0)} {ticker_status(sport, e['status'])}")
+    return out
+
+
+def _season_span(board):
+    """(first, last) game day of the league's current season from ESPN's calendar, as ISO dates."""
+    cal = (board.get('leagues') or [{}])[0].get('calendar') or []
+    if cal and isinstance(cal[0], dict):  # college football lists season parts with start and end dates
+        parts = [c for c in cal if c.get('label') in ('Regular Season', 'Postseason')] or cal
+        return parts[0].get('startDate', '')[:10], parts[-1].get('endDate', '')[:10]
+    return (cal[0][:10], cal[-1][:10]) if cal else (None, None)
+
+
+def _mlb_detail(event):
+    """The live at-bat from MLB's own feed (pitch locations, speeds, runners), matched to ESPN's game."""
+    abbrs = {c['team']['abbreviation'] for c in event['competitions'][0]['competitors']}
+    day = datetime.fromisoformat(event['date'].replace('Z', '+00:00')).astimezone(CENTRAL).date()
+    sched = requests.get(f'https://statsapi.mlb.com/api/v1/schedule?sportId=1&date={day}&hydrate=team',
+                         timeout=15).json()
+    pk = next((g['gamePk'] for d in sched.get('dates', []) for g in d['games']
+               if {g['teams'][s]['team'].get('abbreviation') for s in ('away', 'home')} == abbrs), None)
+    if not pk:
+        return None
+    feed = requests.get(f'https://statsapi.mlb.com/api/v1.1/game/{pk}/feed/live', timeout=15).json()
+    plays = feed['liveData']['plays']
+    current = plays.get('currentPlay') or {}
+    batter = (current.get('matchup') or {}).get('batter', {}).get('id')
+    players = {**feed['liveData']['boxscore']['teams']['away']['players'],
+               **feed['liveData']['boxscore']['teams']['home']['players']}
+    avg = (players.get(f'ID{batter}', {}).get('seasonStats', {}).get('batting') or {}).get('avg')
+    return {'pk': pk, 'current': current, 'offense': feed['liveData']['linescore'].get('offense', {}),
+            'batter_avg': avg}
+
+
+def _nhl_situation(event):
+    """Power-play state from the NHL's own scoreboard, matched to ESPN's game by team abbreviations."""
+    abbrs = {c['team']['abbreviation'] for c in event['competitions'][0]['competitors']}
+    games = requests.get('https://api-web.nhle.com/v1/score/now', timeout=15).json().get('games', [])
+    game = next((g for g in games if {g['awayTeam']['abbrev'], g['homeTeam']['abbrev']} == abbrs), None)
+    return game and game.get('situation')
+
+
+def fetch_game_raw(league, pick, query=''):
+    """Raw data for one game today: ESPN's scoreboard event and trimmed summary, the other games' scores,
+    the league's season span, and sport extras. This is exactly what gets recorded for replay."""
+    sport_of = {'football': 'football', 'basketball': 'basketball', 'hockey': 'hockey', 'soccer': 'soccer',
+                'baseball': 'baseball'}[league.split('/')[0]]
+    board = event = None
+    for q in query.split('|'):
+        b = _get(f"{ESPN}/{league}/scoreboard{'?' + q if q else ''}")
+        board = board or b
+        event = next((e for e in b['events'] if pick(e)), None)
+        if event:
+            board = b
+            break
+    events = board['events']
+    raw = {'event': event, 'summary': None, 'others': _others(events, event and event['id'], sport_of),
+           'season': _season_span(board)}
+    if event and event['status']['type']['state'] in ('in', 'post'):  # post: leaders for the final summary
+        raw['summary'] = recorder.trim_summary(_get(f"{ESPN}/{league}/summary?event={event['id']}"))
+    if event and event['status']['type']['state'] == 'in':
+        try:
+            if sport_of == 'baseball':
+                raw['mlb'] = _mlb_detail(event)
+            elif sport_of == 'hockey':
+                raw['nhl'] = _nhl_situation(event)
+        except requests.RequestException:
+            pass  # extras are nice to have; the ESPN view still works
+    return raw
+
+
+# ---------- Parsing ----------
+
+def league_of(event):
+    uid = event.get('uid', '')  # e.g. s:20~l:28~e:401873009 (football, NFL)
+    return LEAGUES.get(next((p for p in uid.split('~') if p.startswith('l:')), ''), 'team')
+
+
+def in_season(span, today):
+    """From 7 days before a league's first game to 7 days after its last (the championship)."""
+    first, last = span or (None, None)
+    if not first or not last:
+        return True  # can't tell: don't hide the team
+    return (datetime.fromisoformat(first).date() - timedelta(days=7) <= today
+            <= datetime.fromisoformat(last).date() + timedelta(days=7))
+
+
+def close_late(game):
+    """Late and close enough that a digest team gets the live slide."""
+    margin = abs(game['left']['score'] - game['right']['score'])
+    p, secs, sport = game['period'], _clock_secs(game['clock']), game['sport']
+    if sport == 'football':
+        return p >= 4 and margin <= 8
+    if sport == 'basketball':
+        return (p == 4 and secs <= 300 or p > 4) and margin <= 5
+    if sport == 'hockey':
+        return p >= 3 and margin <= 1
+    if sport == 'soccer':  # the clock is in minutes, e.g. 78' or 90'+2'
+        minute = int((re.match(r'\d+', game['clock'] or '') or [0])[0])
+        return p >= 2 and minute >= 75 and margin <= 1
+    if sport == 'baseball':
+        return p >= 8 and margin <= 2
+    return False
+
+
+SHORT_STAT = {'PASSING YARDS': 'PASS YDS', 'RUSHING YARDS': 'RUSH YDS', 'RECEIVING YARDS': 'REC YDS'}
+LEADER_PREFERENCE = {'basketball': 'points', 'football': 'passingYards', 'hockey': 'points', 'baseball': 'hits',
+                     'soccer': 'goals'}
+
+
+def top_performers(summary, sport):
+    """{team abbr: (J.NAME, number)} for the sport's headline stat, plus its label; None when ESPN has none."""
+    out, label = {}, ''
+    for team in (summary or {}).get('leaders') or []:
+        cats = [c for c in team.get('leaders') or [] if c.get('leaders')]
+        cat = next((c for c in cats if c.get('name') == LEADER_PREFERENCE.get(sport)), cats[0] if cats else None)
+        if not cat:
+            continue
+        label = label or SHORT_STAT.get(cat.get('displayName', '').upper(), cat.get('displayName', '').upper())
+        shown = cat['leaders'][0].get('displayValue', '')
+        yards = re.search(r'(\d+) YDS', shown)
+        number = yards.group(1) if yards else shown.split(',')[0].split()[0] if shown else ''
+        name = cat['leaders'][0].get('athlete', {}).get('shortName', '').upper().replace('. ', '.')
+        out[team.get('team', {}).get('abbreviation')] = (name, number)
+    return {'label': label, 'teams': out} if out else None
+
+
+def football_situation(sit, left, right):
+    """Down, distance, and ball position measured in yards from the left team's goal line (0-100)."""
+    poss = {left['id']: 'left', right['id']: 'right'}.get(sit.get('possession'))
+    if not poss or not sit.get('down') or not sit.get('possessionText'):  # breaks leave a stale down with no spot
+        return {'possession': poss, 'down': None}
+    side, _, yards = (sit.get('possessionText') or '50').rpartition(' ')
+    yards = int(yards)
+    ball = yards if side == left['abbr'] else 100 - yards if side == right['abbr'] else 50
+    goal = 'Goal' in (sit.get('shortDownDistanceText') or '')
+    return {'possession': poss, 'down': sit['down'], 'distance': sit.get('distance'), 'goal': goal,
+            'spot': sit.get('possessionText') or '', 'ball': ball, 'red_zone': bool(sit.get('isRedZone'))}
+
+
+def baseball_situation(sit, mlb, left, right, top_half):
+    batter = ((sit.get('batter') or {}).get('athlete') or {}).get('shortName', '')
+    pitcher = ((sit.get('pitcher') or {}).get('athlete') or {}).get('shortName', '')
+    out = {'balls': sit.get('balls', 0), 'strikes': sit.get('strikes', 0), 'outs': sit.get('outs', 0),
+           'bases': [bool(sit.get('onFirst')), bool(sit.get('onSecond')), bool(sit.get('onThird'))],
+           'batter': batter.upper().replace('. ', '.'), 'pitcher': pitcher.upper().replace('. ', '.'),
+           'batting': 'left' if (top_half == (not left['home'])) else 'right', 'pitches': [], 'batter_avg': None}
+    if mlb:
+        events = [e for e in (mlb.get('current') or {}).get('playEvents') or [] if e.get('isPitch')]
+        for e in events:
+            coords = (e.get('pitchData') or {}).get('coordinates') or {}
+            zone = e.get('pitchData') or {}
+            if coords.get('pX') is None:
+                continue
+            out['pitches'].append({'x': coords['pX'], 'z': coords['pZ'], 'top': zone.get('strikeZoneTop', 3.4),
+                                   'bottom': zone.get('strikeZoneBottom', 1.6),
+                                   'call': (e.get('details') or {}).get('code', ''),
+                                   'strike': (e.get('details') or {}).get('isStrike', False),
+                                   'type': ((e.get('details') or {}).get('type') or {}).get('code', ''),
+                                   'speed': zone.get('startSpeed')})
+        out['batter_avg'] = mlb.get('batter_avg')
+    return out
+
+
+def soccer_situation(comp, left, right):
+    """The latest goal: scorer, minute, which side scored."""
+    goals = [d for d in comp.get('details') or [] if (d.get('type') or {}).get('text', '').startswith(('Goal', 'Penalty - Scored', 'Own Goal'))]
+    if not goals:
+        return {'last_goal': None}
+    g = goals[-1]
+    who = (g.get('athletesInvolved') or [{}])[0]
+    name = (who.get('shortName') or who.get('displayName') or '').upper().replace('. ', '.')
+    side = 'left' if (g.get('team') or {}).get('id') == left['id'] else 'right'
+    return {'last_goal': {'name': name, 'minute': (g.get('clock') or {}).get('displayValue', ''), 'side': side}}
+
+
+def hockey_situation(nhl, left, right):
+    """Which side is on the power play and for how long, from the NHL's situation block."""
+    if not nhl:
+        return {'power_play': None}
+    for side, team in (('left', left), ('right', right)):
+        for key in ('awayTeam', 'homeTeam'):
+            t = nhl.get(key) or {}
+            if t.get('abbrev') == team['abbr'] and 'PP' in (t.get('situationDescriptions') or []):
+                return {'power_play': {'side': side, 'time': nhl.get('timeRemaining', '')}}
+    return {'power_play': None}
+
+
+def parse_game(raw, ours, sport):
+    """Everything the slides need. Our team goes on the left; in other teams' games, away is left."""
+    today = datetime.now(CENTRAL).date()
+    if not raw or not raw.get('event'):
+        return {'state': None, 'ticker': (raw or {}).get('others', []),
+                'in_season': in_season((raw or {}).get('season'), today)}
+    e = raw['event']
+    comp, status = e['competitions'][0], e['status']
+    teams = [{'abbr': c['team']['abbreviation'], 'id': c['id'], 'score': int(c.get('score') or 0),
+              'colors': [c['team'].get('color'), c['team'].get('alternateColor')],
+              'home': c['homeAway'] == 'home', 'logo': c['team'].get('logo'),
+              'record': next((r.get('summary') for r in c.get('records') or [] if r.get('summary')), '')}
+             for c in comp['competitors']]
+    teams.sort(key=lambda t: (t['abbr'] != ours, t['home']))
+    left, right = teams
+    notes = [n.get('headline', '') for n in comp.get('notes') or []]
+    tv = next((n for b in comp.get('broadcasts') or [] for n in b.get('names') or []), '')
+    game = {'id': e['id'], 'sport': sport, 'league': league_of(e), 'start': e.get('date'), 'tv': tv,
+            'state': status['type']['state'], 'period': status.get('period') or 0,
+            'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
+            'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', []),
+            'note': notes[0] if notes else '', 'series': (comp.get('series') or {}).get('summary', ''),
+            'postseason': (e.get('season') or {}).get('type') == 3 or any('Playoff' in n for n in notes),
+            'in_season': in_season(raw.get('season'), today)}
+    game['label'] = clock_label(sport, game['period'], game['clock'], game['detail'])
+    game['over'] = game['state'] == 'post'  # ESPN's Final is the word; the summary replaces the live slide then
+    if game['over']:
+        game['final'] = final_label(sport, game['period'], game['detail'])
+        game['leaders'] = top_performers(raw.get('summary'), sport)
+    if game['state'] != 'in':
+        return game
+    sit = comp.get('situation') or {}
+    if sport == 'football':
+        if game['detail'].upper().startswith(('HALF', 'END')):
+            sit = dict(sit, down=None, possession=None)  # no down, distance or possession during breaks
+        game['home_win'] = ((sit.get('lastPlay') or {}).get('probability') or {}).get('homeWinPercentage')
+        game.update(football_situation(sit, left, right))
+    elif sport == 'baseball':
+        game['home_win'] = ((sit.get('lastPlay') or {}).get('probability') or {}).get('homeWinPercentage')
+        game.update(baseball_situation(sit, raw.get('mlb'), left, right, game['detail'].upper().startswith('TOP')))
+    elif sport == 'soccer':
+        game.update(soccer_situation(comp, left, right))
+    elif sport == 'hockey':
+        game.update(hockey_situation(raw.get('nhl'), left, right))
+    elif raw.get('summary'):
+        home, away = (left, right) if left['home'] else (right, left)
+        win = current_win_prob(raw['summary'], game['period'], game['clock'], home['score'], away['score'])
+        if win:
+            game['home_win'], game['win_current'] = win
+    return game
+
+
+# ---------- Feeds ----------
+
+def recording_path(folder, event):
+    day = datetime.fromisoformat(event['date'].replace('Z', '+00:00')).astimezone(CENTRAL).date()
+    return recorder.RECORDINGS / folder / f"{day}-{event['shortName'].replace(' ', '').replace('@', '-at-')}.jsonl.gz"
+
+
+def _plays(abbr):
+    return lambda e: abbr in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors'])
+
+
+class GameFeed(Feed):
+    """One game today (a team's, or a league's championship). Every poll while it's live, and the first one
+    after, is recorded for replay."""
+
+    def __init__(self, name, league, sport, ours=None, pick=None, query=''):
+        self.league, self.sport, self.ours, self.query = league, sport, ours, query
+        self.pick = pick or _plays(ours)
+        self.folder = league.split('/')[-1]
+        self._last_state = None
+        self._ended = {}  # game id -> when we first saw it over (ESPN gives no end time)
+        super().__init__(name, self._poll, lambda g: 15 if g and g['state'] == 'in' else
+                         300 if g and (g.get('over') or g['state'] is None) else 60, stale_after=900)
+
+    def _poll(self):
+        raw = fetch_game_raw(self.league, self.pick, self.query)
+        state = raw['event'] and raw['event']['status']['type']['state']
+        if state == 'in' or self._last_state == 'in':
+            recorder.append(recording_path(self.folder, raw['event']), raw)
+        self._last_state = state
+        return self.parse(raw)
+
+    def parse(self, raw):
+        game = parse_game(raw, self.ours, self.sport)
+        if game.get('over'):
+            game['ended_at'] = self._ended.setdefault(game['id'], time.time())
+            if game['leaders']:
+                self._ended[game['id'], 'leaders'] = game['leaders']
+            game['leaders'] = game['leaders'] or self._ended.get((game['id'], 'leaders'))  # keep them if ESPN drops them
+        return game
+
+
+def championship_pick(pattern, exclude):
+    """Today's championship game in a league, unless a followed team plays in it (its own feed covers it)."""
+    rx = re.compile(pattern)
+    return lambda e: (any(rx.search(n.get('headline', '')) for n in e['competitions'][0].get('notes') or [])
+                      and exclude not in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors']))
+
+
+def game_feeds():
+    feeds = {t.key: GameFeed(f'{t.name} (ESPN)', t.league, t.sport, ours=t.abbr, query=t.query) for t in TEAMS}
+    ours = {t.league: t.abbr for t in TEAMS}
+    for key, league, sport, pattern, query in CHAMPIONSHIPS:
+        feeds[f'champ_{key}'] = GameFeed(f'{key.upper()} final (ESPN)', league, sport,
+                                         pick=championship_pick(pattern, ours.get(league)), query=query)
+    return feeds
+
+
+# ---------- Team info: record, standings, results, schedule (dashboards, digests, calendar) ----------
+
+def ordinal(n):
+    return f"{n}{'TH' if 10 <= n % 100 <= 20 else {1: 'ST', 2: 'ND', 3: 'RD'}.get(n % 10, 'TH')}"
+
+
+def _groups(node, path=()):
+    """(path of (name, abbreviation) per level, entries) for every standings group."""
+    name = re.sub(r' (Division|Conference)$', '', node.get('name') or '')
+    level = (name, node.get('abbreviation') or name)
+    if node.get('standings'):
+        yield path + (level,), node['standings'].get('entries', [])
+    for child in node.get('children') or []:
+        yield from _groups(child, path + (level,))
+
+
+def _short(level):
+    name, abbr = level
+    name = name.replace('American League', 'AL').replace('National League', 'NL')
+    return (name if len(name) <= 13 else abbr).upper()
+
+
+def standings_lines(league, abbr):
+    """['1ST NFC NORTH', 'NFC #1  NFL #1']: division (or conference) place, then conference and league rank.
+    ESPN's entries aren't in order, so rank by points (hockey, soccer) or win percentage."""
+    board = _get(f'https://site.api.espn.com/apis/v2/sports/{league}/standings?level=3')
+    groups = list(_groups(board))
+    mine = next(((p, es) for p, es in groups if any(e['team']['abbreviation'] == abbr for e in es)), None)
+    if not mine:
+        return []
+
+    def rank(entries):
+        def key(e):
+            st = {x['name']: x.get('value') or 0 for x in e['stats']}
+            return -(st.get('points') if league.startswith(('hockey', 'soccer')) else st.get('winPercent', 0)), -st.get('wins', 0)
+        order = sorted(entries, key=key)
+        return next(i for i, e in enumerate(order, 1) if e['team']['abbreviation'] == abbr)
+
+    path, entries = mine
+    lines = [f'{ordinal(rank(entries))} {_short(path[-1])}']
+    if len(path) >= 3:  # divisions exist: add conference and league rank
+        conf = [e for p, es in groups if p[:2] == path[:2] for e in es]
+        every = [e for _, es in groups for e in es]
+        lines.append(f"{path[1][1].upper()} #{rank(conf)}  {path[0][1].upper()} #{rank(every)}")
+    return lines
+
+
+def _game_row(e, team_id):
+    comp = e['competitions'][0]
+    us = next(c for c in comp['competitors'] if c['team']['id'] == team_id)
+    them = next(c for c in comp['competitors'] if c['team']['id'] != team_id)
+    score = lambda c: int(float((c.get('score') or {}).get('value', 0))) if isinstance(c.get('score'), dict) else int(c.get('score') or 0)
+    tv = next((b.get('media', {}).get('shortName') for b in comp.get('broadcasts') or []
+               if b.get('media', {}).get('shortName')), '')
+    return {'date': e['date'], 'opp': them['team']['abbreviation'], 'home': us['homeAway'] == 'home',
+            'us': score(us), 'them': score(them), 'won': us.get('winner'), 'tie': score(us) == score(them), 'tv': tv,
+            'logo': us['team'].get('logos', [{}])[0].get('href') if us['team'].get('logos') else None}
+
+
+def fetch_team_info(t):
+    team = _get(f'{ESPN}/{t.league}/teams/{t.espn_id}')['team']
+    events = _get(f'{ESPN}/{t.league}/teams/{t.espn_id}/schedule').get('events', [])
+    if not any(e['competitions'][0]['status']['type']['completed'] for e in events):  # e.g. a postseason they missed
+        events += _get(f'{ESPN}/{t.league}/teams/{t.espn_id}/schedule?seasontype=2').get('events', [])
+    done = sorted((e for e in events if e['competitions'][0]['status']['type']['completed']), key=lambda e: e['date'])
+    todo = sorted((e for e in events if not e['competitions'][0]['status']['type']['completed']), key=lambda e: e['date'])
+    if not todo:
+        todo = team.get('nextEvent') or []  # e.g. playoff games not on the regular-season schedule
+    try:
+        standing = standings_lines(t.league, t.abbr) if 'college' not in t.league else []
+    except Exception:
+        standing = []
+    if not standing and team.get('standingSummary'):
+        standing = [team['standingSummary'].upper()]
+    logo = next((l['href'] for l in team.get('logos') or [] if l.get('href')), None)
+    return {'record': (team.get('record', {}).get('items') or [{}])[0].get('summary', ''), 'standing': standing,
+            'results': [_game_row(e, team['id']) for e in done[-3:]][::-1],
+            'upcoming': [_game_row(e, team['id']) for e in todo[:4]],
+            'color': [team.get('color'), team.get('alternateColor')], 'logo': logo, 'abbr': team.get('abbreviation')}
+
+
+def info_feeds():
+    return {f'info_{t.key}': Feed(f'{t.name} schedule (ESPN)', lambda t=t: fetch_team_info(t), 3 * 3600,
+                                  stale_after=12 * 3600) for t in TEAMS}
+
+
+# ---------- Test-mode samples ----------
+
+def _team(abbr, score, colors, home, tid, league):
+    logo = (f'https://a.espncdn.com/i/teamlogos/soccer/500/{tid}.png' if league == 'mls' else
+            f'https://a.espncdn.com/i/teamlogos/{league}/500/scoreboard/{abbr.lower()}.png')
+    return {'abbr': abbr, 'id': tid, 'score': score, 'colors': colors, 'home': home, 'record': '', 'logo': logo}
+
+
+def _sample(sport, league, label, left, right, **extra):
+    return {'id': 'sample', 'sport': sport, 'league': league, 'state': 'in', 'period': 3, 'clock': '4:12',
+            'detail': '', 'label': label, 'home_win': None, 'win_current': True, 'ticker': [], 'over': False,
+            'postseason': False, 'in_season': True, 'note': '', 'series': '', 'left': left, 'right': right, **extra}
+
+
+SAMPLE_GAMES = {
+    'wolves': _sample('basketball', 'nba', 'Q3 4:12', _team('MIN', 91, ['266092', '79bc43'], False, '16', 'nba'),
+                      _team('CLE', 87, ['860038', 'bc945c'], True, '5', 'nba'), home_win=0.38,
+                      ticker=['LAL 98 DEN 101 Q4', 'BOS 110 NY 104 FINAL']),
+    'vikings': _sample('football', 'nfl', 'Q3 4:12', _team('MIN', 21, ['4f2683', 'ffc62f'], False, '16', 'nfl'),
+                       _team('GB', 17, ['204e32', 'ffb612'], True, '9', 'nfl'), home_win=0.41,
+                       ticker=['KC 10 DEN 7 Q2', 'SEA 24 LAR 21 FINAL'], possession='left', down=2, distance=7,
+                       goal=False, spot='GB 34', ball=66, red_zone=False),
+    'wild': _sample('hockey', 'nhl', 'P3 8:51', _team('MIN', 3, ['154734', 'a6192e'], False, '30', 'nhl'),
+                    _team('UTA', 2, ['71afe5', '090909'], True, '129764', 'nhl'),
+                    power_play={'side': 'left', 'time': '1:23'}, ticker=['TOR 4 CGY 2 P3']),
+    'mnufc': _sample('soccer', 'mls', "81'", _team('MIN', 2, ['585958', '9bcee3'], True, '17362', 'mls'),
+                     _team('SEA', 1, ['2dc84d', '0033a0'], False, '9726', 'mls'),
+                     last_goal={'name': 'K.ROSALES', 'minute': "61'", 'side': 'left'}, period=2, clock="81'"),
+    'twins': _sample('baseball', 'mlb', 'BOT 7', _team('MIN', 4, ['031f40', 'e20e32'], True, '9', 'mlb'),
+                     _team('CLE', 3, ['002b5c', 'e31937'], False, '5', 'mlb'), home_win=0.64, balls=2, strikes=2,
+                     outs=1, bases=[True, False, True], batter='B.BUXTON', pitcher='E.CLASE', batting='left',
+                     batter_avg='.284', pitches=[
+                         {'x': -0.6, 'z': 2.1, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'SL', 'speed': 88.1},
+                         {'x': 0.2, 'z': 2.6, 'top': 3.4, 'bottom': 1.6, 'call': 'C', 'strike': True, 'type': 'FC', 'speed': 99.4},
+                         {'x': 1.1, 'z': 3.9, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'FC', 'speed': 100.2},
+                         {'x': -0.2, 'z': 1.9, 'top': 3.4, 'bottom': 1.6, 'call': 'F', 'strike': True, 'type': 'SL', 'speed': 89.0}]),
+}
+
+
+def _info(abbr, league, colors, record, standing, results, upcoming, tid=''):
+    row = lambda date, opp, home, us=0, them=0, tv='': {'date': date, 'opp': opp, 'home': home, 'us': us, 'them': them,
+                                                       'won': us > them, 'tie': us == them and us > 0, 'tv': tv}
+    logo = (f'https://a.espncdn.com/i/teamlogos/soccer/500/{tid}.png' if league == 'mls' else
+            f'https://a.espncdn.com/i/teamlogos/{league}/500/{abbr.lower()}.png')
+    return {'record': record, 'standing': standing, 'abbr': abbr, 'color': colors, 'logo': logo,
+            'results': [row(*r) for r in results], 'upcoming': [row(*u) for u in upcoming]}
+
+
+SAMPLE_INFO = {
+    'vikings': _info('MIN', 'nfl', ['4f2683', 'ffc62f'], '6-0', ['1ST NFC NORTH', 'NFC #1  NFL #1'],
+                     [('2026-10-25T17:00Z', 'IND', True, 16, 10)],
+                     [('2026-11-01T18:00Z', 'DET', False, 0, 0, 'FOX'), ('2026-11-10T01:15Z', 'BUF', True, 0, 0, 'ESPN')]),
+    'wild': _info('MIN', 'nhl', ['154734', 'a6192e'], '8-3-2', ['1ST CENTRAL', 'WEST #1  NHL #3'],
+                  [('2026-10-26T02:00Z', 'VAN', False, 4, 2), ('2026-10-24T02:00Z', 'SEA', False, 5, 1),
+                   ('2026-10-22T00:00Z', 'CGY', True, 1, 2)],
+                  [('2026-10-28T01:00Z', 'UTA', False, 0, 0, 'ESPN+')]),
+    'mnufc': _info('MIN', 'mls', ['585958', '9bcee3'], '8-11-12', ['12TH WESTERN'],
+                   [('2026-10-19T00:00Z', 'HOU', True, 0, 0), ('2026-10-12T00:00Z', 'STL', False, 3, 2)],
+                   [('2026-10-29T00:30Z', 'SKC', True, 0, 0, 'APPLE TV')], tid='17362'),
+}

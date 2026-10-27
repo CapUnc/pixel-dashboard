@@ -13,9 +13,9 @@ from zoneinfo import ZoneInfo
 import requests
 
 from . import fantasy, recorder
-from .feeds import SAMPLE_GAMES, GameFeed
+from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
-from .slides import LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
+from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -25,6 +25,7 @@ DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 90, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
+    'tiers': {},  # team key -> live, digest or off; changed only through actions
 }
 RANGES = {'seconds_per_slide': (30, 120), 'live_share': (50, 95), 'brightness': (0, 100)}
 TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
@@ -42,7 +43,7 @@ class Settings(dict):
         """Apply untrusted changes from the console: known keys, right types, in range."""
         clean = {}
         for k, v in changes.items():
-            if k not in DEFAULTS or k == 'fantasy' or type(v) is not type(DEFAULTS[k]):
+            if k not in DEFAULTS or k in ('fantasy', 'tiers') or type(v) is not type(DEFAULTS[k]):
                 raise ValueError(f'bad setting {k}')
             if k in RANGES:
                 v = max(RANGES[k][0], min(RANGES[k][1], v))
@@ -72,12 +73,13 @@ class Scheduler:
         self.slides = slides
         self.names = [n for n in slides if n not in live]
         self.live = [n for n in slides if n in live]
-        self.i, self.slot, self.since = 0, 0, time.monotonic()
+        self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()
         self.pinned, self.forced = False, None
 
     def skip(self):
         self.slot += 1
         self.i = (self.i + 1) % len(self.names)
+        self.cycle += self.i == 0  # a full pass through the rotation (digests show every other one)
         self.since = time.monotonic()
 
     def render(self, name, ctx):
@@ -116,6 +118,7 @@ class Scheduler:
         if not self.pinned and time.monotonic() - self.since >= ctx.settings['seconds_per_slide']:
             self.skip()
         ctx.elapsed = time.monotonic() - self.since  # long lists page through their slide time; text scrolls
+        ctx.cycle = self.cycle
         turn = self._live_turn(ctx)
         if turn:
             return turn
@@ -216,7 +219,7 @@ class Engine:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
             # the ticker shares the screen only with live game slides; everything else gets the full screen
-            self.ticker = self.ticker_text() if self.slide in TICKER and not self.quiet else ''
+            self.ticker = self.ticker_text(TICKER[self.slide]) if self.slide in TICKER and not self.quiet else ''
             self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
             scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
             # the device gets the still parts (it scrolls text itself); the simulator and console get everything
@@ -229,10 +232,10 @@ class Engine:
                 self.view, self._png = view, None
             return self.frame, self.view
 
-    def ticker_text(self):
-        """While any followed game is live, the ticker scrolls the other games' scores."""
-        live = [f.data for f in self.feeds.values() if isinstance(f, GameFeed) and f.data and f.data['state'] == 'in']
-        return '  |  '.join(dict.fromkeys(item for g in live for item in g['ticker']))
+    def ticker_text(self, feed_key):
+        """The other games on the same league's scoreboard as the live slide showing."""
+        game = self.feeds[feed_key].data
+        return '  |  '.join((game or {}).get('ticker') or [])
 
     @property
     def screen_on(self):
@@ -254,6 +257,9 @@ class Engine:
             'time_offset': self.time_offset.total_seconds(),
             'samples': any(f.test_data is not None for f in self.feeds.values()),
             'fantasy': self.fantasy_state(),
+            'teams': [{'key': t.key, 'name': t.name, 'sport': t.sport,
+                       'tier': self.settings['tiers'].get(t.key, t.tier),
+                       'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
             'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
@@ -291,10 +297,17 @@ class Engine:
                 for name, game in SAMPLE_GAMES.items():
                     self.feeds[name].test_data = game
                 self.feeds['fantasy'].test_data = fantasy.SAMPLE
+                for name, info in SAMPLE_INFO.items():
+                    self.feeds[f'info_{name}'].test_data = info
             elif do == 'clear_samples':
                 self._replay = None
                 for f in self.feeds.values():
                     f.test_data = None
+            elif do == 'set_tier':
+                if body.get('team') not in DEFAULT_TIER or body.get('tier') not in TIERS:
+                    raise ValueError('pick live, digest or off for a followed team')
+                self.settings['tiers'] = {**self.settings['tiers'], body['team']: body['tier']}
+                self.settings._save()
             elif do == 'pick_team':
                 fs = self.settings['fantasy']
                 league = next(lg for lg in fs['leagues'] if lg['id'] == body.get('league'))

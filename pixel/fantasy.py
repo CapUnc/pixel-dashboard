@@ -6,7 +6,8 @@ import re
 import time
 from pathlib import Path
 
-from .feeds import ESPN, Feed, _get
+from .feeds import Feed, _get
+from .games import ESPN
 
 log = logging.getLogger(__name__)
 DATA = Path(__file__).resolve().parent.parent / 'data'

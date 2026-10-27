@@ -15,6 +15,14 @@
 - **NDSU (FCS):** the scoreboard needs `groups=81` to include FCS games.
 - **MLS:** no play list. Goals come from `keyEvents`.
 
+## Phase 3 findings (Oct 26)
+- Finals are flagged in ESPN game notes: "World Series - Game 3", "WNBA Finals - Game 5", plus a series summary. MLS Cup and FCS title wording not seen yet.
+- ESPN's scoreboard rejects date ranges; season windows use each league's calendar of game dates instead.
+- ESPN standings entries are not in rank order; rank by points (NHL, MLS) or win percentage.
+- ESPN hockey scoreboards carry no situation; power plays come from api-web.nhle.com/v1/score/now.
+- MLB: ESPN gives balls, strikes, outs and runners; pitch locations and the batter's average come from the MLB Stats API.
+- NDSU is in the Mountain West (FBS) in 2026: FBS scoreboard is groups=80.
+
 ## NHL API (api-web.nhle.com)
 - **No explicit power-play or empty-net flags on goals.** Work them out from `situationCode` (away goalie, away skaters, home skaters, home goalie; `1551` = 5 on 5, `1541` = home short a skater, goalie digit `0` = empty net) and from a missing `goalieInNetId`.
 - Penalties include the infraction (`descKey`) and minutes (`duration`).

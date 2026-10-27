@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from .feeds import sun_times
+from .games import CHAMPIONSHIPS, TEAMS, close_late
 from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
@@ -227,17 +228,6 @@ def team_colors(left, right):
     return lc, rc
 
 
-def period_label(game):
-    p = game['period']
-    q = f'Q{p}' if p <= 4 else ('OT' if p == 5 else f'{p - 4}OT')
-    detail = game['detail'].upper()
-    if detail.startswith('HALF'):
-        return 'HALF'
-    if detail.startswith('END'):
-        return f'END {q}'
-    return f"{q} {game['clock']}"
-
-
 ORDINAL = {1: '1ST', 2: '2ND', 3: '3RD', 4: '4TH'}
 
 
@@ -265,7 +255,7 @@ def possession_arrow(d, x, y, color, pointing_left):
         d.line([(col, y + 2 - i), (col, y + 2 + i)], color)
 
 
-LOGO_SIZE = {'football': 14, 'basketball': 20}  # biggest that leaves room for each sport's details
+LOGO_SIZE = {'football': 14, 'basketball': 20, 'hockey': 16, 'soccer': 16, 'baseball': 16}  # leaves room for details
 
 
 def team_mark(img, team, league, size, x, y, color):
@@ -302,11 +292,28 @@ def win_row(img, d, y, left_win, lc, rc, current):
         d.rectangle([split, y + 1, x1, y + 3], fill=rc)
 
 
+def diamond(d, cx, cy, filled, color):
+    """A base: a small rotated square, solid when a runner is on it."""
+    pts = [(cx, cy - 2), (cx + 2, cy), (cx, cy + 2), (cx - 2, cy)]
+    d.polygon(pts, fill=color if filled else None, outline=color if filled else DIM)
+
+
+def bases_outs_count(img, d, x, y, game):
+    """Base diamond (runners in yellow), three out dots, and the count as balls-strikes."""
+    first, second, third = game.get('bases') or [False] * 3
+    diamond(d, x + 6, y + 2, second, YELLOW)
+    diamond(d, x + 10, y + 6, first, YELLOW)
+    diamond(d, x + 2, y + 6, third, YELLOW)
+    for i in range(3):
+        d.rectangle([x + 15 + i * 4, y + 6, x + 16 + i * 4, y + 7], fill=RED if i < game.get('outs', 0) else DIM)
+    draw_right(img, W - 1, y + 2, f"{game.get('balls', 0)}-{game.get('strikes', 0)}", WHITE)
+
+
 def live_game(feed_name):
     """Live game: logos in the top corners with the clock between, big scores, sport detail, win chance."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
-        if not game or game['state'] != 'in' or game.get('over'):
+        if not game or game['state'] != 'in' or game.get('over') or not shows_live(ctx, feed_name, game):
             return None
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
@@ -315,7 +322,7 @@ def live_game(feed_name):
         d = ImageDraw.Draw(img)
         team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
         team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
-        centered_lines(img, period_label(game), size // 2, W - 2 * size - 4, YELLOW)
+        centered_lines(img, game['label'], size // 2, W - 2 * size - 4, YELLOW)
 
         top = size + 1
         draw_text(img, (0, top), str(left['score']), WHITE, 3)
@@ -334,11 +341,184 @@ def live_game(feed_name):
             row += 13
         elif game['sport'] == 'football':
             row += 13  # keep the win row in the same place between plays
+        elif game['sport'] == 'baseball':
+            bases_outs_count(img, d, 0, row, game)
+            row += 11
+        elif game['sport'] == 'hockey' and game.get('power_play'):
+            pp = game['power_play']
+            c = lc if pp['side'] == 'left' else rc
+            team = left if pp['side'] == 'left' else right
+            d.rectangle([0, row, W - 1, row + 6], fill=tuple(v // 2 for v in c))
+            draw_centered(img, row + 1, f"{team['abbr']} PP {pp['time']}".strip(), WHITE)
+        elif game['sport'] == 'soccer' and game.get('last_goal'):
+            g = game['last_goal']
+            draw_right(img, W - 1, row, g['minute'], GRAY)
+            marquee(img, ctx, (0, row), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
             win_row(img, d, row, left_win, lc, rc, game.get('win_current', True))
         return img
     return slide
+
+
+# ---------- Pitch tracker (baseball) ----------
+
+PITCH_COLOR = {'ball': GREEN, 'strike': RED, 'play': WHITE}
+
+
+def pitch_tracker(feed_name):
+    """Every pitch of the at-bat on a strike zone (strikes red, balls green, newest blinking), with the inning,
+    count, runners, outs, last pitch type and speed, and the batter's average."""
+    def slide(ctx):
+        game = ctx.feeds[feed_name].data
+        if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'baseball'
+                or not shows_live(ctx, feed_name, game) or not game.get('pitches')):
+            return None
+        left, right = game['left'], game['right']
+        lc, rc = team_colors(left, right)
+        img = new()
+        d = ImageDraw.Draw(img)
+        draw_text(img, (0, 0), f"{left['abbr']} {left['score']}", lc)
+        draw_right(img, W - 1, 0, f"{right['abbr']} {right['score']}", rc)
+        draw_right(img, W - 1, 8, game['label'], YELLOW)
+
+        # strike zone: 9 px per foot, plate centered at x=13, heights 0.5 to 4.5 ft mapped to y=44..8
+        px = lambda feet: 13 + round(feet * 9)
+        pz = lambda feet: 44 - round((feet - 0.5) * 9)
+        last = game['pitches'][-1]
+        d.rectangle([px(-0.71), pz(last['top']), px(0.71), pz(last['bottom'])], outline=GRAY)
+        for n, p in enumerate(game['pitches']):
+            kind = 'play' if p['call'] in ('X', 'D', 'E') else 'strike' if p['strike'] else 'ball'
+            newest = n == len(game['pitches']) - 1
+            if newest and ctx.now.second % 2:
+                continue  # the newest pitch blinks
+            x, y = px(p['x']), pz(p['z'])
+            d.rectangle([x - 1, y - 1, x + 1, y + 1] if newest else [x, y, x + 1, y + 1], fill=PITCH_COLOR[kind])
+
+        draw_right(img, W - 1, 16, f"{game.get('balls', 0)}-{game.get('strikes', 0)}", WHITE, 2)
+        for i in range(3):
+            d.rectangle([35 + i * 9, 29, 37 + i * 9, 31], fill=RED if i < game.get('outs', 0) else DIM)
+        first, second, third = game.get('bases') or [False] * 3
+        diamond(d, 46, 35, second, YELLOW)
+        diamond(d, 51, 40, first, YELLOW)
+        diamond(d, 41, 40, third, YELLOW)
+        speed = f" {last['speed']:.0f}" if last.get('speed') else ''
+        draw_right(img, W - 1, 45, f"{last['type']}{speed}", GRAY)
+
+        batter_c = lc if game.get('batting') == 'left' else rc
+        avg = (game.get('batter_avg') or '').lstrip('0')
+        draw_right(img, W - 1, 52, avg, GRAY)
+        marquee(img, ctx, (0, 52), W - text_width(avg) - 3, game.get('batter', ''), batter_c)
+        return img
+    return slide
+
+
+# ---------- Team dashboard (live tier) and digest (digest tier) ----------
+
+def game_when(iso, now, with_day=True):
+    t = datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone(now.tzinfo)
+    if t.hour == 0 and t.minute == 0 or (t - now).days > 6:  # time not set yet, or far off: give the date
+        return t.strftime('%-m/%-d')
+    day = 'TODAY' if t.date() == now.date() else t.strftime('%a').upper()
+    return f'{day} {clock_short(t)}' if with_day else clock_short(t)
+
+
+def result_line(r):
+    mark = 'T' if r['tie'] else 'W' if r['won'] else 'L'
+    return mark, f"{r['us']}-{r['them']} {'VS' if r['home'] else '@'} {r['opp']}"
+
+
+def team_page(key):
+    """Live-tier teams get a dashboard (record, standings, last result, next game and TV, upcoming);
+    digest teams get a digest (record, standings, last 3 results, next game) every other rotation."""
+    def slide(ctx):
+        info = ctx.feeds[f'info_{key}'].data
+        game = ctx.feeds[key].data or {}
+        t = tier(ctx, key)
+        if not info or t == 'off' or not game.get('in_season', True):
+            return None
+        if t == 'digest' and getattr(ctx, 'cycle', 0) % 2:
+            return None  # digests show every other cycle
+        team = {'abbr': info['abbr'] or key.upper(), 'logo': info['logo'], 'colors': info['color']}
+        c = team_color(info['color'])
+        img = new()
+        d = ImageDraw.Draw(img)
+        team_mark(img, team, LEAGUE_FOLDER.get(key, 'team'), 20, 0, 0, c)
+        marquee(img, ctx, (23, 1), W - 23, DEFAULT_NAME[key].upper(), c)
+        draw_text(img, (23, 9), info['record'], WHITE, 2)
+        y = 23
+        for line in info['standing'][:2]:
+            marquee(img, ctx, (0, y), W, line, GRAY)
+            y += 7
+        y = max(y, 31) + 1
+        results = info['results'][:1 if t == 'live' else 3]
+        for r in results:
+            mark, rest = result_line(r)
+            draw_text(img, (0, y), mark, GREEN if mark == 'W' else RED if mark == 'L' else GRAY)
+            marquee(img, ctx, (6, y), W - 6, rest, WHITE)
+            y += 7
+        upcoming = info['upcoming'][:3 if t == 'live' else 1]
+        for n, u in enumerate(upcoming):
+            if y > FULL_H - 5:
+                break
+            line = f"{game_when(u['date'], ctx.now)} {'VS' if u['home'] else '@'} {u['opp']}"
+            if n == 0 and u['tv']:
+                line += f" {u['tv'].upper()}"
+            marquee(img, ctx, (0, y), W, line, YELLOW if n == 0 else GRAY)
+            y += 7
+        return img
+    return slide
+
+
+# ---------- Event calendar: the next 7 days of games ----------
+
+def event_calendar(ctx):
+    """One row per game in the next 7 days, small team logo first. (Household events join in phase 5.)"""
+    rows = []
+    for t in TEAMS:
+        info, game = ctx.feeds[f'info_{t.key}'].data, ctx.feeds[t.key].data or {}
+        if not info or tier(ctx, t.key) == 'off' or not game.get('in_season', True):
+            continue
+        for u in info['upcoming']:
+            when = datetime.fromisoformat(u['date'].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
+            if timedelta(hours=-3) <= when - ctx.now <= timedelta(days=7):
+                rows.append((when, t, info, u))
+    if not rows:
+        return None
+    rows.sort(key=lambda r: r[0])
+    img = new()
+    draw_text(img, (0, 0), 'THIS WEEK', GRAY)
+    y = 8
+    for when, t, info, u in rows[:7]:
+        day = 'TDY' if when.date() == ctx.now.date() else when.strftime('%a').upper()
+        draw_text(img, (0, y + 1), day, TEAL if day == 'TDY' else GRAY)
+        team_mark(img, {'abbr': info['abbr'] or '', 'logo': info['logo']}, LEAGUE_FOLDER.get(t.key, 'team'), 7, 14,
+                  y, team_color(info['color']))
+        right = clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
+        draw_right(img, W - 1, y + 1, right, GRAY)
+        marquee(img, ctx, (23, y + 1), W - 24 - text_width(right) - 2, f"{'' if u['home'] else '@'}{u['opp']}", WHITE)
+        y += 7
+    return img
+
+
+# ---------- Tiers ----------
+
+DEFAULT_TIER = {t.key: t.tier for t in TEAMS}
+DEFAULT_NAME = {t.key: t.name for t in TEAMS}
+LEAGUE_FOLDER = {t.key: {'usa.1': 'mls', 'college-football': 'ncf'}.get(t.league.split('/')[-1], t.league.split('/')[-1])
+                 for t in TEAMS}
+
+
+def tier(ctx, key):
+    return ctx.settings.get('tiers', {}).get(key) or DEFAULT_TIER.get(key, 'live')
+
+
+def shows_live(ctx, key, game):
+    """Live tier, every championship, and digest teams in the playoffs or a close game late."""
+    if key.startswith('champ_'):
+        return True
+    t = tier(ctx, key)
+    return t == 'live' or (t == 'digest' and (game.get('postseason') or (game.get('left') and close_late(game))))
 
 
 # ---------- Final summary ----------
@@ -351,7 +531,7 @@ def final_summary(feed_name, live):
     For the first minutes it takes over the game's live slot; after that it stays in the rotation for a few hours."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
-        if not game or not game.get('over'):
+        if not game or not game.get('over') or not shows_live(ctx, feed_name, game):
             return None
         age = (time.time() - game.get('ended_at', time.time())) / 60
         if (age < FINAL_LIVE_MINUTES) != live or age > FINAL_HOURS * 60:
@@ -394,7 +574,7 @@ def game_preview(feed_name):
     """Before a game day's kickoff: both logos, records, start time and TV channel."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
-        if not game or game['state'] != 'pre' or not game.get('start'):
+        if not game or game['state'] != 'pre' or not game.get('start') or not shows_live(ctx, feed_name, game):
             return None
         start = datetime.fromisoformat(game['start'].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
         if start.date() != ctx.now.date():
@@ -621,14 +801,6 @@ SLIDES = {
     'clock': (big_clock, ()),
     'weather': (weather_now, ('weather',)),
     'forecast': (forecast, ('weather',)),
-    'vikings': (live_game('vikings'), ('vikings',)),
-    'wolves': (live_game('wolves'), ('wolves',)),
-    'vikings_preview': (game_preview('vikings'), ('vikings',)),
-    'wolves_preview': (game_preview('wolves'), ('wolves',)),
-    'vikings_final_live': (final_summary('vikings', live=True), ('vikings',)),
-    'wolves_final_live': (final_summary('wolves', live=True), ('wolves',)),
-    'vikings_final': (final_summary('vikings', live=False), ('vikings',)),
-    'wolves_final': (final_summary('wolves', live=False), ('wolves',)),
     'lineup': (lineup_warnings, ('fantasy',)),
 }
 for _i in range(3):  # up to three fantasy football leagues
@@ -637,8 +809,20 @@ for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'league{_i}'] = (fantasy_league_matchups(_i), ('fantasy',))
     SLIDES[f'standings{_i}'] = (fantasy_standings(_i), ('fantasy',))
     SLIDES[f'recap{_i}'] = (fantasy_recap(_i), ('fantasy',))
-TICKER = {'vikings', 'wolves'} | {f'fantasy{_i}_live' for _i in range(3)}  # slides that share the screen with it
-LIVE = TICKER | {'vikings_final_live', 'wolves_final_live'}  # slides that get the live share of screen time  # live-game slides get the live share of screen time while they have something to show
+GAME_FEEDS = [t.key for t in TEAMS] + [f'champ_{c[0]}' for c in CHAMPIONSHIPS]
+for _k in GAME_FEEDS:
+    SLIDES[_k] = (live_game(_k), (_k,))
+    SLIDES[f'{_k}_preview'] = (game_preview(_k), (_k,))
+    SLIDES[f'{_k}_final_live'] = (final_summary(_k, live=True), (_k,))
+    SLIDES[f'{_k}_final'] = (final_summary(_k, live=False), (_k,))
+SLIDES['calendar'] = (event_calendar, tuple(f'info_{t.key}' for t in TEAMS))
+for _t in TEAMS:
+    SLIDES[f'{_t.key}_team'] = (team_page(_t.key), (f'info_{_t.key}',))
+for _k in [t.key for t in TEAMS if t.sport == 'baseball'] + ['champ_mlb']:
+    SLIDES[f'{_k}_pitches'] = (pitch_tracker(_k), (_k,))
+# slides that share the screen with the ticker, and which game feed's scoreboard fills it
+TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
+LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith('_pitches')}  # slides that get the live share of screen time
 
 
 def stale_frame(img, bottom=CONTENT_H - 1):
