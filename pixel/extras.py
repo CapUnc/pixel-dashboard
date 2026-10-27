@@ -87,24 +87,31 @@ def scan_photos():
 # ---------- Stocks ----------
 
 STOCKS = [('^GSPC', 'S+P 500'), ('VTI', 'VTI')]  # the font has no & (the spec keeps it out)
-CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=5m'
+CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range}&interval={interval}'
+
+
+def _chart(symbol, span, interval):
+    import requests
+    r = requests.get(CHART.format(symbol=symbol, range=span, interval=interval), headers={'User-Agent': 'Mozilla/5.0'},
+                     timeout=15)
+    r.raise_for_status()
+    res = r.json()['chart']['result'][0]
+    meta = res['meta']
+    prices = [p for p in res['indicators']['quote'][0]['close'] if p is not None]
+    last, prev = meta['regularMarketPrice'], meta.get('chartPreviousClose') or meta.get('previousClose')
+    return meta, {'prices': prices, 'prev': prev, 'change': (last - prev) / prev * 100 if prev else 0.0}
 
 
 def fetch_stocks():
-    """The S&P 500 index and VTI from Yahoo's public chart data (no key): price, change since the last close,
-    and today's prices for the sparkline. ponytail: unofficial endpoint; swap in Finnhub with a key if it breaks."""
-    import requests
+    """The S&P 500 index and VTI from Yahoo's public chart data (no key): price, change since the last close with
+    today's prices, and the change over the last month with its daily closes.
+    ponytail: unofficial endpoint; swap in Finnhub with a key if it breaks."""
     out = []
     for symbol, name in STOCKS:
-        r = requests.get(CHART.format(symbol=symbol), headers={'User-Agent': 'Mozilla/5.0'}, timeout=15)
-        r.raise_for_status()
-        res = r.json()['chart']['result'][0]
-        meta = res['meta']
-        prices = [p for p in res['indicators']['quote'][0]['close'] if p is not None]
-        last, prev = meta['regularMarketPrice'], meta.get('chartPreviousClose') or meta.get('previousClose')
+        meta, today = _chart(symbol, '1d', '5m')
+        _, month = _chart(symbol, '1mo', '1d')
         period = meta.get('currentTradingPeriod', {}).get('regular', {})
-        out.append({'name': name, 'price': last, 'change': (last - prev) / prev * 100 if prev else 0.0,
-                    'prices': prices, 'prev': prev,
+        out.append({'name': name, 'price': meta['regularMarketPrice'], **today, 'month': month,
                     'open': period.get('start', 0) <= time.time() <= period.get('end', 0)})
     return out
 
@@ -336,8 +343,10 @@ def _wave(base, n=78, amp=0.6):
     return [base * (1 + amp / 100 * math.sin(i / 9) + i * 0.0001) for i in range(n)]
 
 
-SAMPLE_STOCKS = [{'name': 'S+P 500', 'price': 7728.06, 'change': 0.67, 'prices': _wave(7700), 'prev': 7676.77, 'open': True},
-                 {'name': 'VTI', 'price': 376.20, 'change': -0.42, 'prices': _wave(378, amp=-0.5), 'prev': 377.79, 'open': True}]
+SAMPLE_STOCKS = [{'name': 'S+P 500', 'price': 7728.06, 'change': 0.67, 'prices': _wave(7700), 'prev': 7676.77, 'open': True,
+                  'month': {'prices': _wave(7500, n=22, amp=3), 'prev': 7480.10, 'change': 3.31}},
+                 {'name': 'VTI', 'price': 376.20, 'change': -0.42, 'prices': _wave(378, amp=-0.5), 'prev': 377.79, 'open': True,
+                  'month': {'prices': _wave(380, n=22, amp=-1), 'prev': 381.40, 'change': -1.36}}]
 SAMPLE_NEWS = [{'title': "Children's Theatre is turning its 4th floor into a free ice skating rink",
                 'source': 'BRING ME NEWS', 'kind': 'local', 'time': time.time() - 1800},
                {'title': 'Seahawks acquire eight-time Pro Bowl guard Nelson in trade with Colts', 'source': 'ESPN',

@@ -593,8 +593,15 @@ def final_summary(feed_name, live):
         draw_right(img, W - 1, 27, str(right['score']), rw, 3)
         draw_text(img, (0, 43), game['final'], YELLOW)
         cats = game.get('leaders') or []
-        if cats:  # stat leaders take turns: points, rebounds, assists; passing, rushing, receiving...
-            cat = cats[_page(ctx, len(cats))]
+        if game.get('note') or game.get('series'):  # first turn: which game it was, and the series after it
+            cats = [{'event': True}] + cats
+        page = cats[_page(ctx, len(cats))] if cats else None
+        if page and page.get('event'):
+            for y, line in ((49, game.get('note')), (55, game.get('series'))):
+                if line:
+                    marquee(img, ctx, (0, y), W, line, WHITE if y == 49 else GRAY, 'center')
+        elif page:  # stat leaders take turns: points, rebounds, assists; passing, rushing, receiving...
+            cat = page
             label_x = text_width(game['final']) + 4
             marquee(img, ctx, (label_x, 43), W - label_x, cat['label'], GRAY, 'right')
             for y, team, c in ((49, left, lc), (55, right, rc)):
@@ -619,7 +626,8 @@ def clock_short(t):
 
 
 def game_preview(feed_name):
-    """Before a game day's kickoff: both logos, records, start time and TV channel."""
+    """Before a game day's kickoff: both logos, records (or the series), start time and TV channel. Playoff and
+    title games are named on top."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if not game or game['state'] != 'pre' or not game.get('start') or not shows_live(ctx, feed_name, game):
@@ -630,17 +638,22 @@ def game_preview(feed_name):
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
         img = new()
+        top = 7 if game.get('note') else 2  # a playoff or title game names itself on top: WORLD SERIES G7
+        if game.get('note'):
+            marquee(img, ctx, (0, 0), W, game['note'], WHITE, 'center')
         for team, x, c in ((left, 0, lc), (right, W - PREVIEW_LOGO, rc)):
             art = logo(team, game.get('league', 'team'), PREVIEW_LOGO)
             cx = x + PREVIEW_LOGO // 2
             if art:
-                paste(img, art, (x, 2))
-                draw_text(img, (cx - text_width(team['abbr']) // 2, 30), team['abbr'], c)
+                paste(img, art, (x, top))
+                draw_text(img, (cx - text_width(team['abbr']) // 2, top + 27), team['abbr'], c)
             else:
-                draw_text(img, (cx - text_width(team['abbr'], 2) // 2, 11), team['abbr'], c, 2)
-            if team['record']:
-                draw_text(img, (cx - text_width(team['record']) // 2, 38), team['record'], GRAY)
-        draw_centered(img, 11, '@' if right['home'] else 'VS', GRAY)  # our team is on the left: MIN @ DET, MIN VS GS
+                draw_text(img, (cx - text_width(team['abbr'], 2) // 2, top + 9), team['abbr'], c, 2)
+            if team['record'] and not game.get('series'):
+                draw_text(img, (cx - text_width(team['record']) // 2, top + 34), team['record'], GRAY)
+        if game.get('series'):  # in a series, where it stands matters more than the season records
+            draw_centered(img, top + 34, game['series'], GRAY)
+        draw_centered(img, top + 9, '@' if right['home'] else 'VS', GRAY)  # our team is on the left: MIN @ DET, MIN VS GS
         when = f"{start.strftime('%a').upper()} {clock_short(start)}"
         tv = game['tv'].upper()
         if text_width(f'{when}  {tv}') <= W:
@@ -1270,7 +1283,7 @@ def photo(ctx):
 
 
 def sparkline(img, box, prices, prev, color):
-    """Today's prices as a line, with the last close as a dotted line."""
+    """Prices as a line, with the close before them as a dotted line."""
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = box
     if len(prices) < 2:
@@ -1284,21 +1297,24 @@ def sparkline(img, box, prices, prev, color):
     d.line([(x0 + i, y_of(prices[min(len(prices) - 1, round(i * step))])) for i in range(x1 - x0 + 1)], fill=color)
 
 
-def stocks(ctx):
-    """S&P 500 and VTI: value, percent change (green up, red down), and today's sparkline."""
-    data = ctx.feeds['stocks'].data if 'stocks' in ctx.feeds else None
-    if not data or not _on(ctx, 'stocks'):
-        return None
-    img = new()
-    for i, st in enumerate(data[:2]):
-        y = i * 30
-        color = GREEN if st['change'] >= 0 else RED
-        draw_text(img, (0, y), st['name'], GRAY)
-        pct = f"{'+' if st['change'] >= 0 else ''}{st['change']:.2f}%"
-        draw_right(img, W - 1, y, pct, color)
-        draw_text(img, (0, y + 7), f"{st['price']:.0f}" if st['price'] >= 1000 else f"{st['price']:.2f}", WHITE, 2)
-        sparkline(img, (0, y + 19, W - 1, y + 27), st['prices'], st['prev'], color)
-    return img
+def stocks(month):
+    """S&P 500 and VTI: value, percent change (green up, red down) and a sparkline, for today or the last month."""
+    def slide(ctx):
+        data = ctx.feeds['stocks'].data if 'stocks' in ctx.feeds else None
+        if not data or not _on(ctx, 'stocks') or (month and not data[0].get('month')):
+            return None
+        img = new()
+        draw_centered(img, 0, '1 MONTH' if month else 'TODAY', GRAY)
+        for i, st in enumerate(data[:2]):
+            y = 7 + i * 27
+            span = st['month'] if month else st
+            color = GREEN if span['change'] >= 0 else RED
+            draw_text(img, (0, y), st['name'], GRAY)
+            draw_right(img, W - 1, y, f"{'+' if span['change'] >= 0 else ''}{span['change']:.2f}%", color)
+            draw_text(img, (0, y + 7), f"{st['price']:.0f}" if st['price'] >= 1000 else f"{st['price']:.2f}", WHITE, 2)
+            sparkline(img, (0, y + 18, W - 1, y + 25), span['prices'], span['prev'], color)
+        return img
+    return slide
 
 
 def news(ctx):
@@ -1378,7 +1394,8 @@ SLIDES = {
     'holiday': (holiday, ()),
     'agenda': (agenda, ('calendar',)),
     'photo': (photo, ('photos',)),
-    'stocks': (stocks, ('stocks',)),
+    'stocks': (stocks(False), ('stocks',)),
+    'stocks_month': (stocks(True), ('stocks',)),
     'news': (news, ('news',)),
     'mn_history': (mn_history, ('history',)),
     'scene': (daily_scene, ('scene',)),

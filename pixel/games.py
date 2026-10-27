@@ -91,6 +91,26 @@ def _clock_secs(clock):
 
 # ---------- Labels ----------
 
+EVENT_WORDS = [(r' - Game (\d+)', r' G\1'), (r'College Football Playoff National Championship', 'CFP TITLE GAME'),
+               (r'Stanley Cup Final', 'STANLEY CUP'), (r'Championship', 'TITLE'), (r'Semifinals', 'SEMIS'),
+               (r'Quarterfinals', 'QUARTERS'), (r'First Round', 'RD 1'), (r'Second Round', 'RD 2')]
+
+
+def event_label(note):
+    """ESPN's game note, short: 'World Series - Game 7' -> 'WORLD SERIES G7', 'Big Ten Championship' -> 'BIG TEN TITLE'."""
+    for pattern, short in EVENT_WORDS:
+        note = re.sub(pattern, short, note or '')
+    return note.upper()
+
+
+def series_label(summary):
+    """'NY leads series 2-1' -> 'NY LEADS 2-1', 'LAD win series 4-3' -> 'LAD WINS 4-3', 'Series tied 2-2' as is."""
+    m = re.match(r'(\S+) (wins?|leads) series (\S+)', summary or '')
+    if m:
+        return f"{m[1]} {'LEADS' if m[2] == 'leads' else 'WINS'} {m[3]}".upper()
+    return (summary or '').upper()
+
+
 def clock_label(sport, period, clock, detail):
     """What goes between the logos: Q3 4:12, P2 12:41, TOP 7, 67', HALF, END Q3, OT, SO."""
     d = (detail or '').upper()
@@ -378,7 +398,7 @@ def parse_game(raw, ours, sport):
             'state': status['type']['state'], 'period': status.get('period') or 0,
             'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
             'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', []),
-            'note': notes[0] if notes else '', 'series': (comp.get('series') or {}).get('summary', ''),
+            'note': event_label(notes[0] if notes else ''), 'series': series_label((comp.get('series') or {}).get('summary')),
             'postseason': (e.get('season') or {}).get('type') == 3 or any('Playoff' in n for n in notes),
             'in_season': in_season(raw.get('season'), today)}
     game['label'] = clock_label(sport, game['period'], game['clock'], game['detail'])
@@ -487,6 +507,11 @@ def ordinal(n):
     return f"{n}{'TH' if 10 <= n % 100 <= 20 else {1: 'ST', 2: 'ND', 3: 'RD'}.get(n % 10, 'TH')}"
 
 
+def rank_label(values, mine):
+    """Place among values where lower is better, shared when tied: '2ND', or 'T2ND' when someone else has the same."""
+    return ('T' if values.count(mine) > 1 else '') + ordinal(1 + sum(v < mine for v in values))
+
+
 def _groups(node, path=()):
     """(path of (name, abbreviation) per level, entries) for every standings group."""
     name = re.sub(r' (Division|Conference)$', '', node.get('name') or '')
@@ -512,17 +537,17 @@ def standings_lines(league, abbr):
     if not mine:
         return []
 
-    def rank(entries):
+    def rank(entries):  # level on points (hockey, soccer) or win percentage counts as tied: 'T2ND'
         def key(e):
             st = {x['name']: x.get('value') or 0 for x in e['stats']}
-            return -(st.get('points') if league.startswith(('hockey', 'soccer')) else st.get('winPercent', 0)), -st.get('wins', 0)
-        order = sorted(entries, key=key)
-        return next(i for i, e in enumerate(order, 1) if e['team']['abbreviation'] == abbr)
+            return -(st.get('points') if league.startswith(('hockey', 'soccer')) else st.get('winPercent', 0))
+        me = next(e for e in entries if e['team']['abbreviation'] == abbr)
+        return rank_label([key(e) for e in entries], key(me))
 
     path, entries = mine
     every = [e for _, es in groups for e in es]
     # division (or conference) place, then place in the whole league: '1ST CENTRAL', '3RD IN NHL'
-    return [f'{ordinal(rank(entries))} {_short(path[-1])}', f'{ordinal(rank(every))} IN {path[0][1].upper()}']
+    return [f'{rank(entries)} {_short(path[-1])}', f'{rank(every)} IN {path[0][1].upper()}']
 
 
 def _game_row(e, team_id):
@@ -544,24 +569,28 @@ LEADER_LABEL = {'Passing Yards': 'PASS YDS', 'Rushing Yards': 'RUSH YDS', 'Recei
                 'Total Tackles': 'TACKLES', 'Total Touchdowns': 'TOTAL TD', 'Total Points': 'POINTS',
                 'Sacks': 'SACKS', 'Interceptions': 'INTS', 'Goals': 'GOALS', 'Assists': 'ASSISTS', 'Wins': 'WINS',
                 'Shutouts': 'SHUTOUTS', 'Home Runs': 'HR', 'Stolen Bases': 'STEALS'}
-ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH']
 
 
 def top5_flags(t):
-    """The team's players in their league's top 5 of a stat: [('KAPRIZOV', '1ST IN G')]. ESPN has no MLS list."""
+    """The team's players in their league's top 5 of a stat: [('KAPRIZOV', '1ST IN GOALS')], or 'T4TH' when level
+    with someone (the list asks for 10 so a tie at 5th shows). ESPN has no MLS list."""
     group = '&group=81' if 'college' in t.league else ''  # NDSU: FCS leaders, not FBS
-    cats = (_get(f'{ESPN_V3}/{t.league}/leaders?limit=5{group}').get('leaders') or {}).get('categories') or []
+    cats = (_get(f'{ESPN_V3}/{t.league}/leaders?limit=10{group}').get('leaders') or {}).get('categories') or []
     flags, seen = [], set()
     for c in cats:
         label = LEADER_LABEL.get(c.get('displayName'), c.get('abbreviation', ''))
         if c.get('displayName') in LEADER_SKIP or label in seen:  # NBA lists PTS twice (per game, then total)
             continue
         seen.add(label)
-        for rank, x in enumerate(c.get('leaders', [])[:5]):
-            if str((x.get('team') or {}).get('id')) == str(t.espn_id):
+        values = [x.get('value') or 0 for x in c.get('leaders', [])]
+        if values and values[0] > values[-1]:
+            values = [-v for v in values]  # ESPN lists best first; GAA counts up, goals count down
+        for x, v in zip(c.get('leaders', []), values):
+            spot = rank_label(values, v)
+            if str((x.get('team') or {}).get('id')) == str(t.espn_id) and int(spot.lstrip('T')[:-2]) <= 5:
                 name = unicodedata.normalize('NFKD', x['athlete'].get('lastName') or '').encode('ascii', 'ignore')
                 name = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', name.decode().upper())
-                flags.append((name, f'{ORDINALS[rank]} IN {label}'))
+                flags.append((name, f'{spot} IN {label}'))
     return flags
 
 
@@ -644,6 +673,9 @@ SAMPLE_GAMES = {
                          {'x': 0.2, 'z': 2.6, 'top': 3.4, 'bottom': 1.6, 'call': 'C', 'strike': True, 'type': 'FC', 'speed': 99.4},
                          {'x': 1.1, 'z': 3.9, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'FC', 'speed': 100.2},
                          {'x': -0.2, 'z': 1.9, 'top': 3.4, 'bottom': 1.6, 'call': 'F', 'strike': True, 'type': 'SL', 'speed': 89.0}]),
+    'champ_mlb': _sample('baseball', 'mlb', 'TOP 9', _team('LAD', 5, ['005a9c', 'ef3e42'], False, '19', 'mlb'),
+                         _team('TOR', 4, ['134a8e', 'e8291c'], True, '14', 'mlb'), note='WORLD SERIES G7',
+                         series='SERIES TIED 3-3', balls=1, strikes=2, outs=2, bases=[False, True, False]),
 }
 
 
@@ -668,4 +700,4 @@ SAMPLE_INFO = {
                    [('2026-10-19T00:00Z', 'HOU', True, 0, 0), ('2026-10-12T00:00Z', 'STL', False, 3, 2)],
                    [('2026-10-29T00:30Z', 'SKC', True, 0, 0, 'APPLE TV')], tid='17362'),
 }
-SAMPLE_INFO['wild']['flags'] = [('KAPRIZOV', '1ST IN GOALS'), ('KAPRIZOV', '3RD IN PTS')]
+SAMPLE_INFO['wild']['flags'] = [('KAPRIZOV', '1ST IN GOALS'), ('KAPRIZOV', 'T3RD IN PTS')]

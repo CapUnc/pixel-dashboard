@@ -250,17 +250,25 @@ assert round(hoops_points({'pts': 29, 'reb': 10, 'stl': 1, 'tpm': 3}, scoring), 
 row = {'pts': 20.0, 'proj': 30.0, 'state': 'in', 'played': 0.5}
 assert big_beat(row, .25) == 2 and big_beat(dict(row, pts=17.0), .25) == 1 and big_beat(dict(row, state='post'), .25) == -2 and big_beat(dict(row, pts=None), .25) == 0
 
-# Top-5 flags: only this team's players, labels spelled out, the duplicate NBA points list dropped
+# Top-5 flags: only this team's players, labels spelled out, the duplicate NBA points list dropped, ties as T4TH,
+# lower-is-better lists (GAA) the right way round, and nobody past 5th
 import pixel.games as G
+lead = lambda team, name, value: {'team': {'id': team}, 'athlete': {'lastName': name}, 'value': value}
 fake = {'leaders': {'categories': [
-    {'displayName': 'Goals', 'abbreviation': 'G', 'leaders': [{'team': {'id': '30'}, 'athlete': {'lastName': 'Kaprizov'}},
-                                                              {'team': {'id': '9'}, 'athlete': {'lastName': 'Other'}}]},
+    {'displayName': 'Goals', 'abbreviation': 'G', 'leaders': [lead('30', 'Kaprizov', 13), lead('9', 'Other', 9)]},
     {'displayName': 'Points Per Game', 'abbreviation': 'PTS', 'leaders': []},
-    {'displayName': 'Points', 'abbreviation': 'PTS', 'leaders': [{'team': {'id': '30'}, 'athlete': {'lastName': 'Twice'}}]},
-    {'displayName': 'Penalty Minutes', 'abbreviation': 'PIM', 'leaders': [{'team': {'id': '30'}, 'athlete': {'lastName': 'Goon'}}]}]}}
+    {'displayName': 'Points', 'abbreviation': 'PTS', 'leaders': [lead('30', 'Twice', 20)]},
+    {'displayName': 'Assists', 'abbreviation': 'A', 'leaders': [lead('9', 'A', 12), lead('9', 'B', 11), lead('9', 'C', 10),
+                                                                lead('9', 'D', 9), lead('30', 'Hughes', 9), lead('30', 'Sixth', 8)]},
+    {'displayName': 'Goals Against Average', 'abbreviation': 'GAA', 'leaders': [lead('9', 'A', 1.3), lead('30', 'Wallstedt', 1.9)]},
+    {'displayName': 'Penalty Minutes', 'abbreviation': 'PIM', 'leaders': [lead('30', 'Goon', 40)]}]}}
 real_get, G._get = G._get, lambda url: fake
-assert G.top5_flags(next(t for t in G.TEAMS if t.key == 'wild')) == [('KAPRIZOV', '1ST IN GOALS')]
+assert G.top5_flags(next(t for t in G.TEAMS if t.key == 'wild')) == [
+    ('KAPRIZOV', '1ST IN GOALS'), ('HUGHES', 'T4TH IN ASSISTS'), ('WALLSTEDT', '2ND IN GAA')]
 G._get = real_get
+assert G.rank_label([-5, -3, -3], -3) == 'T2ND' and G.rank_label([-5, -3], -5) == '1ST'
+assert G.event_label('World Series - Game 7') == 'WORLD SERIES G7' and G.event_label('Big Ten Championship') == 'BIG TEN TITLE'
+assert G.series_label('LAD win series 4-3') == 'LAD WINS 4-3' and G.series_label('Series tied 2-2') == 'SERIES TIED 2-2'
 
 # College football: a followed team's conference title game and its division's national title come from ESPN
 real_div, G.college_division = G.college_division, lambda espn_id: ('Mountain West', True)
