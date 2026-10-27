@@ -2,7 +2,7 @@
   "base_side": {
     "status": "choose",
     "title": "Base athlete, side view facing right",
-    "version": 4,
+    "version": 6,
     "error": null,
     "model": "gemini-3-pro-image",
     "candidate": [],
@@ -19,7 +19,7 @@
       "soccer-keeper-front.png",
       "hockey-skater-and-goalie-side.png"
     ],
-    "generated": "2026-10-27 01:53",
+    "generated": "2026-10-27 11:01",
     "options": [
       {
         "grid": [
@@ -27,55 +27,9 @@
           16
         ],
         "files": [
-          "assets/candidates/base_side/v4/12x16-1/0.png"
+          "assets/candidates/base_side/v6/12x16-1/0.png"
         ],
-        "preview": "assets/candidates/base_side/v4/12x16-1/preview.png",
-        "checks": [
-          "passed",
-          "3 enclosed black pixels made gray",
-          "light background instead of black"
-        ],
-        "model": "gemini-3-pro-image"
-      },
-      {
-        "grid": [
-          12,
-          16
-        ],
-        "files": [
-          "assets/candidates/base_side/v4/12x16-2/0.png"
-        ],
-        "preview": "assets/candidates/base_side/v4/12x16-2/preview.png",
-        "checks": [
-          "passed",
-          "4 enclosed black pixels made gray",
-          "light background instead of black"
-        ],
-        "model": "gemini-3-pro-image"
-      },
-      {
-        "grid": [
-          12,
-          16
-        ],
-        "files": [
-          "assets/candidates/base_side/v4/12x16-3/0.png"
-        ],
-        "preview": "assets/candidates/base_side/v4/12x16-3/preview.png",
-        "checks": [
-          "passed"
-        ],
-        "model": "gemini-3-pro-image"
-      },
-      {
-        "grid": [
-          20,
-          28
-        ],
-        "files": [
-          "assets/candidates/base_side/v4/20x28-1/0.png"
-        ],
-        "preview": "assets/candidates/base_side/v4/20x28-1/preview.png",
+        "preview": "assets/candidates/base_side/v6/12x16-1/preview.png",
         "checks": [
           "passed",
           "7 enclosed black pixels made gray",
@@ -85,16 +39,32 @@
       },
       {
         "grid": [
-          20,
-          28
+          12,
+          16
         ],
         "files": [
-          "assets/candidates/base_side/v4/20x28-2/0.png"
+          "assets/candidates/base_side/v6/12x16-2/0.png"
         ],
-        "preview": "assets/candidates/base_side/v4/20x28-2/preview.png",
+        "preview": "assets/candidates/base_side/v6/12x16-2/preview.png",
         "checks": [
           "passed",
-          "5 enclosed black pixels made gray"
+          "5 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/12x16-3/preview.png",
+        "checks": [
+          "passed",
+          "2 enclosed black pixels made gray"
         ],
         "model": "gemini-3-pro-image"
       },
@@ -104,12 +74,235 @@
           28
         ],
         "files": [
-          "assets/candidates/base_side/v4/20x28-3/0.png"
+          "assets/candidates/base_side/v6/20x28-1/0.png"
         ],
-        "preview": "assets/candidates/base_side/v4/20x28-3/preview.png",
+        "preview": "assets/candidates/base_side/v6/20x28-1/preview.png",
+        "checks": [
+          "passed",
+          "32 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/20x28-2/preview.png",
+        "checks": [
+          "passed",
+          "17 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "14 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      }
+    ],
+    "tecmo_options": [
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/12x16-1/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/12x16-1/preview.png",
+        "checks": [
+          "passed",
+          "7 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/12x16-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/12x16-2/preview.png",
+        "checks": [
+          "passed",
+          "5 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/12x16-3/preview.png",
+        "checks": [
+          "passed",
+          "2 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/20x28-1/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/20x28-1/preview.png",
+        "checks": [
+          "passed",
+          "32 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/20x28-2/preview.png",
+        "checks": [
+          "passed",
+          "17 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v6/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v6/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "14 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      }
+    ],
+    "chunky_options": [
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v5/12x16-1/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v5/12x16-1/preview.png",
+        "checks": [
+          "passed",
+          "1 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v5/12x16-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v5/12x16-2/preview.png",
+        "checks": [
+          "passed",
+          "3 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_side/v5/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v5/12x16-3/preview.png",
+        "checks": [
+          "passed",
+          "5 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v5/20x28-1/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v5/20x28-1/preview.png",
+        "checks": [
+          "13 colors (max 12)",
+          "13 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v5/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v5/20x28-2/preview.png",
         "checks": [
           "passed",
           "20 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_side/v5/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_side/v5/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "9 enclosed black pixels made gray",
           "light background instead of black"
         ],
         "model": "gemini-3-pro-image"
@@ -119,7 +312,7 @@
   "base_front": {
     "status": "choose",
     "title": "Base athlete, front view",
-    "version": 4,
+    "version": 6,
     "error": null,
     "model": "gemini-3-pro-image",
     "candidate": [],
@@ -136,7 +329,7 @@
       "soccer-keeper-front.png",
       "hockey-skater-and-goalie-side.png"
     ],
-    "generated": "2026-10-27 01:57",
+    "generated": "2026-10-27 11:04",
     "options": [
       {
         "grid": [
@@ -144,9 +337,9 @@
           16
         ],
         "files": [
-          "assets/candidates/base_front/v4/12x16-1/0.png"
+          "assets/candidates/base_front/v6/12x16-1/0.png"
         ],
-        "preview": "assets/candidates/base_front/v4/12x16-1/preview.png",
+        "preview": "assets/candidates/base_front/v6/12x16-1/preview.png",
         "checks": [
           "passed"
         ],
@@ -158,11 +351,12 @@
           16
         ],
         "files": [
-          "assets/candidates/base_front/v4/12x16-2/0.png"
+          "assets/candidates/base_front/v6/12x16-2/0.png"
         ],
-        "preview": "assets/candidates/base_front/v4/12x16-2/preview.png",
+        "preview": "assets/candidates/base_front/v6/12x16-2/preview.png",
         "checks": [
           "passed",
+          "5 enclosed black pixels made gray",
           "light background instead of black"
         ],
         "model": "gemini-3-pro-image"
@@ -173,26 +367,12 @@
           16
         ],
         "files": [
-          "assets/candidates/base_front/v4/12x16-3/0.png"
+          "assets/candidates/base_front/v6/12x16-3/0.png"
         ],
-        "preview": "assets/candidates/base_front/v4/12x16-3/preview.png",
-        "checks": [
-          "passed"
-        ],
-        "model": "gemini-3-pro-image"
-      },
-      {
-        "grid": [
-          20,
-          28
-        ],
-        "files": [
-          "assets/candidates/base_front/v4/20x28-1/0.png"
-        ],
-        "preview": "assets/candidates/base_front/v4/20x28-1/preview.png",
+        "preview": "assets/candidates/base_front/v6/12x16-3/preview.png",
         "checks": [
           "passed",
-          "18 enclosed black pixels made gray",
+          "4 enclosed black pixels made gray",
           "light background instead of black"
         ],
         "model": "gemini-3-pro-image"
@@ -203,11 +383,12 @@
           28
         ],
         "files": [
-          "assets/candidates/base_front/v4/20x28-2/0.png"
+          "assets/candidates/base_front/v6/20x28-1/0.png"
         ],
-        "preview": "assets/candidates/base_front/v4/20x28-2/preview.png",
+        "preview": "assets/candidates/base_front/v6/20x28-1/preview.png",
         "checks": [
-          "passed"
+          "passed",
+          "4 enclosed black pixels made gray"
         ],
         "model": "gemini-3-pro-image"
       },
@@ -217,13 +398,216 @@
           28
         ],
         "files": [
-          "assets/candidates/base_front/v4/20x28-3/0.png"
+          "assets/candidates/base_front/v6/20x28-2/0.png"
         ],
-        "preview": "assets/candidates/base_front/v4/20x28-3/preview.png",
+        "preview": "assets/candidates/base_front/v6/20x28-2/preview.png",
         "checks": [
           "passed",
-          "1 enclosed black pixels made gray",
+          "45 enclosed black pixels made gray",
           "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "14 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      }
+    ],
+    "tecmo_options": [
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/12x16-1/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/12x16-1/preview.png",
+        "checks": [
+          "passed"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/12x16-2/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/12x16-2/preview.png",
+        "checks": [
+          "passed",
+          "5 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/12x16-3/preview.png",
+        "checks": [
+          "passed",
+          "4 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/20x28-1/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/20x28-1/preview.png",
+        "checks": [
+          "passed",
+          "4 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/20x28-2/preview.png",
+        "checks": [
+          "passed",
+          "45 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v6/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v6/20x28-3/preview.png",
+        "checks": [
+          "passed",
+          "14 enclosed black pixels made gray"
+        ],
+        "model": "gemini-3-pro-image"
+      }
+    ],
+    "chunky_options": [
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v5/12x16-1/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v5/12x16-1/preview.png",
+        "checks": [
+          "passed",
+          "3 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v5/12x16-2/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v5/12x16-2/preview.png",
+        "checks": [
+          "passed"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          12,
+          16
+        ],
+        "files": [
+          "assets/candidates/base_front/v5/12x16-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v5/12x16-3/preview.png",
+        "checks": [
+          "passed",
+          "2 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v5/20x28-1/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v5/20x28-1/preview.png",
+        "checks": [
+          "passed",
+          "22 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v5/20x28-2/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v5/20x28-2/preview.png",
+        "checks": [
+          "passed",
+          "4 enclosed black pixels made gray",
+          "light background instead of black"
+        ],
+        "model": "gemini-3-pro-image"
+      },
+      {
+        "grid": [
+          20,
+          28
+        ],
+        "files": [
+          "assets/candidates/base_front/v5/20x28-3/0.png"
+        ],
+        "preview": "assets/candidates/base_front/v5/20x28-3/preview.png",
+        "checks": [
+          "passed"
         ],
         "model": "gemini-3-pro-image"
       }
