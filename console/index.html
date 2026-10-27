@@ -135,6 +135,7 @@ nav a[aria-current=page]{color:var(--teal)}
 const $ = s => document.querySelector(s);
 const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings'};
 const nameOf = n => NAMES[n] || n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
+  .replace(/^(\w+)_final_live$/, '$1 final (just ended)').replace(/^(\w+)_final$/, '$1 final').replace(/^(\w+)_preview$/, '$1 game preview')
   .replace(/^league(\d)$/, 'League matchups $1').replace(/^standings(\d)$/, 'Standings $1').replace(/^recap(\d)$/, 'Weekly recap $1');
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 let state = null;

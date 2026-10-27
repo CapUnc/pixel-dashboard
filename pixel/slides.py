@@ -2,6 +2,7 @@
 Slides draw on an inner canvas that sits 2 pixels in from the display edges (see place()), so nothing
 touches the border. Live game slides use W x H and leave the bottom 10 rows to the ticker; every other slide
 gets the full W x FULL_H."""
+import time
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -274,7 +275,7 @@ def live_game(feed_name):
     """Live game: logos in the top corners with the clock between, big scores, sport detail, win chance."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
-        if not game or game['state'] != 'in':
+        if not game or game['state'] != 'in' or game.get('over'):
             return None
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
@@ -305,6 +306,43 @@ def live_game(feed_name):
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
             win_row(img, d, row, left_win, lc, rc, game.get('win_current', True))
+        return img
+    return slide
+
+
+# ---------- Final summary ----------
+
+FINAL_LIVE_MINUTES, FINAL_HOURS = 15, 4
+
+
+def final_summary(feed_name, live):
+    """The moment a game ends: logos, final score (winner bright), each team's top performer.
+    For the first minutes it takes over the game's live slot; after that it stays in the rotation for a few hours."""
+    def slide(ctx):
+        game = ctx.feeds[feed_name].data
+        if not game or not game.get('over'):
+            return None
+        age = (time.time() - game.get('ended_at', time.time())) / 60
+        if (age < FINAL_LIVE_MINUTES) != live or age > FINAL_HOURS * 60:
+            return None
+        left, right = game['left'], game['right']
+        lc, rc = team_colors(left, right)
+        size = 18  # leaves room for FINAL between the logos
+        img = new()
+        team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
+        team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
+        centered_lines(img, game['final'], size // 2, W - 2 * size - 4, YELLOW)
+        lw, rw = (WHITE, GRAY) if left['score'] > right['score'] else (GRAY, WHITE)
+        draw_text(img, (0, 22), str(left['score']), lw, 3)
+        draw_right(img, W - 1, 22, str(right['score']), rw, 3)
+        leaders = game.get('leaders')
+        if leaders:
+            for y, team, c in ((41, left, lc), (48, right, rc)):
+                name, number = leaders['teams'].get(team['abbr'], ('', ''))
+                if name:
+                    draw_right(img, W - 1, y, number, WHITE)
+                    draw_text(img, (0, y), _fit(name, W - text_width(number) - 3), c)
+            draw_centered(img, 55, leaders['label'], DIM)
         return img
     return slide
 
@@ -555,6 +593,10 @@ SLIDES = {
     'wolves': (live_game('wolves'), ('wolves',)),
     'vikings_preview': (game_preview('vikings'), ('vikings',)),
     'wolves_preview': (game_preview('wolves'), ('wolves',)),
+    'vikings_final_live': (final_summary('vikings', live=True), ('vikings',)),
+    'wolves_final_live': (final_summary('wolves', live=True), ('wolves',)),
+    'vikings_final': (final_summary('vikings', live=False), ('vikings',)),
+    'wolves_final': (final_summary('wolves', live=False), ('wolves',)),
     'lineup': (lineup_warnings, ('fantasy',)),
 }
 for _i in range(3):  # up to three fantasy football leagues
@@ -563,7 +605,8 @@ for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'league{_i}'] = (fantasy_league_matchups(_i), ('fantasy',))
     SLIDES[f'standings{_i}'] = (fantasy_standings(_i), ('fantasy',))
     SLIDES[f'recap{_i}'] = (fantasy_recap(_i), ('fantasy',))
-LIVE = {'vikings', 'wolves'} | {f'fantasy{_i}_live' for _i in range(3)}  # live-game slides get the live share of screen time while they have something to show
+TICKER = {'vikings', 'wolves'} | {f'fantasy{_i}_live' for _i in range(3)}  # slides that share the screen with it
+LIVE = TICKER | {'vikings_final_live', 'wolves_final_live'}  # slides that get the live share of screen time  # live-game slides get the live share of screen time while they have something to show
 
 
 def stale_frame(img, bottom=CONTENT_H - 1):

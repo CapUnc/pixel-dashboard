@@ -13,3 +13,4 @@ Decisions Matt made after the spec was written. These override the spec.
 | 2026-10-26 | Win chance | Shown dimmed, not hidden, while ESPN's play data lags the score; hidden only when its period or clock is off. Drawn as one row: percent, bar, percent. |
 | 2026-10-26 | Ticker | Games separated by a vertical bar, each ending with its status (Q3, HALF, OT, FINAL). |
 | 2026-10-26 | Ticker | Shown only on live game slides and live fantasy matchups. Every other slide uses the full screen (60×60 inside the border). |
+| 2026-10-26 | Final | A game counts as over at 0:00 of the 4th (or any overtime) with a lead, without waiting for ESPN's "Final". The final summary (logos, score with the winner bright, each team's top performer: points or passing yards) takes the game's live slot for 15 minutes, then stays in the normal rotation for 4 hours. |

@@ -1,6 +1,7 @@
 """Data collectors. Each feed runs in its own thread, retries with backoff, and keeps its last good data."""
 import logging
 import math
+import re
 import os
 import threading
 import time
@@ -258,7 +259,7 @@ def fetch_game_raw(league, abbr):
     event = next((e for e in events if abbr in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors'])),
                  None)
     summary = None
-    if event and event['status']['type']['state'] == 'in':
+    if event and event['status']['type']['state'] in ('in', 'post'):  # post: leaders for the final summary
         summary = recorder.trim_summary(_get(f"{ESPN}/{league}/summary?event={event['id']}"))
     return {'event': event, 'summary': summary, 'others': _others(events, event and event['id'])}
 
@@ -288,7 +289,14 @@ def parse_game(raw, ours, sport):
             'state': status['type']['state'], 'period': status.get('period') or 0,
             'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
             'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', [])}
-    if game['state'] != 'in':
+    clock_out = _clock_secs(game['clock']) == 0 and game['period'] >= 4
+    game['over'] = game['state'] == 'post' or (game['state'] == 'in' and clock_out and left['score'] != right['score'])
+    # ponytail: 0:00 in the 4th with a lead counts as over; a rare untimed down after time expires could still score
+    if game['over']:
+        p = game['period']
+        game['final'] = 'FINAL' if p <= 4 else 'FINAL OT' if p == 5 else f'FINAL {p - 4}OT'
+        game['leaders'] = top_performers(raw.get('summary'), sport)
+    if game['state'] != 'in' or game['over']:
         return game
     sit = comp.get('situation') or {}
     if sport == 'football':
@@ -302,6 +310,26 @@ def parse_game(raw, ours, sport):
         if win:
             game['home_win'], game['win_current'] = win
     return game
+
+
+LEADER_CATEGORY = {'basketball': ('points', 'POINTS'), 'football': ('passingYards', 'PASS YDS')}
+
+
+def top_performers(summary, sport):
+    """{team abbr: (J.NAME, number)} for the sport's headline stat, plus its label; empty when ESPN has none."""
+    key, label = LEADER_CATEGORY.get(sport, ('', ''))
+    out = {}
+    for team in (summary or {}).get('leaders') or []:
+        cat = next((c for c in team.get('leaders') or [] if c.get('name') == key), None)
+        top = (cat or {}).get('leaders') or []
+        if not top:
+            continue
+        shown = top[0].get('displayValue', '')
+        yards = re.search(r'(\d+) YDS', shown)
+        number = yards.group(1) if yards else shown.split()[0] if shown else ''
+        name = top[0].get('athlete', {}).get('shortName', '').upper().replace('. ', '.')
+        out[team.get('team', {}).get('abbreviation')] = (name, number)
+    return {'label': label, 'teams': out} if out else None
 
 
 def football_situation(sit, left, right):
@@ -329,7 +357,9 @@ class GameFeed(Feed):
         self.league, self.abbr, self.sport = league, abbr, sport
         self.folder = league.split('/')[-1]
         self._last_state = None
-        super().__init__(name, self._poll, lambda g: 15 if g and g['state'] == 'in' else 60, stale_after=180)
+        self._ended = {}  # game id -> when we first saw it over (ESPN gives no end time)
+        super().__init__(name, self._poll, lambda g: 15 if g and g['state'] == 'in' and not g['over'] else
+                         300 if g and g['over'] else 60, stale_after=900)
 
     def _poll(self):
         raw = fetch_game_raw(self.league, self.abbr)
@@ -340,7 +370,13 @@ class GameFeed(Feed):
         return self.parse(raw)
 
     def parse(self, raw):
-        return parse_game(raw, self.abbr, self.sport)
+        game = parse_game(raw, self.abbr, self.sport)
+        if game.get('over'):
+            game['ended_at'] = self._ended.setdefault(game['id'], time.time())
+            if game['leaders']:
+                self._ended[game['id'], 'leaders'] = game['leaders']
+            game['leaders'] = game['leaders'] or self._ended.get((game['id'], 'leaders'))  # keep them if ESPN drops them
+        return game
 
 
 def _team(abbr, score, colors, home, tid, league):
