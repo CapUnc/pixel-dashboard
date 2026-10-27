@@ -15,7 +15,7 @@ import requests
 from . import fantasy, recorder
 from .feeds import SAMPLE_GAMES, GameFeed
 from .font import text_width
-from .slides import LIVE, MARGIN, SLIDES, TICKER, W, blank, draw_ticker, place, stale_frame
+from .slides import LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -111,10 +111,11 @@ class Scheduler:
     def frame(self, ctx):
         """Returns (slide name, image), skipping slides that have nothing to show."""
         if self.forced:
+            ctx.elapsed = time.monotonic() - self.since
             return self.forced, self.render(self.forced, ctx)
         if not self.pinned and time.monotonic() - self.since >= ctx.settings['seconds_per_slide']:
             self.skip()
-        ctx.elapsed = time.monotonic() - self.since  # long lists page through their slide time
+        ctx.elapsed = time.monotonic() - self.since  # long lists page through their slide time; text scrolls
         turn = self._live_turn(ctx)
         if turn:
             return turn
@@ -150,10 +151,11 @@ class Output:
         self.pixoo = Pixoo(ip or '127.0.0.1', simulated=self.simulated,
                            simulation_config=SimulatorConfiguration(6))
         self.last_bytes = self.last_push = None
-        self.brightness = self.screen_on = self.ticker_text = None
+        self.brightness = self.screen_on = self.texts = None
 
-    def show(self, img, view, screen_on, brightness, ticker):
-        """img: the frame for the device. view: the same frame with the ticker text drawn in, for the simulator."""
+    def show(self, img, view, screen_on, brightness, texts):
+        """img: the frame for the device. view: the same frame with moving text drawn in, for the simulator.
+        texts: the ticker and scrolling regions, which the real Pixoo scrolls itself on top of img."""
         try:
             if screen_on != self.screen_on:
                 self.pixoo.set_screen(screen_on)
@@ -168,25 +170,24 @@ class Output:
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 1:
                 self._push(img)
                 self.last_bytes, self.last_push = raw, time.monotonic()
-                self.ticker_text = None  # assume a new picture clears the device's text; resend it
-            if ticker != self.ticker_text:
-                self._ticker(ticker)
-                self.ticker_text = ticker
+                self.texts = None  # assume a new picture clears the device's text; resend it
+            if texts != self.texts:
+                self._texts(texts)
+                self.texts = texts
         except requests.RequestException as e:
             log.warning('pixoo push failed: %s', e)
-            self.screen_on = self.brightness = self.last_bytes = self.ticker_text = None  # resend all on reconnect
+            self.screen_on = self.brightness = self.last_bytes = self.texts = None  # resend all on reconnect
 
     def _push(self, img):
         self.pixoo.draw_image(img)
         self.pixoo.push()
 
-    def _ticker(self, text):
-        # ponytail: font id, speed and whether a new picture clears the text are unverified until the Pixoo arrives
-        if text:
-            self.pixoo.send_text(text, xy=(2, 56), color=(255, 255, 255), identifier=1, font=2, width=60,
+    def _texts(self, texts):
+        # ponytail: font id, speed, and whether a new picture clears text are unverified until the Pixoo arrives
+        requests.post(f'http://{self.pixoo.ip_address}/post', json={'Command': 'Draw/ClearHttpText'}, timeout=5)
+        for ident, (x, y, width, text, color) in enumerate(texts, 1):
+            self.pixoo.send_text(text, xy=(x, y), color=color, identifier=ident, font=2, width=width,
                                  movement_speed=60)
-        else:
-            requests.post(f'http://{self.pixoo.ip_address}/post', json={'Command': 'Draw/ClearHttpText'}, timeout=5)
 
 
 class Engine:
@@ -195,7 +196,7 @@ class Engine:
         self.scheduler = Scheduler()
         self.time_offset = timedelta()  # test mode: pretend it's another time
         self.slide, self.frame, self.view, self.quiet = None, blank(), blank(), False
-        self.ticker, self.ticker_offset = '', 0
+        self.ticker, self.ticker_offset, self.texts = '', 0, []
         self.lock = threading.Lock()
         self._png = None
         self._replay = None  # (feed name, recording) while test mode replays a game
@@ -206,7 +207,7 @@ class Engine:
     def tick(self):
         with self.lock:
             now = self.now()
-            ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings)
+            ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0)
             # ponytail: plain quiet window; severe-weather wake and late-game hold arrive with phases 2 and 5
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced
             if self.quiet:
@@ -217,9 +218,13 @@ class Engine:
             # the ticker shares the screen only with live game slides; everything else gets the full screen
             self.ticker = self.ticker_text() if self.slide in TICKER and not self.quiet else ''
             self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
-            # the device gets the divider only (it scrolls the text itself); the simulator and console get both
+            scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
+            # the device gets the still parts (it scrolls text itself); the simulator and console get everything
             self.frame = draw_ticker(img.copy(), '', 0) if self.ticker else img
-            view = draw_ticker(img.copy(), self.ticker, self.ticker_offset) if self.ticker else img
+            view = draw_ticker(img.copy(), self.ticker, self.ticker_offset) if self.ticker else img.copy()
+            draw_scrolls(view, scrolls, ctx.elapsed)
+            self.texts = ([(MARGIN, TICKER_Y + 2, W, self.ticker, (255, 255, 255))] if self.ticker else []) + \
+                [(r['x'], r['y'], r['w'], r['text'], r['color']) for r in scrolls]
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.frame, self.view
@@ -274,7 +279,7 @@ class Engine:
                 s.forced = None
                 s.skip()
             elif do == 'show' and body.get('slide') in s.slides:
-                s.forced = body['slide']
+                s.forced, s.since = body['slide'], time.monotonic()
             elif do == 'rotate':
                 s.forced = None
             elif do == 'set_time':

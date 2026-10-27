@@ -139,7 +139,7 @@ people = {'q': {'fantasy_positions': ['QB']}, 'r1': {'fantasy_positions': ['RB']
 assert best_lineup_points(['q', 'r1', 'r2', 'w'], {'q': 10, 'r1': 20, 'r2': 15, 'w': 5}, ['QB', 'RB', 'FLEX', 'BN'],
                           people) == 45  # RB slot takes r1, FLEX takes r2 over the WR
 
-# Game over: 0:00 in the 4th or later with a lead ends it before ESPN says Final; a tie means overtime is coming
+# Game over only when ESPN says Final; then the summary replaces the live slide right away
 from pixel.feeds import parse_game
 def ev(state, period, clock, a, b, detail=''):
     team = lambda abbr, score, home: {'id': abbr, 'homeAway': 'home' if home else 'away', 'score': str(score),
@@ -147,12 +147,11 @@ def ev(state, period, clock, a, b, detail=''):
     return {'event': {'id': '1', 'uid': 's:40~l:46~e:1', 'date': '2026-10-26T23:00Z',
                       'status': {'period': period, 'displayClock': clock, 'type': {'state': state, 'shortDetail': detail}},
                       'competitions': [{'competitors': [team('CLE', a, True), team('MIN', b, False)]}]}}
-assert parse_game(ev('in', 5, '0.0', 127, 125, 'End of OT'), 'MIN', 'basketball')['final'] == 'FINAL OT'
-assert not parse_game(ev('in', 4, '0.0', 113, 113, 'End of 4th'), 'MIN', 'basketball')['over']  # tied: OT next
-assert not parse_game(ev('in', 4, '0:12', 20, 17), 'MIN', 'football')['over']
-assert parse_game(ev('in', 4, '0:00', 20, 17), 'MIN', 'football')['final'] == 'FINAL'
+assert not parse_game(ev('in', 5, '0.0', 127, 125, 'End of OT'), 'MIN', 'basketball')['over']
+assert parse_game(ev('post', 5, '0.0', 127, 125, 'Final/OT'), 'MIN', 'basketball')['final'] == 'FINAL OT'
+assert parse_game(ev('post', 4, '0:00', 20, 17, 'Final'), 'MIN', 'football')['final'] == 'FINAL'
 from pixel.slides import final_summary, live_game
-over = dict(parse_game(ev('in', 5, '0.0', 127, 125, 'End of OT'), 'MIN', 'basketball'), ended_at=__import__('time').time())
+over = dict(parse_game(ev('post', 5, '0.0', 127, 125, 'Final/OT'), 'MIN', 'basketball'), ended_at=__import__('time').time())
 c = SimpleNamespace(now=datetime(2026, 10, 26, 21, 0, tzinfo=TZ), feeds={'g': SimpleNamespace(data=over)})
 assert live_game('g')(c) is None and final_summary('g', live=True)(c) and final_summary('g', live=False)(c) is None
 print('ok')

@@ -213,7 +213,7 @@ function renderLeagues(f) {
       <div class="row" style="min-height:0"><h2>${esc(lg.name)}</h2><span class="muted">${lg.sport === 'nfl' ? 'Football' : 'Basketball'}</span></div>
       <label class="muted" for="pick-${esc(lg.id)}">Your team</label>
       <select id="pick-${esc(lg.id)}" class="pick">${lg.teams.map(t => `<option value="${esc(t.roster)}" ${String(lg.roster) === t.roster ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
-      <details><summary class="muted" style="min-height:44px;display:flex;align-items:center">Nicknames (6 letters max)</summary>
+      <details><summary class="muted" style="min-height:44px;display:flex;align-items:center">Short names (6 letters max). Lists use these; your matchup shows full team names unless you set one.</summary>
         ${lg.teams.map(t => `<div class="row"><label for="nick-${esc(lg.id)}-${esc(t.roster)}" style="flex:1;font-size:14px">${esc(t.name)}</label>
           <input id="nick-${esc(lg.id)}-${esc(t.roster)}" class="nick" data-roster="${esc(t.roster)}" type="text" maxlength="6" placeholder="${esc(t.auto)}" value="${esc(t.nick)}" style="width:96px;text-transform:uppercase"></div>`).join('')}
       </details>

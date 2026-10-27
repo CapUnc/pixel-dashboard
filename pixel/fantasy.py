@@ -37,6 +37,12 @@ def nicknames(names):
     return out
 
 
+def display_name(name):
+    """A team name as the 3x5 font can draw it: caps, straight apostrophes, no emoji."""
+    name = name.replace('\u2019', "'").replace('\u2018', "'").upper()
+    return re.sub(r"[^A-Z0-9 .'!?&/+-]", '', name).replace('&', '+').strip() or 'TEAM'
+
+
 def player_name(p):
     """J.JONES. Team defenses use the team abbreviation."""
     if not p:
@@ -235,7 +241,9 @@ def fetch_fantasy(settings):
             averages = season_averages(lid, week)
             proj = lambda pid: averages.get(pid, 0.0)  # noqa: E731
         auto = nicknames(cfg['teams'])
-        nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or auto[r] for r in cfg['teams']}
+        overrides = fs.get('nicknames', {}).get(lid, {})
+        nick = {int(r): overrides.get(r) or auto[r] for r in cfg['teams']}  # 6 letters, for lists
+        name_of = {int(r): overrides.get(r) or display_name(n) for r, n in cfg['teams'].items()}  # full, may scroll
         sides = {m['roster_id']: side(m, proj, games, people) for m in matchups}
         pairs = {}
         for m in matchups:
@@ -269,7 +277,7 @@ def fetch_fantasy(settings):
             last = recap(league, _get(f'{SLEEPER}/league/{lid}/matchups/{week - 1}') or [], me, people,
                          set(my_roster.get('reserve') or []) | set(my_roster.get('taxi') or []))
         out['leagues'].append({
-            'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'pairs': pairs,
+            'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'name_of': name_of, 'pairs': pairs,
             'mine': next(((a, b) if a['roster'] == me else (b, a) for a, b in pairs if me in (a['roster'], b['roster'])),
                          None),
             'standings': standings, 'playoff_teams': league['settings'].get('playoff_teams', 0),
@@ -294,7 +302,9 @@ def _sample_league(lid, name, me, nicks, week_scores):
     mine = next(((a, b) if a['roster'] == me else (b, a) for a, b in pairs if me in (a['roster'], b['roster'])))
     standings = [{'roster': r, 'wins': 7 - (r % 7), 'losses': r % 7, 'ties': 0, 'pf': 900 - r * 21.3,
                   'pa': 760 + r * 9.7} for r in range(1, 13)]
-    return {'id': lid, 'name': name, 'me': me, 'nick': dict(enumerate(nicks, 1)), 'pairs': pairs, 'mine': mine,
+    return {'id': lid, 'name': name, 'me': me, 'nick': dict(enumerate(nicks, 1)),
+            'name_of': {r: display_name(n) for r, n in enumerate(nicks, 1)} | {me: "ROOTIN' FOR A TUTEN"},
+            'pairs': pairs, 'mine': mine,
             'standings': standings, 'playoff_teams': 6, 'warnings': ['J.JEFFERSON OUT', 'FLEX EMPTY'],
             'recap': {'me': 112.58, 'opp': 98.4, 'opp_roster': 2, 'top': 'B.TUTEN', 'top_points': 24.7,
                       'bench': 12.3}}

@@ -71,6 +71,37 @@ def down_arrow(d, x, y, color):
     d.point([(x + 2, y + 4)], color)
 
 
+SCROLL_SPEED, SCROLL_PAUSE, SCROLL_GAP = 8, 2.0, 12  # px per second, seconds still at the start, px between loops
+
+
+def marquee(img, ctx, xy, width, text, color, align='left'):
+    """Text in the area starting at xy, `width` wide. If it fits it sits still (aligned left, right or center in
+    the area); if not, it scrolls side to side inside the area (the engine animates it; see draw_scrolls).
+    Contexts without scrolling show as much as fits."""
+    tw = text_width(text)
+    if tw <= width:
+        x = xy[0] + {'left': 0, 'right': width - tw, 'center': (width - tw) // 2}[align]
+        draw_text(img, (x, xy[1]), text, color)
+        return
+    scrolls = getattr(ctx, 'scrolls', None)
+    if scrolls is None:
+        draw_text(img, xy, _fit(text, width), color)
+        return
+    scrolls.append({'x': xy[0], 'y': xy[1], 'w': width, 'text': text, 'color': color})
+
+
+def draw_scrolls(frame, regions, t):
+    """Animate scrolling regions (display coordinates) t seconds into the slide: still, then a steady loop."""
+    for r in regions:
+        cycle = text_width(r['text']) + SCROLL_GAP
+        offset = int(max(0.0, t - SCROLL_PAUSE) * SCROLL_SPEED) % cycle
+        strip = Image.new('RGB', (r['w'], 5))
+        draw_text(strip, (-offset, 0), r['text'], r['color'])
+        draw_text(strip, (cycle - offset, 0), r['text'], r['color'])
+        frame.paste(strip, (r['x'], r['y']))
+    return frame
+
+
 # ---------- Big clock ----------
 
 def big_clock(ctx):
@@ -341,7 +372,7 @@ def final_summary(feed_name, live):
                 name, number = leaders['teams'].get(team['abbr'], ('', ''))
                 if name:
                     draw_right(img, W - 1, y, number, WHITE)
-                    draw_text(img, (0, y), _fit(name, W - text_width(number) - 3), c)
+                    marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)
             draw_centered(img, 55, leaders['label'], DIM)
         return img
     return slide
@@ -388,7 +419,7 @@ def game_preview(feed_name):
             draw_centered(img, 49, f'{when}  {tv}' if tv else when, YELLOW)
         else:
             draw_centered(img, 47, when, YELLOW)
-            draw_centered(img, 54, _fit(tv), YELLOW)
+            marquee(img, ctx, (0, 54), W, tv, YELLOW, 'center')
         return img
     return slide
 
@@ -433,9 +464,10 @@ def fantasy_matchup(i, live):
             (0, 7, 14, 27, 34, 41, 48) if live else (1, 9, 18, 32, 40, 48, 56)
         img = new(H if live else FULL_H)
         d = ImageDraw.Draw(img)
-        draw_centered(img, name_y, _fit(lg['name'].upper()), GRAY)
-        draw_text(img, (0, nick_y), lg['nick'][me['roster']], TEAL)
-        draw_right(img, W - 1, nick_y, lg['nick'][opp['roster']], CORAL)
+        half = (W - 8) // 2  # an 8px gap keeps the two scrolling names apart
+        marquee(img, ctx, (0, name_y), W, lg['name'].upper(), GRAY, 'center')
+        marquee(img, ctx, (0, nick_y), half, lg['name_of'][me['roster']], TEAL)
+        marquee(img, ctx, (W - half, nick_y), half, lg['name_of'][opp['roster']], CORAL, 'right')
         a, b = _pts(me['points'], opp['points'])
         draw_text(img, (0, pts_y), a, WHITE, 2)
         draw_right(img, W - 1, pts_y, b, WHITE, 2)
@@ -533,13 +565,13 @@ def fantasy_recap(i):
         r = lg['recap']
         won = r['me'] > r['opp']
         img = new()
-        draw_text(img, (0, 1), _fit(f"WEEK {data['week'] - 1} RECAP"), GRAY)
+        marquee(img, ctx, (0, 1), W, f"WEEK {data['week'] - 1} RECAP", GRAY)
         draw_text(img, (0, 10), 'WON' if won else 'LOST' if r['me'] < r['opp'] else 'TIE',
                   GREEN if won else RED, 2)
         draw_text(img, (0, 25), f"{r['me']:.1f}", TEAL)
         draw_centered(img, 25, '-', GRAY)
         draw_right(img, W - 1, 25, f"{r['opp']:.1f}", CORAL)
-        draw_text(img, (0, 34), _fit(r['top']), WHITE)
+        marquee(img, ctx, (0, 34), W, r['top'], WHITE)
         draw_text(img, (0, 40), f"TOP {r['top_points']:.1f}", GRAY)
         draw_text(img, (0, 51), 'BENCH', GRAY)
         draw_right(img, W - 1, 51, f"+{r['bench']:.1f}", YELLOW)
@@ -560,12 +592,12 @@ def lineup_warnings(ctx):
     for lg in leagues:
         if y > FULL_H - 6:
             break
-        draw_text(img, (0, y), _fit(lg['name'].upper()), GRAY)
+        marquee(img, ctx, (0, y), W, lg['name'].upper(), GRAY)
         y += 6
         for w in lg['warnings']:
             if y > FULL_H - 6:
                 break
-            draw_text(img, (0, y), _fit(w), YELLOW)
+            marquee(img, ctx, (0, y), W, w, YELLOW)
             y += 6
     return img
 

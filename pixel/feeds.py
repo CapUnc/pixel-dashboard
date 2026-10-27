@@ -289,9 +289,7 @@ def parse_game(raw, ours, sport):
             'state': status['type']['state'], 'period': status.get('period') or 0,
             'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
             'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', [])}
-    clock_out = _clock_secs(game['clock']) == 0 and game['period'] >= 4
-    game['over'] = game['state'] == 'post' or (game['state'] == 'in' and clock_out and left['score'] != right['score'])
-    # ponytail: 0:00 in the 4th with a lead counts as over; a rare untimed down after time expires could still score
+    game['over'] = game['state'] == 'post'  # ESPN's Final is the word; the summary replaces the live slide then
     if game['over']:
         p = game['period']
         game['final'] = 'FINAL' if p <= 4 else 'FINAL OT' if p == 5 else f'FINAL {p - 4}OT'
