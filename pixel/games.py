@@ -55,7 +55,6 @@ CHAMPIONSHIPS = [
     ('nhl', 'hockey/nhl', 'hockey', r'Stanley Cup Final', ''),
     ('mls', 'soccer/usa.1', 'soccer', r'MLS Cup(?! Playoffs)', ''),
     ('wnba', 'basketball/wnba', 'basketball', r'WNBA Finals', ''),
-    ('fcs', 'football/college-football', 'football', FCS_TITLE, 'groups=81'),  # Matt follows it since NDSU's FCS years
 ]
 
 
