@@ -29,7 +29,7 @@ def main():
                                   RotatingFileHandler(DATA / 'logs' / 'pixel.log', maxBytes=2_000_000, backupCount=5)])
     settings = Settings()
     all_feeds = {**feeds.all_feeds(), **games.game_feeds(), **games.info_feeds(),
-                 'fantasy': fantasy.fantasy_feed(settings)}
+                 'fantasy': fantasy.fantasy_feed(settings), 'hoops': fantasy.hoops_feed(settings)}
     for f in all_feeds.values():
         f.start()
     engine = Engine(all_feeds, settings)

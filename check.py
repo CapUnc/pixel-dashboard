@@ -102,9 +102,11 @@ games.update({k: SimpleNamespace(data=wide(g, 118 if g['sport'] == 'basketball' 
 games['vikings'].data.update(red_zone=True, goal=True)
 from pixel.games import SAMPLE_INFO, TEAMS
 games.update({f'info_{t.key}': SimpleNamespace(data=SAMPLE_INFO.get(t.key)) for t in TEAMS})
-ctx = SimpleNamespace(now=datetime(2026, 10, 26, 12, 45, tzinfo=TZ), settings={'seconds_per_slide': 30, 'tiers': {}},
+from pixel.fantasy import HOOPS_SAMPLE
+ctx = SimpleNamespace(now=datetime(2026, 10, 26, 12, 45, tzinfo=TZ),
+                      settings={'seconds_per_slide': 30, 'tiers': {}, 'big_beat': 25},
                       feeds={'weather': SimpleNamespace(data=weather), 'fantasy': SimpleNamespace(data=fantasy_sample),
-                             **games})
+                             'hoops': SimpleNamespace(data=HOOPS_SAMPLE), **games})
 for name, (fn, _) in SLIDES.items():
     inner = fn(ctx)
     if inner is None:  # slides that only show in another state (live vs not, before the week starts)
@@ -227,4 +229,11 @@ small = shrink(ringed, 26, 'average')
 rows = [[x for x in range(26) if (x, y) in lit(small)] for y in range(26)]
 edge = [(r[0], y) for y, r in enumerate(rows) if r] + [(r[-1], y) for y, r in enumerate(rows) if r]
 assert edge and all(small.getpixel(p) == (255, 255, 255) for p in edge)
+
+# Fantasy basketball: league scoring with double-double bonus; beats against projection (pace while live)
+from pixel.fantasy import big_beat, hoops_points
+scoring = {'pts': 1, 'reb': 1.2, 'ast': 1.5, 'stl': 3, 'blk': 3, 'to': -1, 'dd': 3, 'td': 3}
+assert round(hoops_points({'pts': 29, 'reb': 10, 'stl': 1, 'tpm': 3}, scoring), 1) == 47.0  # 29 + 12 + 3 + dd 3
+row = {'pts': 20.0, 'proj': 30.0, 'state': 'in', 'played': 0.5}
+assert big_beat(row, .25) == 2 and big_beat(dict(row, pts=17.0), .25) == 1 and big_beat(dict(row, state='post'), .25) == -2 and big_beat(dict(row, pts=None), .25) == 0
 print('ok')

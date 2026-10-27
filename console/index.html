@@ -42,6 +42,8 @@ input[type=time],input[type=datetime-local],input[type=text],select{min-height:4
 .seg{display:flex;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;flex-shrink:0}
 .seg button{min-height:40px;padding:0 12px;border:none;background:transparent;color:var(--muted);font:500 13px Inter,sans-serif}
 .seg button[aria-pressed=true]{background:var(--teal);color:#062A22}
+.btn.lock[aria-pressed=true]{background:#5AA0FF;color:#06203F}
+.btn.lock[aria-pressed=false]{background:var(--ctl);color:var(--amber)}
 .grid2{display:flex;gap:8px}.grid2>div{flex:1;display:flex;flex-direction:column;gap:6px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;border-top:1px solid var(--line);background:var(--nav);padding:8px 8px calc(14px + env(safe-area-inset-bottom))}
 nav a{flex:1;max-width:120px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;text-decoration:none;color:var(--muted)}
@@ -84,6 +86,7 @@ nav a[aria-current=page]{color:var(--teal)}
       <p class="muted" id="findStatus"></p>
     </section>
     <div id="leagues" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div id="locks" style="display:flex;flex-direction:column;gap:16px"></div>
     <section>
       <h2>Minnesota teams</h2>
       <p class="muted">Live: scores, game slides and alerts. Digest: standings and results every other rotation, live only in the playoffs or a close game late. Off: hidden.</p>
@@ -113,6 +116,12 @@ nav a[aria-current=page]{color:var(--teal)}
         <input id="live_share" type="range" min="50" max="95" step="5"></div>
       <div><div class="row" style="min-height:0"><label for="seconds_per_slide">Seconds per slide</label><span class="val" id="seconds_per_slideVal"></span></div>
         <input id="seconds_per_slide" type="range" min="30" max="120" step="5"></div>
+    </section>
+    <section>
+      <h2>Fantasy basketball</h2>
+      <div><div class="row" style="min-height:0"><label for="big_beat">Big beat or miss</label><span class="val" id="big_beatVal"></span></div>
+        <input id="big_beat" type="range" min="10" max="100" step="5"></div>
+      <p class="muted">How far over or under projection gets a double arrow, and a lock suggestion when a game ends.</p>
     </section>
     <section>
       <h2>Quiet hours</h2>
@@ -157,7 +166,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_lock: 'Basketball lock suggestion'};
 const nameOf = n => NAMES[n] || n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
   .replace(/^(\w+)_pitches$/, '$1 pitch tracker').replace(/^(\w+)_team$/, '$1 dashboard').replace(/^calendar$/, 'Game calendar')
   .replace(/^champ_(\w+?)(_|$)/, (m, l, rest) => l.toUpperCase() + ' final' + rest)
@@ -195,12 +204,13 @@ function render() {
   $('#pin').classList.toggle('on', s.pinned);
   $('#liveTag').classList.toggle('amber', !cfg.display_on);
   $('#liveTag').lastChild.textContent = cfg.display_on ? 'Mirroring the display' : 'Display is off';
-  for (const id of ['brightness', 'live_share', 'seconds_per_slide', 'quiet_off', 'quiet_on']) {
+  for (const id of ['brightness', 'live_share', 'seconds_per_slide', 'big_beat', 'quiet_off', 'quiet_on']) {
     if (document.activeElement !== $('#' + id)) $('#' + id).value = cfg[id];
   }
   $('#brightnessVal').textContent = cfg.brightness + '%';
   $('#live_shareVal').textContent = cfg.live_share + '%';
   $('#seconds_per_slideVal').textContent = cfg.seconds_per_slide + ' sec';
+  $('#big_beatVal').textContent = cfg.big_beat + '%';
   document.querySelectorAll('[data-setting]').forEach(b => b.setAttribute('aria-pressed', String(!!cfg[b.dataset.setting])));
   $('#feeds').innerHTML = s.feeds.map(f => {
     const bad = f.stale || (!f.last_ok && f.error);
@@ -210,6 +220,7 @@ function render() {
   const sel = $('#showSlide');
   if (sel.options.length !== s.slides.length) sel.innerHTML = s.slides.map(n => `<option value="${n}">${nameOf(n)}</option>`).join('');
   renderLeagues(s.fantasy);
+  renderLocks(s.hoops);
   $('#tiers').innerHTML = s.teams.map(t => `<div class="row"><span style="flex:1">${esc(t.name)}${t.in_season ? '' : ' <span class="muted">· off-season</span>'}</span>
     <div class="seg" role="group" aria-label="${esc(t.name)} tier">${['live', 'digest', 'off'].map(v =>
       `<button type="button" data-team="${t.key}" data-tier="${v}" aria-pressed="${t.tier === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>`).join('');
@@ -230,7 +241,7 @@ fetch('/api/recordings').then(r => r.json()).then(list => {
   $('#recording').innerHTML = list.length ? list.map(f => `<option value="${f}">${f.replace('.jsonl.gz', '').replace('/', ' · ')}</option>`).join('') : '<option value="">No recordings yet</option>';
 });
 document.querySelectorAll('[data-setting]').forEach(b => b.onclick = () => set({[b.dataset.setting]: !state.settings[b.dataset.setting]}));
-for (const id of ['brightness', 'live_share', 'seconds_per_slide']) $('#' + id).onchange = e => set({[id]: Number(e.target.value)});
+for (const id of ['brightness', 'live_share', 'seconds_per_slide', 'big_beat']) $('#' + id).onchange = e => set({[id]: Number(e.target.value)});
 for (const id of ['quiet_off', 'quiet_on']) $('#' + id).onchange = e => e.target.value && set({[id]: e.target.value});
 
 let leaguesShown = '';
@@ -253,6 +264,22 @@ function renderLeagues(f) {
     act({do: 'pick_team', league: sel.closest('[data-league]').dataset.league, roster: sel.value}));
   document.querySelectorAll('#leagues .nick').forEach(inp => inp.onchange = () =>
     act({do: 'nickname', league: inp.closest('[data-league]').dataset.league, roster: inp.dataset.roster, nick: inp.value}));
+}
+let locksShown = '';
+function renderLocks(leagues) {
+  const key = JSON.stringify(leagues);
+  if (key === locksShown) return;
+  locksShown = key;
+  $('#locks').innerHTML = leagues.map(lg => `
+    <section data-league="${esc(lg.id)}">
+      <div class="row" style="min-height:0"><h2>Locks · ${esc(lg.name)}</h2></div>
+      <p class="muted">Sleeper doesn't share lock-ins, so mark them here. Locks clear when a new week starts.</p>
+      ${lg.roster.map(p => `<div class="row"><span style="flex:1">${esc(p.name)}</span>
+        <button type="button" class="btn lock" data-player="${esc(p.id)}" aria-pressed="${p.locked}" style="flex:none;width:110px">${p.locked ? 'Locked' : 'Open'}</button></div>`).join('')}
+    </section>`).join('');
+  document.querySelectorAll('#locks .lock').forEach(b => b.onclick = () =>
+    act({do: 'hoops_lock', league: b.closest('[data-league]').dataset.league, player: b.dataset.player,
+         locked: b.getAttribute('aria-pressed') !== 'true'}));
 }
 $('#findLeagues').onclick = async () => {
   $('#findStatus').textContent = 'Looking up leagues…';

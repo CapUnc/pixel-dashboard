@@ -24,10 +24,11 @@ DATA = Path(__file__).resolve().parent.parent / 'data'
 DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 90, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
+    'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
 }
-RANGES = {'seconds_per_slide': (30, 120), 'live_share': (50, 95), 'brightness': (0, 100)}
+RANGES = {'big_beat': (10, 100), 'seconds_per_slide': (30, 120), 'live_share': (50, 95), 'brightness': (0, 100)}
 TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
 
 
@@ -257,6 +258,8 @@ class Engine:
             'time_offset': self.time_offset.total_seconds(),
             'samples': any(f.test_data is not None for f in self.feeds.values()),
             'fantasy': self.fantasy_state(),
+            'hoops': [{'id': lg['id'], 'name': lg['name'], 'roster': lg['roster']}
+                      for lg in (self.feeds['hoops'].data or {}).get('leagues', [])],
             'teams': [{'key': t.key, 'name': t.name, 'sport': t.sport,
                        'tier': self.settings['tiers'].get(t.key, t.tier),
                        'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
@@ -297,6 +300,7 @@ class Engine:
                 for name, game in SAMPLE_GAMES.items():
                     self.feeds[name].test_data = game
                 self.feeds['fantasy'].test_data = fantasy.SAMPLE
+                self.feeds['hoops'].test_data = fantasy.HOOPS_SAMPLE
                 for name, info in SAMPLE_INFO.items():
                     self.feeds[f'info_{name}'].test_data = info
             elif do == 'clear_samples':
@@ -316,6 +320,23 @@ class Engine:
                 league['roster'] = int(body['roster'])
                 self.settings.save_fantasy(fs)
                 self.feeds['fantasy'].refresh()
+            elif do == 'hoops_lock':
+                data = self.feeds['hoops'].data or {}
+                lg = next((lg for lg in data.get('leagues', []) if lg['id'] == body.get('league')), None)
+                if not lg or body.get('player') not in {r['id'] for r in lg['roster']}:
+                    raise ValueError('no such player')
+                fs = self.settings['fantasy']
+                locks = fs.setdefault('locks', {}).get(lg['id'], {})
+                held = set(locks.get('players', [])) if locks.get('week') == data['week'] else set()
+                (held.add if body.get('locked') else held.discard)(body['player'])
+                fs['locks'][lg['id']] = {'week': data['week'], 'players': sorted(held)}
+                self.settings.save_fantasy(fs)
+                if self.feeds['hoops'].test_data is None:
+                    self.feeds['hoops'].refresh()
+                else:  # test mode: flip the sample directly
+                    for r in lg['players'] + lg['roster']:
+                        if r['id'] == body['player']:
+                            r['locked'] = bool(body.get('locked'))
             elif do == 'nickname':
                 fs = self.settings['fantasy']
                 league = next(lg for lg in fs['leagues'] if lg['id'] == body.get('league'))

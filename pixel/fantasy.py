@@ -4,6 +4,7 @@ import logging
 import math
 import re
 import time
+import unicodedata
 from pathlib import Path
 
 from .feeds import Feed, _get
@@ -82,24 +83,24 @@ def player_name(p):
 
 # ---------- Shared, slow-changing data ----------
 
-_players = {'day': None, 'data': {}}
+_players = {}
 
 
-def players():
+def players(sport='nfl'):
     """Sleeper's player list (~15 MB), fetched once a day and slimmed down to what the display uses."""
     today = time.strftime('%Y-%m-%d')
-    if _players['day'] != today:
-        cache = DATA / 'sleeper_players_nfl.json'
+    if _players.get(sport, {}).get('day') != today:
+        cache = DATA / f'sleeper_players_{sport}.json'
         if cache.exists() and time.time() - cache.stat().st_mtime < 86400:
             slim = json.loads(cache.read_text())
         else:
-            full = _get(f'{SLEEPER}/players/nfl')
+            full = _get(f'{SLEEPER}/players/{sport}')
             slim = {pid: {k: p.get(k) for k in ('first_name', 'last_name', 'team', 'position', 'injury_status',
                                                  'fantasy_positions')} for pid, p in full.items()}
             cache.parent.mkdir(exist_ok=True)
             cache.write_text(json.dumps(slim))
-        _players.update(day=today, data=slim)
-    return _players['data']
+        _players[sport] = {'day': today, 'data': slim}
+    return _players[sport]['data']
 
 
 def nfl_games(week=None):
@@ -346,3 +347,139 @@ SAMPLE = {'week': 8, 'nfl_live': True, 'week_started': True, 'leagues': [
                                              'MEXICO', 'TLG', 'XTMAIN', 'VERY', 'TANKIN'],
                    [(118.5, 134.6, 2), (87.3, 129.9, 4)] + [(90.0 + k, 110.0 + k, 3) for k in range(10)]),
 ]}
+
+
+# ---------- Basketball: points league with lock-in ----------
+# Sleeper doesn't say which players Matt locked in, so he marks them in the console (settings fantasy.locks).
+
+HOOPS_PROJ = 'https://api.sleeper.app/projections/nba/{season}/{week}?season_type=regular'
+SLEEPER_TO_ESPN_NBA = {'GSW': 'GS', 'NOP': 'NO', 'NYK': 'NY', 'SAS': 'SA', 'UTA': 'UTAH', 'WAS': 'WSH'}
+BOX = {'PTS': 'pts', 'REB': 'reb', 'AST': 'ast', 'STL': 'stl', 'BLK': 'blk', 'TO': 'to'}
+
+
+def hoops_points(stats, scoring):
+    """One game's fantasy points under the league's scoring, with double- and triple-double bonuses."""
+    total = sum(scoring.get(k, 0) * stats.get(k, 0) for k in ('pts', 'reb', 'ast', 'stl', 'blk', 'to', 'tpm'))
+    tens = sum(stats.get(k, 0) >= 10 for k in ('pts', 'reb', 'ast', 'stl', 'blk'))
+    return total + scoring.get('dd', 0) * (tens >= 2) + scoring.get('td', 0) * (tens >= 3)
+
+
+def _key(name):
+    name = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode().lower()  # Diabaté -> diabate
+    return re.sub(r'[^a-z]', '', re.sub(r'\s+(jr|sr|ii|iii|iv)\.?$', '', name))
+
+
+def _key_upper(name):
+    return unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode().upper()
+
+
+def nba_today(day):
+    """Today's NBA games by ESPN team: state, share of the game played, and box-score stats by player name."""
+    teams = {}
+    for e in _get(f"{ESPN}/basketball/nba/scoreboard?dates={day.replace('-', '')}")['events']:
+        st = e['status']
+        state, period, clock = st['type']['state'], st.get('period') or 0, st.get('clock') or 0
+        played = 1.0 if state == 'post' else 0.0 if state == 'pre' else \
+            min(1.0, ((min(period, 4) - 1) * 12 + 12 - clock / 60) / 48) if period <= 4 else 1.0
+        box = {}
+        if state != 'pre':
+            for t in _get(f"{ESPN}/basketball/nba/summary?event={e['id']}").get('boxscore', {}).get('players', []):
+                labels = t['statistics'][0]['labels']
+                for a in t['statistics'][0]['athletes']:
+                    if not a.get('stats'):
+                        continue
+                    row = dict(zip(labels, a['stats']))
+                    stats = {BOX[k]: float(row[k]) for k in BOX if row.get(k, '').lstrip('-').isdigit()}
+                    stats['tpm'] = float(row.get('3PT', '0-0').split('-')[0] or 0)
+                    box[_key(a['athlete']['displayName'])] = stats
+        for c in e['competitions'][0]['competitors']:
+            teams[c['team']['abbreviation']] = {'state': state, 'played': played, 'box': box}
+    return teams
+
+
+def fetch_hoops(settings, today=None):
+    fs = settings['fantasy']
+    leagues = [lg for lg in fs.get('leagues', []) if lg['sport'] == 'nba' and lg.get('roster')]
+    if not leagues:
+        return None
+    today = today or time.strftime('%Y-%m-%d')
+    state = _get(f'{SLEEPER}/state/nba')
+    season, week = state['league_season'], max(1, state['week'])
+    people, games = players('nba'), nba_today(today)
+    projections = _get(HOOPS_PROJ.format(season=season, week=week)) or []
+    out = {'week': week, 'live': any(g['state'] == 'in' for g in games.values()), 'leagues': []}
+    for cfg in leagues:
+        lid, me = cfg['id'], cfg['roster']
+        league = _get(f'{SLEEPER}/league/{lid}')
+        scoring = league.get('scoring_settings') or {}
+        matchups = _get(f'{SLEEPER}/league/{lid}/matchups/{week}') or []
+        mine = next((m for m in matchups if m['roster_id'] == me), None)
+        if not mine:
+            continue
+        opp = next((m for m in matchups if m.get('matchup_id') and m['matchup_id'] == mine.get('matchup_id')
+                    and m['roster_id'] != me), None)
+        locks = fs.get('locks', {}).get(lid, {})
+        locked = set(locks.get('players', [])) if locks.get('week') == week else set()  # locks reset each week
+        rows, roster = [], []
+        for pid in mine.get('starters') or []:
+            p = people.get(pid)
+            if not p:
+                continue
+            last = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', _key_upper(p.get('last_name') or '?'))
+            roster.append({'id': pid, 'name': last, 'locked': pid in locked})  # the console's lock switches
+            dates = sorted(x['date'] for x in projections if x['player_id'] == pid)
+            proj = next((hoops_points(x['stats'], scoring) for x in projections
+                         if x['player_id'] == pid and x['date'] == today), None)
+            g = games.get(SLEEPER_TO_ESPN_NBA.get(p.get('team'), p.get('team')))
+            if proj is None and not g:
+                continue  # no game today: the slide shows only today's players
+            g = g or {'state': 'pre', 'played': 0.0, 'box': {}}
+            stats = g['box'].get(_key(f"{p.get('first_name', '')} {p.get('last_name', '')}"))
+            left = sum(d >= today for d in dates) - (g['state'] == 'post')
+            rows.append({'id': pid, 'name': last, 'state': g['state'],
+                         'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
+                         'proj': proj or 0.0, 'left': max(0, left), 'locked': pid in locked,
+                         'out': p.get('injury_status') in OUT})
+        nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
+        out['leagues'].append({'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'players': rows,
+                               'roster': roster,
+                               'my_pts': mine.get('points') or 0.0, 'opp_pts': (opp or {}).get('points') or 0.0,
+                               'opp': (opp or {}).get('roster_id')})
+    return out
+
+
+def big_beat(row, pct):
+    """Beat (+1, +2 when big) or miss (-1, -2) against projection; for a live game, against its pace so far."""
+    if row['pts'] is None or not row['proj']:
+        return 0
+    expect = row['proj'] * (row['played'] if row['state'] == 'in' else 1)
+    if not expect:
+        return 0
+    ratio = row['pts'] / expect - 1
+    return (2 if ratio >= pct else 1) if ratio > 0 else (-2 if ratio <= -pct else -1) if ratio < 0 else 0
+
+
+def hoops_feed(settings):
+    return Feed('Sleeper NBA', lambda: fetch_hoops(settings), lambda d: 60 if d and d['live'] else 600,
+                stale_after=1200)
+
+
+HOOPS_SAMPLE = {'week': 2, 'live': True, 'leagues': [{
+    'id': 'h1', 'name': 'Luther basketball 2', 'me': 10, 'nick': {10: 'MATT', 4: 'HOOPS'}, 'opp': 4,
+    'my_pts': 425.4, 'opp_pts': 398.1, 'players': [
+        {'id': '1', 'name': 'EDWARDS', 'state': 'post', 'played': 1.0, 'pts': 58.2, 'proj': 41.0, 'left': 2,
+         'locked': False, 'out': False},
+        {'id': '2', 'name': 'FLAGG', 'state': 'in', 'played': 0.5, 'pts': 24.1, 'proj': 36.0, 'left': 3,
+         'locked': False, 'out': False},
+        {'id': '3', 'name': 'GOBERT', 'state': 'in', 'played': 0.5, 'pts': 14.0, 'proj': 30.2, 'left': 2,
+         'locked': True, 'out': False},
+        {'id': '4', 'name': 'MORANT', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 38.4, 'left': 3,
+         'locked': False, 'out': True},
+        {'id': '5', 'name': 'BRUNSON', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 40.7, 'left': 3,
+         'locked': False, 'out': False},
+        {'id': '6', 'name': 'JOKIC', 'state': 'post', 'played': 1.0, 'pts': 61.0, 'proj': 63.0, 'left': 1,
+         'locked': True, 'out': False},
+        {'id': '7', 'name': 'MOBLEY', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 33.0, 'left': 2,
+         'locked': False, 'out': False}]}]}
+HOOPS_SAMPLE['leagues'][0]['roster'] = [{k: r[k] for k in ('id', 'name', 'locked')}
+                                        for r in HOOPS_SAMPLE['leagues'][0]['players']]
