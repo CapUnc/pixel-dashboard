@@ -89,7 +89,7 @@ def shrink(img, size, method='smooth8', colors=None):
     return out
 
 
-METHOD = 'majority'  # Matt picked D (docs/logo-options-fixed.png): crisp, real colors, no holes
+METHOD = 'average'  # Matt picked C (docs/logo-silhouettes.png): smooth, true colors
 
 
 def _fetch(key, url, size, path):
