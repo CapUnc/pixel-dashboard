@@ -310,5 +310,6 @@ assert new_years_eve(SimpleNamespace(now=datetime(2027, 1, 1, 0, 1, 0, tzinfo=TZ
 assert new_years_eve(SimpleNamespace(now=datetime(2027, 1, 1, 0, 5, 0, tzinfo=TZ))) is None
 motion = {'event': 'Tornado Warning', 'description': '', 'ends': '2026-05-01T17:45:00-05:00',
           'parameters': {'eventMotionDescription': ['...storm...235DEG...25KT...44.7,-93.6']}}
+assert [H.is_major(a) for a in H.SAMPLE_ALERTS] == [True, True, False]  # frost advisory: just a page
 assert H.alert_details(motion, datetime.fromisoformat('2026-05-01T17:20:00-05:00')) == ['ENDS IN 25 MIN', 'MOVING NE 29 MPH']
 print('ok')

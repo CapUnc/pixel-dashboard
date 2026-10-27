@@ -91,6 +91,12 @@ def alert_details(p, now):
     return out
 
 
+def is_major(alert):
+    """Legit severe weather (NWS severity Extreme or Severe: tornado, severe thunderstorm, winter storm warnings)
+    takes over the display; Moderate and Minor ones (frost, fog, wind advisories) just get a weather alert page."""
+    return alert.get('severity') in ('Extreme', 'Severe')
+
+
 def fetch_nws_alerts():
     """Every active NWS alert for Shakopee (an advisory counts, per the spec)."""
     now = datetime.now(timezone.utc)
@@ -298,8 +304,8 @@ def fetch_calendar(store):
 def feeds(store):
     alerts_feed = Feed('NWS alerts', fetch_nws_alerts, 120, stale_after=900)
 
-    def radar():  # only while there's an alert: no need to fetch radar on a quiet day
-        return fetch_radar() if alerts_feed.data else None
+    def radar():  # only during severe weather: no need to fetch radar on a quiet day
+        return fetch_radar() if any(is_major(a) for a in alerts_feed.data or []) else None
     return {'nws_alerts': alerts_feed,
             'radar': Feed('Radar (NOAA)', radar, lambda d: 300 if d else 120, stale_after=1800),
             'calendar': Feed('iCloud calendars', lambda: fetch_calendar(store), 900, stale_after=7200)}
@@ -310,7 +316,9 @@ def feeds(store):
 SAMPLE_ALERTS = [{'id': 'sample-tornado', 'event': 'Tornado Warning', 'severity': 'Extreme',
                   'ends': None, 'details': ['ENDS IN 25 MIN', 'MOVING NE 29 MPH']},
                  {'id': 'sample-winter', 'event': 'Winter Storm Warning', 'severity': 'Severe', 'ends': None,
-                  'details': ['SNOW 8-12 IN', 'FROM 6 PM FRIDAY TO NOON SATURDAY', 'WIND CHILL -25']}]
+                  'details': ['SNOW 8-12 IN', 'FROM 6 PM FRIDAY TO NOON SATURDAY', 'WIND CHILL -25']},
+                 {'id': 'sample-frost', 'event': 'Frost Advisory', 'severity': 'Moderate', 'ends': None,
+                  'details': ['LOWS 30-33', 'UNTIL WED 9 AM']}]
 
 
 def sample_radar():

@@ -275,7 +275,7 @@ class Engine:
         return '  |  '.join([text for _, text in self.ticker_alerts] + ((game or {}).get('ticker') or []))
 
     def severe_active(self):
-        return [a for a in self.feeds['nws_alerts'].data or [] if a['id'] not in self.muted] \
+        return [a for a in self.feeds['nws_alerts'].data or [] if household.is_major(a) and a['id'] not in self.muted] \
             if 'nws_alerts' in self.feeds else []
 
     def stay_on(self):
@@ -384,7 +384,8 @@ class Engine:
                        'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
             'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
             'alert_samples': list(alerts.SAMPLES), 'queued_alerts': len(self.queue),
-            'severe': [dict(a, muted=a['id'] in self.muted) for a in (self.feeds['nws_alerts'].data or [])]
+            'severe': [dict(a, muted=a['id'] in self.muted, major=household.is_major(a))
+                       for a in (self.feeds['nws_alerts'].data or [])]
             if 'nws_alerts' in self.feeds else [],
             'household': {'messages': household.live_messages(self.store, self.now()),
                           'countdowns': self.store['countdowns'], 'trash_delayed': self.store['trash_delayed'],
@@ -509,7 +510,7 @@ class Engine:
                 factory.approve(body['id'])
                 slides.asset.cache_clear()  # slides pick up the new art right away
             elif do == 'mute_severe':
-                self.muted |= {a['id'] for a in self.feeds['nws_alerts'].data or []}
+                self.muted |= {a['id'] for a in self.feeds['nws_alerts'].data or [] if household.is_major(a)}
             elif do == 'unmute_severe':
                 self.muted.clear()
             elif do == 'message_add':

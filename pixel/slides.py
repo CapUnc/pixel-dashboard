@@ -994,17 +994,19 @@ def _store(ctx):
     return getattr(ctx, 'household', None)
 
 
-def severe_weather(ctx):
-    """Severe weather takes over: flashing banner, the alert, its details. One slide per alert, in turn."""
+def _nws(ctx, major):
+    """Active NWS alerts of one kind: major (Extreme or Severe, e.g. warnings) or minor (advisories,
+    statements). Muted major alerts drop out."""
     data = ctx.feeds['nws_alerts'].data if 'nws_alerts' in ctx.feeds else None
-    active = [a for a in data or [] if a['id'] not in getattr(ctx, 'muted', set())]
-    if not active:
-        return None
+    return [a for a in data or [] if household.is_major(a) == major and a['id'] not in getattr(ctx, 'muted', set())]
+
+
+def _weather_alert(ctx, active, flashing):
     a = active[int(getattr(ctx, 'elapsed', 0) // 10) % len(active)]
     img = new()
     d = ImageDraw.Draw(img)
-    color = RED if a['severity'] in ('Extreme', 'Severe') else YELLOW
-    if int(time.monotonic() * 2) % 2 == 0:
+    color = RED if flashing else YELLOW
+    if flashing and int(time.monotonic() * 2) % 2 == 0:
         d.rectangle([0, 0, W - 1, 12], fill=color)
         draw_centered(img, 4, 'WEATHER ALERT', (0, 0, 0))
     else:
@@ -1023,10 +1025,21 @@ def severe_weather(ctx):
     return img
 
 
+def severe_weather(ctx):
+    """Major alerts (warnings and the like) take over: flashing red banner, the alert, its details."""
+    active = _nws(ctx, major=True)
+    return _weather_alert(ctx, active, flashing=True) if active else None
+
+
+def weather_advisory(ctx):
+    """Minor alerts (advisories, statements) get a calm page in the normal rotation: no takeover."""
+    active = _nws(ctx, major=False)
+    return _weather_alert(ctx, active, flashing=False) if active else None
+
+
 def radar(ctx):
     """The last hour of radar, looping; Shakopee is the blinking white dot in the middle."""
-    alerts_now = ctx.feeds['nws_alerts'].data if 'nws_alerts' in ctx.feeds else None
-    if not [a for a in alerts_now or [] if a['id'] not in getattr(ctx, 'muted', set())]:
+    if not _nws(ctx, major=True):
         return None
     data = ctx.feeds['radar'].data
     if not data or not data['frames']:
@@ -1263,6 +1276,7 @@ SLIDES = {
     'lineup': (lineup_warnings, ('fantasy', 'hoops')),
     'hoops_lock': (hoops_lock, ('hoops',)),
     'severe': (severe_weather, ('nws_alerts',)),
+    'advisory': (weather_advisory, ('nws_alerts',)),
     'radar': (radar, ('radar',)),
     'nye': (new_years_eve, ()),
     'trash': (trash, ()),
