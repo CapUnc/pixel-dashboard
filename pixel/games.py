@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 import requests
 
-from . import recorder
+from . import alerts, recorder
 from .feeds import CENTRAL, Feed, _get
 
 log = logging.getLogger(__name__)
@@ -429,6 +429,8 @@ class GameFeed(Feed):
         self.pick = pick or _plays(ours)
         self.folder = league.split('/')[-1]
         self._last_state = None
+        self._prev, self._memory = None, {'ours': bool(ours)}  # alert detection: last poll and what already fired
+        self.alerts = []  # new alerts; the engine takes them
         self._ended = {}  # game id -> when we first saw it over (ESPN gives no end time)
         super().__init__(name, self._poll, lambda g: 15 if g and g['state'] == 'in' else
                          300 if g and (g.get('over') or g['state'] is None) else 60, stale_after=900)
@@ -443,6 +445,14 @@ class GameFeed(Feed):
 
     def parse(self, raw):
         game = parse_game(raw, self.ours, self.sport)
+        try:
+            found = alerts.detect(self._prev, game, raw, self._memory)
+            for a in found:
+                a['mn'] = bool(self.ours)  # a Minnesota team's game, not just a championship
+            self.alerts += found
+        except Exception:
+            log.exception('alert detection failed for %s', self.name)
+        self._prev = game
         if game.get('over'):
             game['ended_at'] = self._ended.setdefault(game['id'], time.time())
             if game['leaders']:
