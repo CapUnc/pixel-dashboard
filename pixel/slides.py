@@ -10,7 +10,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from .feeds import sun_times
-from .games import CHAMPIONSHIPS, TEAMS, close_late
+from .fantasy import short_name
+from .games import CHAMPIONSHIPS, TEAMS, close_late, team_active
 from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
@@ -435,37 +436,29 @@ def team_page(key):
         info = ctx.feeds[f'info_{key}'].data
         game = ctx.feeds[key].data or {}
         t = tier(ctx, key)
-        if not info or t == 'off' or not game.get('in_season', True):
+        if not info or t == 'off' or not game.get('in_season', True) or not team_active(info, ctx.now):
             return None
         if t == 'digest' and getattr(ctx, 'cycle', 0) % 2:
             return None  # digests show every other cycle
         team = {'abbr': info['abbr'] or key.upper(), 'logo': info['logo'], 'colors': info['color']}
         c = team_color(info['color'])
         img = new()
-        d = ImageDraw.Draw(img)
         team_mark(img, team, LEAGUE_FOLDER.get(key, 'team'), 20, 0, 0, c)
-        marquee(img, ctx, (23, 1), W - 23, DEFAULT_NAME[key].upper(), c)
+        draw_text(img, (23, 1), _fit(SHORT_NAME[key], W - 23), c)
         draw_text(img, (23, 9), info['record'], WHITE, 2)
-        y = 23
-        for line in info['standing'][:2]:
-            marquee(img, ctx, (0, y), W, line, GRAY)
-            y += 7
-        y = max(y, 31) + 1
-        results = info['results'][:1 if t == 'live' else 3]
-        for r in results:
+        for y, line in zip((23, 30), info['standing']):  # division place, then league place; never scrolls
+            draw_text(img, (0, y), _fit(line), GRAY)
+        y = 38
+        for r in info['results'][:1 if t == 'live' else 2]:
             mark, rest = result_line(r)
             draw_text(img, (0, y), mark, GREEN if mark == 'W' else RED if mark == 'L' else GRAY)
-            marquee(img, ctx, (6, y), W - 6, rest, WHITE)
+            draw_text(img, (6, y), _fit(rest, W - 6), WHITE)
             y += 7
-        upcoming = info['upcoming'][:3 if t == 'live' else 1]
-        for n, u in enumerate(upcoming):
-            if y > FULL_H - 5:
-                break
-            line = f"{game_when(u['date'], ctx.now)} {'VS' if u['home'] else '@'} {u['opp']}"
-            if n == 0 and u['tv']:
-                line += f" {u['tv'].upper()}"
-            marquee(img, ctx, (0, y), W, line, YELLOW if n == 0 else GRAY)
-            y += 7
+        if info['upcoming']:  # just the next game: when and who on one line, the TV channel under it
+            u = info['upcoming'][0]
+            draw_text(img, (0, y), _fit(f"{game_when(u['date'], ctx.now)} {'VS' if u['home'] else '@'} {u['opp']}"), YELLOW)
+            if u['tv'] and y + 7 <= FULL_H - 5:
+                draw_text(img, (0, y + 7), _fit(u['tv'].upper()), GRAY)
         return img
     return slide
 
@@ -473,31 +466,43 @@ def team_page(key):
 # ---------- Event calendar: the next 7 days of games ----------
 
 def event_calendar(ctx):
-    """One row per game in the next 7 days, small team logo first. (Household events join in phase 5.)"""
-    rows = []
+    """The next 3 days as columns: day name on top, then each game as a big logo, start time and opponent.
+    (Household events join in phase 5.)"""
+    days = [(ctx.now + timedelta(days=n)).date() for n in range(3)]
+    by_day = {d: [] for d in days}
     for t in TEAMS:
         info, game = ctx.feeds[f'info_{t.key}'].data, ctx.feeds[t.key].data or {}
         if not info or tier(ctx, t.key) == 'off' or not game.get('in_season', True):
             continue
         for u in info['upcoming']:
             when = datetime.fromisoformat(u['date'].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
-            if timedelta(hours=-3) <= when - ctx.now <= timedelta(days=7):
-                rows.append((when, t, info, u))
-    if not rows:
+            if when.date() in by_day and when >= ctx.now - timedelta(hours=3):
+                by_day[when.date()].append((when, t, info, u))
+    if not any(by_day.values()):
         return None
-    rows.sort(key=lambda r: r[0])
     img = new()
-    draw_text(img, (0, 0), 'THIS WEEK', GRAY)
-    y = 8
-    for when, t, info, u in rows[:7]:
-        day = 'TDY' if when.date() == ctx.now.date() else when.strftime('%a').upper()
-        draw_text(img, (0, y + 1), day, TEAL if day == 'TDY' else GRAY)
-        team_mark(img, {'abbr': info['abbr'] or '', 'logo': info['logo']}, LEAGUE_FOLDER.get(t.key, 'team'), 7, 14,
-                  y, team_color(info['color']))
-        right = clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
-        draw_right(img, W - 1, y + 1, right, GRAY)
-        marquee(img, ctx, (23, y + 1), W - 24 - text_width(right) - 2, f"{'' if u['home'] else '@'}{u['opp']}", WHITE)
-        y += 7
+    for i, day in enumerate(days):
+        cx = i * 20 + 10
+        name = day.strftime('%a').upper()
+        draw_text(img, (cx - text_width(name) // 2, 0), name, TEAL if day == ctx.now.date() else GRAY)
+        games = sorted(by_day[day], key=lambda g: g[0])
+        if not games:
+            draw_text(img, (cx - 1, 27), '-', DIM)
+            continue
+        size = 16 if len(games) == 1 else 12  # one game gets a bigger logo
+        y = 7
+        for when, t, info, u in games[:2]:
+            team_mark(img, {'abbr': info['abbr'] or '', 'logo': info['logo']}, LEAGUE_FOLDER.get(t.key, 'team'), size,
+                      cx - size // 2, y, team_color(info['color']))
+            y += size + 1
+            hhmm = clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
+            draw_text(img, (cx - text_width(hhmm) // 2, y), hhmm, WHITE)
+            opp = f"{'' if u['home'] else '@'}{u['opp']}"
+            opp = _fit(opp, 20)
+            draw_text(img, (cx - text_width(opp) // 2, y + 7), opp, GRAY)
+            y += 15
+        if len(games) > 2:
+            draw_text(img, (cx - 4, 55), f'+{len(games) - 2}', DIM)
     return img
 
 
@@ -505,6 +510,7 @@ def event_calendar(ctx):
 
 DEFAULT_TIER = {t.key: t.tier for t in TEAMS}
 DEFAULT_NAME = {t.key: t.name for t in TEAMS}
+SHORT_NAME = {t.key: t.short or t.name.upper() for t in TEAMS}
 LEAGUE_FOLDER = {t.key: {'usa.1': 'mls', 'college-football': 'ncf'}.get(t.league.split('/')[-1], t.league.split('/')[-1])
                  for t in TEAMS}
 
@@ -633,23 +639,54 @@ def _page(ctx, n_pages):
     return min(n_pages - 1, int(getattr(ctx, 'elapsed', 0) // per))
 
 
+def _decided(me):
+    """The win chance has hit 100% one way or the other."""
+    return round(me['win'] * 100) in (0, 100)
+
+
+def _league_title(lg):
+    name = lg['name'].upper()
+    return name if text_width(name) <= W else short_name(lg['name'], W)
+
+
+def fantasy_result(ctx, lg, me, opp):
+    """Matchup decided: who won, the score, and Matt's top scorer. Same look as the weekly recap."""
+    won = me['points'] > opp['points']
+    img = new()
+    draw_centered(img, 1, _league_title(lg), GRAY)
+    draw_centered(img, 10, 'WON' if won else 'LOST' if me['points'] < opp['points'] else 'TIE', GREEN if won else RED, 2)
+    draw_text(img, (0, 25), f"{me['points']:.1f}", TEAL)
+    draw_right(img, W - 1, 25, f"{opp['points']:.1f}", CORAL)
+    draw_text(img, (0, 32), lg['nick'][me['roster']], TEAL)
+    draw_right(img, W - 1, 32, lg['nick'][opp['roster']], CORAL)
+    top = max(me.get('starters') or [], key=lambda p: p['points'], default=None)
+    if top:
+        draw_text(img, (0, 44), _fit(top['name']), WHITE)
+        draw_text(img, (0, 51), f"TOP {top['points']:.1f}", GRAY)
+    return img
+
+
 def fantasy_matchup(i, live):
     """Matt's matchup in one league: both scores, projected finals, players left, win chance.
-    The live copy joins the live share while NFL games are on; the other runs in the normal rotation."""
+    The live copy joins the live share while NFL games are on; once the win chance hits 100% either way the
+    matchup is decided and becomes a result screen in the normal rotation."""
     def slide(ctx):
         data, lg = _league(ctx, i)
-        if not lg or not lg['mine'] or data['nfl_live'] != live:
+        if not lg or not lg['mine']:
             return None
         me, opp = lg['mine']
+        if _decided(me) and data['week_started']:
+            return None if live else fantasy_result(ctx, lg, me, opp)
+        if data['nfl_live'] != live:
+            return None
         # live: shares the screen with the ticker; otherwise spread over the full height
         name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = \
             (0, 7, 14, 27, 34, 41, 48) if live else (1, 9, 18, 32, 40, 48, 56)
         img = new(H if live else FULL_H)
         d = ImageDraw.Draw(img)
-        half = (W - 8) // 2  # an 8px gap keeps the two scrolling names apart
-        marquee(img, ctx, (0, name_y), W, lg['name'].upper(), GRAY, 'center')
-        marquee(img, ctx, (0, nick_y), half, lg['name_of'][me['roster']], TEAL)
-        marquee(img, ctx, (W - half, nick_y), half, lg['name_of'][opp['roster']], CORAL, 'right')
+        draw_centered(img, name_y, _league_title(lg), GRAY)
+        draw_text(img, (0, nick_y), lg['nick'][me['roster']], TEAL)
+        draw_right(img, W - 1, nick_y, lg['nick'][opp['roster']], CORAL)
         a, b = _pts(me['points'], opp['points'])
         draw_text(img, (0, pts_y), a, WHITE, 2)
         draw_right(img, W - 1, pts_y, b, WHITE, 2)
@@ -672,69 +709,71 @@ def fantasy_matchup(i, live):
     return slide
 
 
+ROW = 6
+
+
+def list_slide(ctx, title, subtitle, rows):
+    """A pinned two-line header (league name, then what the list is) over a list that scrolls down one row a
+    second after a 3-second pause, then holds at the bottom. rows: [(height, draw(img, y))]."""
+    img = new()
+    draw_centered(img, 0, title, GRAY)
+    draw_centered(img, 6, subtitle, DIM)
+    top = 13
+    total = sum(h for h, _ in rows)
+    sheet = Image.new('RGB', (W, max(total, 1)))
+    y = 0
+    for h, draw in rows:
+        draw(sheet, y)
+        y += h
+    extra = total - (FULL_H - top)
+    offset = 0
+    if extra > 0:
+        speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
+        offset = min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 3) * speed) // ROW * ROW)
+    img.paste(sheet.crop((0, offset, W, offset + FULL_H - top)), (0, top))
+    return img
+
+
 def fantasy_league_matchups(i):
-    """Every matchup in the league, two lines each; the projected winner is bright. Pages through long lists."""
+    """Every matchup in the league, two lines each; the projected winner is bright."""
     def slide(ctx):
         data, lg = _league(ctx, i)
         if not lg or not lg['pairs']:
             return None
-        per_page = 3
-        pages = [lg['pairs'][k:k + per_page] for k in range(0, len(lg['pairs']), per_page)]
-        img = new()
-        draw_text(img, (0, 0), f"WEEK {data['week']}", GRAY)
-        draw_right(img, W - 1, 0, f'{_page(ctx, len(pages)) + 1}/{len(pages)}', DIM)
-        y = 8
-        for a, b in pages[_page(ctx, len(pages))]:
+        rows = []
+        for a, b in lg['pairs']:
             for team, other in ((a, b), (b, a)):
                 mine = lg['me'] in (a['roster'], b['roster'])
-                ahead = team['proj'] >= other['proj']
                 color = (TEAL if team['roster'] == lg['me'] else CORAL) if mine else WHITE
-                if not ahead:
+                if team['proj'] < other['proj']:
                     color = tuple(v // 2 for v in color)
                 score = team['points'] if data['week_started'] else team['proj']
-                draw_text(img, (0, y), lg['nick'][team['roster']], color)
-                draw_right(img, W - 1, y, f'{score:.1f}', color)
-                y += 6
-            y += 6
-        return img
+                def draw(img, y, team=team, color=color, score=score):
+                    draw_text(img, (0, y), lg['nick'][team['roster']], color)
+                    draw_right(img, W - 1, y, f'{score:.1f}', color)
+                rows.append((ROW, draw))
+            rows.append((4, lambda img, y: None))
+        return list_slide(ctx, _league_title(lg), 'MATCHUPS', rows[:-1])
     return slide
 
 
 def fantasy_standings(i):
-    """Standings with the playoff line; Matt's row is teal with points for and against underneath."""
+    """Standings with the playoff line; Matt's row in teal."""
     def slide(ctx):
         data, lg = _league(ctx, i)
         if not lg:
             return None
         rows = []
         for rank, t in enumerate(lg['standings'], 1):
-            rows.append(('team', rank, t))
-            if t['roster'] == lg['me']:
-                rows.append(('pfpa', rank, t))
-            if rank == lg['playoff_teams']:
-                rows.append(('line', rank, t))
-        per_page = 8
-        pages = [rows[k:k + per_page] for k in range(0, len(rows), per_page)]
-        img = new()
-        d = ImageDraw.Draw(img)
-        draw_text(img, (0, 0), 'STANDINGS', GRAY)
-        draw_right(img, W - 1, 0, f'{_page(ctx, len(pages)) + 1}/{len(pages)}', DIM)
-        y = 7
-        for kind, rank, t in pages[_page(ctx, len(pages))]:
             mine = t['roster'] == lg['me']
-            if kind == 'line':  # playoff cut
-                for x in range(0, W, 2):
-                    d.point((x, y + 1), DIM)
-                y += 3
-                continue
-            if kind == 'pfpa':
-                draw_text(img, (4, y), f"PF {t['pf']:.0f} PA {t['pa']:.0f}", GRAY)
-            else:
-                record = f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else '')
+            record = f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else '')
+            def draw(img, y, rank=rank, t=t, mine=mine, record=record):
                 draw_text(img, (0, y), f"{rank} {lg['nick'][t['roster']]}", TEAL if mine else WHITE)
                 draw_right(img, W - 1, y, record, TEAL if mine else GRAY)
-            y += 6
-        return img
+            rows.append((ROW, draw))
+            if rank == lg['playoff_teams']:  # playoff cut
+                rows.append((3, lambda img, y: [ImageDraw.Draw(img).point((x, y), DIM) for x in range(0, W, 2)]))
+        return list_slide(ctx, _league_title(lg), 'STANDINGS', rows)
     return slide
 
 

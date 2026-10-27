@@ -23,18 +23,19 @@ class Team:
     tier: str  # default: live, digest or off
     espn_id: str = ''
     query: str = ''  # scoreboard parameters; several separated by | are tried in order
+    short: str = ''  # name on the team page, short enough not to scroll
 
 
 TEAMS = [
-    Team('vikings', 'Vikings', 'football/nfl', 'MIN', 'football', 'live', '16'),
-    Team('twins', 'Twins', 'baseball/mlb', 'MIN', 'baseball', 'live', '9'),
-    Team('wolves', 'Timberwolves', 'basketball/nba', 'MIN', 'basketball', 'live', '16'),
-    Team('mnufc', 'Minnesota United', 'soccer/usa.1', 'MIN', 'soccer', 'digest', '17362'),
-    Team('lynx', 'Lynx', 'basketball/wnba', 'MIN', 'basketball', 'digest', '8'),
-    Team('wild', 'Wild', 'hockey/nhl', 'MIN', 'hockey', 'live', '30'),  # Matt moved the Wild up to Live
+    Team('vikings', 'Vikings', 'football/nfl', 'MIN', 'football', 'live', '16', short='VIKINGS'),
+    Team('twins', 'Twins', 'baseball/mlb', 'MIN', 'baseball', 'live', '9', short='TWINS'),
+    Team('wolves', 'Timberwolves', 'basketball/nba', 'MIN', 'basketball', 'live', '16', short='WOLVES'),
+    Team('mnufc', 'Minnesota United', 'soccer/usa.1', 'MIN', 'soccer', 'digest', '17362', short='MNUFC'),
+    Team('lynx', 'Lynx', 'basketball/wnba', 'MIN', 'basketball', 'digest', '8', short='LYNX'),
+    Team('wild', 'Wild', 'hockey/nhl', 'MIN', 'hockey', 'live', '30', short='WILD'),  # Matt moved the Wild up to Live
     # NDSU moved to the FBS (Mountain West) in 2026: check the FBS scoreboard, then FCS
     Team('ndsu', 'NDSU Bison', 'football/college-football', 'NDSU', 'football', 'digest', '2449',
-         'groups=80|groups=81'),
+         'groups=80|groups=81', short='NDSU'),
 ]
 TIERS = ('live', 'digest', 'off')
 
@@ -463,7 +464,7 @@ def _short(level):
 
 
 def standings_lines(league, abbr):
-    """['1ST NFC NORTH', 'NFC #1  NFL #1']: division (or conference) place, then conference and league rank.
+    """['1ST NFC NORTH', '1ST IN NFL']: division (or conference) place, then place in the league.
     ESPN's entries aren't in order, so rank by points (hockey, soccer) or win percentage."""
     board = _get(f'https://site.api.espn.com/apis/v2/sports/{league}/standings?level=3')
     groups = list(_groups(board))
@@ -479,12 +480,9 @@ def standings_lines(league, abbr):
         return next(i for i, e in enumerate(order, 1) if e['team']['abbreviation'] == abbr)
 
     path, entries = mine
-    lines = [f'{ordinal(rank(entries))} {_short(path[-1])}']
-    if len(path) >= 3:  # divisions exist: add conference and league rank
-        conf = [e for p, es in groups if p[:2] == path[:2] for e in es]
-        every = [e for _, es in groups for e in es]
-        lines.append(f"{path[1][1].upper()} #{rank(conf)}  {path[0][1].upper()} #{rank(every)}")
-    return lines
+    every = [e for _, es in groups for e in es]
+    # division (or conference) place, then place in the whole league: '1ST CENTRAL', '3RD IN NHL'
+    return [f'{ordinal(rank(entries))} {_short(path[-1])}', f'{ordinal(rank(every))} IN {path[0][1].upper()}']
 
 
 def _game_row(e, team_id):
@@ -512,13 +510,23 @@ def fetch_team_info(t):
         standing = standings_lines(t.league, t.abbr) if 'college' not in t.league else []
     except Exception:
         standing = []
-    if not standing and team.get('standingSummary'):
-        standing = [team['standingSummary'].upper()]
+    if not standing and team.get('standingSummary'):  # e.g. '4th in Mountain West' -> '4TH IN MW'
+        place, _, conf = team['standingSummary'].upper().partition(' IN ')
+        standing = [f"{place} IN {conf if len(conf) <= 10 else ''.join(w[0] for w in conf.split())}" if conf else place]
     logo = next((l['href'] for l in team.get('logos') or [] if l.get('href')), None)
     return {'record': (team.get('record', {}).get('items') or [{}])[0].get('summary', ''), 'standing': standing,
             'results': [_game_row(e, team['id']) for e in done[-3:]][::-1],
             'upcoming': [_game_row(e, team['id']) for e in todo[:4]],
             'color': [team.get('color'), team.get('alternateColor')], 'logo': logo, 'abbr': team.get('abbreviation')}
+
+
+def team_active(info, now, days=10):
+    """Whether the team itself is in season: it played in the last `days` days or plays in the next `days`.
+    (A team whose season is over, like the Twins in October, drops out even while its league plays on.)"""
+    if not info:
+        return False
+    dates = [r['date'] for r in info.get('results', [])[:1]] + [u['date'] for u in info.get('upcoming', [])[:1]]
+    return any(abs(datetime.fromisoformat(d.replace('Z', '+00:00')) - now) <= timedelta(days=days) for d in dates)
 
 
 def info_feeds():
@@ -575,14 +583,14 @@ def _info(abbr, league, colors, record, standing, results, upcoming, tid=''):
 
 
 SAMPLE_INFO = {
-    'vikings': _info('MIN', 'nfl', ['4f2683', 'ffc62f'], '6-0', ['1ST NFC NORTH', 'NFC #1  NFL #1'],
+    'vikings': _info('MIN', 'nfl', ['4f2683', 'ffc62f'], '6-0', ['1ST NFC NORTH', '1ST IN NFL'],
                      [('2026-10-25T17:00Z', 'IND', True, 16, 10)],
                      [('2026-11-01T18:00Z', 'DET', False, 0, 0, 'FOX'), ('2026-11-10T01:15Z', 'BUF', True, 0, 0, 'ESPN')]),
-    'wild': _info('MIN', 'nhl', ['154734', 'a6192e'], '8-3-2', ['1ST CENTRAL', 'WEST #1  NHL #3'],
+    'wild': _info('MIN', 'nhl', ['154734', 'a6192e'], '8-3-2', ['1ST CENTRAL', '3RD IN NHL'],
                   [('2026-10-26T02:00Z', 'VAN', False, 4, 2), ('2026-10-24T02:00Z', 'SEA', False, 5, 1),
                    ('2026-10-22T00:00Z', 'CGY', True, 1, 2)],
                   [('2026-10-28T01:00Z', 'UTA', False, 0, 0, 'ESPN+')]),
-    'mnufc': _info('MIN', 'mls', ['585958', '9bcee3'], '8-11-12', ['12TH WESTERN'],
+    'mnufc': _info('MIN', 'mls', ['585958', '9bcee3'], '8-11-12', ['12TH WESTERN', '24TH IN MLS'],
                    [('2026-10-19T00:00Z', 'HOU', True, 0, 0), ('2026-10-12T00:00Z', 'STL', False, 3, 2)],
                    [('2026-10-29T00:30Z', 'SKC', True, 0, 0, 'APPLE TV')], tid='17362'),
 }

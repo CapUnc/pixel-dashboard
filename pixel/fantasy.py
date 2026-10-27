@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .feeds import Feed, _get
+from .font import text_width
 from .games import ESPN
 
 log = logging.getLogger(__name__)
@@ -16,25 +17,50 @@ PROJECTIONS = 'https://api.sleeper.app/projections/nfl/{season}/{week}?season_ty
     f'&position[]={p}' for p in ('QB', 'RB', 'WR', 'TE', 'K', 'DEF'))
 SLEEPER_TO_ESPN = {'WAS': 'WSH'}
 OUT = {'Out', 'IR', 'Sus', 'PUP', 'NFI', 'COV'}  # injury statuses that mean the player won't play
-FILLER = {'THE', 'A', 'AN', 'TO', 'OF', 'MY', 'IM', 'YOUR', 'OUR', 'DA', 'EL', 'LA', 'LE', 'MR', 'DR', 'ST'}
+FILLER = {'THE', 'A', 'AN', 'TO', 'OF', 'MY', 'IM', 'YOUR', 'OUR', 'DA', 'EL', 'LA', 'LE', 'MR', 'DR', 'ST', 'TEAM',
+          'AND', 'FOR', 'WITH'}
 SLOTS = {'FLEX': {'RB', 'WR', 'TE'}, 'SUPER_FLEX': {'QB', 'RB', 'WR', 'TE'}, 'REC_FLEX': {'WR', 'TE'},
          'WRRB_FLEX': {'WR', 'RB'}}
 
 
 # ---------- Names ----------
 
-def nicknames(names):
-    """First word of each team name, filler dropped, 6 letters max, numbered when two would match."""
-    def base(name):
-        words = [w for w in re.sub(r'[^A-Za-z0-9 ]', '', name).upper().split() if w not in FILLER and len(w) > 1]
-        return (words[0] if words else 'TEAM')[:6]
-    bases = {k: base(v) for k, v in names.items()}
+SHORT_WIDTH = 26  # pixels: half the screen, so two names sit side by side on the matchup slide
+
+
+def short_name(name, width=SHORT_WIDTH):
+    """A team name that fits `width` pixels without scrolling: the whole name if it fits, else its longest word
+    that fits (ties go to the later word: puns usually end on the player, TO INFINITY AND BIJAN -> BIJAN),
+    else the longest word without inner vowels (FLAVORTOWN -> FLVRTWN), cut to fit."""
+    name = re.sub(r'(?<!\bM)([a-z])([A-Z])', r'\1 \2', name)  # HoLottaDubs -> Ho Lotta Dubs (but McSucks stays)
+    words = [w for w in re.split(r'[\s\-/]+', re.sub(r"[^A-Za-z0-9 \-/]", '', name).upper()) if w]
+    words = [w if w.isdigit() else w.rstrip('0123456789') for w in words]  # Millos1026 -> MILLOS
+    words = [w for w in words if w and w not in FILLER and len(w) > 1] or ['TEAM']
+    if text_width(' '.join(words)) <= width:
+        return ' '.join(words)
+    fits = [(len(w), i, w) for i, w in enumerate(words) if text_width(w) <= width and (len(w) > 2 or len(words) == 1)]
+    if fits:
+        return max(fits)[2]
+    longest = max(words, key=len)
+    option = longest[0] + re.sub('[AEIOU]', '', longest[1:])
+    while text_width(option) > width:
+        option = option[:-1]
+    return option
+
+
+def nicknames(names, width=SHORT_WIDTH):
+    """Automatic short names for a league's teams; numbered when two would match."""
+    bases = {k: short_name(v, width) for k, v in names.items()}
     out, seen = {}, {}
-    for k, b in bases.items():
-        if list(bases.values()).count(b) > 1:
-            seen[b] = seen.get(b, 0) + 1
-            b = b[:5] + str(seen[b])
-        out[k] = b
+    for k, base in bases.items():
+        if list(bases.values()).count(base) > 1:
+            seen[base] = seen.get(base, 0) + 1
+            n, b = str(seen[base]), base
+            while text_width(b + n) > width:
+                b = b[:-1]
+            out[k] = b + n
+        else:
+            out[k] = base
     return out
 
 
@@ -76,9 +102,10 @@ def players():
     return _players['data']
 
 
-def nfl_games():
+def nfl_games(week=None):
     """Each NFL team's game state this week ('pre', 'in', 'post', or 'bye'), plus minutes left for live games."""
-    board = _get(f'{ESPN}/football/nfl/scoreboard')
+    # ask for Sleeper's week: ESPN's default scoreboard stays on last week until midweek
+    board = _get(f'{ESPN}/football/nfl/scoreboard' + (f'?week={week}&seasontype=2' if week else ''))
     teams = {t['abbreviation']: {'state': 'bye', 'left': 0} for t in board.get('week', {}).get('teamsOnBye', [])}
     for e in board['events']:
         st = e['status']
@@ -221,7 +248,7 @@ def fetch_fantasy(settings):
         return None
     state = _get(f'{SLEEPER}/state/nfl')
     season, week = state['league_season'], max(1, state['week'])
-    people, games = players(), nfl_games()
+    people, games = players(), nfl_games(week)
     try:
         projections = fetch_projections(season, week)
     except Exception as e:
@@ -243,8 +270,7 @@ def fetch_fantasy(settings):
             proj = lambda pid: averages.get(pid, 0.0)  # noqa: E731
         auto = nicknames(cfg['teams'])
         overrides = fs.get('nicknames', {}).get(lid, {})
-        nick = {int(r): overrides.get(r) or auto[r] for r in cfg['teams']}  # 6 letters, for lists
-        name_of = {int(r): overrides.get(r) or display_name(n) for r, n in cfg['teams'].items()}  # full, may scroll
+        nick = {int(r): overrides.get(r) or auto[r] for r in cfg['teams']}  # fits without scrolling
         sides = {m['roster_id']: side(m, proj, games, people) for m in matchups}
         pairs = {}
         for m in matchups:
@@ -278,7 +304,7 @@ def fetch_fantasy(settings):
             last = recap(league, _get(f'{SLEEPER}/league/{lid}/matchups/{week - 1}') or [], me, people,
                          set(my_roster.get('reserve') or []) | set(my_roster.get('taxi') or []))
         out['leagues'].append({
-            'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'name_of': name_of, 'pairs': pairs,
+            'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'pairs': pairs,
             'mine': next(((a, b) if a['roster'] == me else (b, a) for a, b in pairs if me in (a['roster'], b['roster'])),
                          None),
             'standings': standings, 'playoff_teams': league['settings'].get('playoff_teams', 0),
@@ -304,7 +330,6 @@ def _sample_league(lid, name, me, nicks, week_scores):
     standings = [{'roster': r, 'wins': 7 - (r % 7), 'losses': r % 7, 'ties': 0, 'pf': 900 - r * 21.3,
                   'pa': 760 + r * 9.7} for r in range(1, 13)]
     return {'id': lid, 'name': name, 'me': me, 'nick': dict(enumerate(nicks, 1)),
-            'name_of': {r: display_name(n) for r, n in enumerate(nicks, 1)} | {me: "ROOTIN' FOR A TUTEN"},
             'pairs': pairs, 'mine': mine,
             'standings': standings, 'playoff_teams': 6, 'warnings': ['J.JEFFERSON OUT', 'FLEX EMPTY'],
             'recap': {'me': 112.58, 'opp': 98.4, 'opp_roster': 2, 'top': 'B.TUTEN', 'top_points': 24.7,

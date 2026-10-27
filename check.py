@@ -140,7 +140,11 @@ assert football_situation({'possession': '16', 'down': 1, 'distance': 10}, L, R)
 # Fantasy: nicknames drop filler and number duplicates; win chance is symmetric
 from pixel.fantasy import nicknames, win_chance, player_name, best_lineup_points
 assert nicknames({1: 'The Mayor', 2: 'To Infinity and Bijan', 3: 'Mayor of Flavortown', 4: 'Rootin Tootin'}) == \
-    {1: 'MAYOR1', 2: 'INFINI', 3: 'MAYOR2', 4: 'ROOTIN'}
+    {1: 'MAYOR1', 2: 'BIJAN', 3: 'MAYOR2', 4: 'TOOTIN'}
+from pixel.fantasy import short_name, SHORT_WIDTH
+for team, want in [('I Can\u2019t Drive 55', 'DRIVE'), ('HoLottaDubs', 'LOTTA'), ('Mayor McSucks', 'MAYOR'),
+                   ('Millos1026', 'MILLOS'), ('Mexico City Conquistadors', 'MEXICO')]:
+    assert short_name(team) == want and text_width(want) <= SHORT_WIDTH, (team, short_name(team))
 assert player_name({'first_name': 'Harold', 'last_name': 'Fannin Jr.', 'position': 'TE'}) == 'H.FANNIN'
 a, b = {'proj': 110, 'sd': 10}, {'proj': 100, 'sd': 10}
 assert abs(win_chance(a, b) + win_chance(b, a) - 1) < 1e-9 and win_chance(a, b) > 0.7
