@@ -680,7 +680,7 @@ FINAL_LIVE_MINUTES, FINAL_HOURS = 15, 4
 
 def final_summary(feed_name, live):
     """The moment a game ends: logos, final score (winner bright), each team's top performer.
-    For the first minutes it takes over the game's live slot; after that it stays in the rotation for a few hours."""
+    It joins the regular rotation when the game ends and stays a few hours (the live slide is gone by then)."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if not game or not game.get('over') or not shows_live(ctx, feed_name, game):
@@ -1629,7 +1629,8 @@ for _k in [t.key for t in TEAMS if t.sport == 'hockey'] + ['champ_nhl']:
     SLIDES[f'{_k}_stats'] = (hockey_box(_k), (_k,))
 # slides that share the screen with the ticker, and which game feed's scoreboard fills it
 TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
-LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_stats'))} | \
+# a just-ended final is a regular rotation slide: with nothing else live it would otherwise fill 9 slides in 10
+LIVE = set(TICKER) | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_stats'))} | \
     {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 
 
