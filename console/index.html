@@ -247,8 +247,9 @@ addEventListener('hashchange', route); route();
 async function api(path, body) {
   const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
   const j = await r.json();
-  if (!r.ok) { alert(j.error); return; }
+  if (!r.ok) { alert(j.error); return false; }
   state = j; render();
+  return true;
 }
 const act = body => api('/api/action', body);
 const set = changes => api('/api/settings', changes);
@@ -291,7 +292,13 @@ function render() {
   $('#snoozeStatus').textContent = s.snooze_until ? 'Snoozed until ' + new Date(s.snooze_until).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : 'On';
   if (!$('#alertList').children.length) {
     $('#alertList').innerHTML = s.alert_samples.map(n => `<div class="row"><span style="flex:1">${esc(n)}</span><button type="button" class="btn playAlert" data-name="${esc(n)}" style="flex:none;width:90px">Play</button></div>`).join('');
-    document.querySelectorAll('#alertList .playAlert').forEach(b => b.onclick = () => act({do: 'play_alert', name: b.dataset.name}));
+    document.querySelectorAll('#alertList .playAlert').forEach(b => b.onclick = async () => {
+      // feedback: the Pixoo needs a few seconds to load an animation before it shows anything
+      b.disabled = true; b.textContent = 'Sending…';
+      try { b.textContent = await act({do: 'play_alert', name: b.dataset.name}) ? 'Queued ✓' : 'Failed'; }
+      catch (e) { b.textContent = 'Failed'; }
+      setTimeout(() => { b.disabled = false; b.textContent = 'Play'; }, 6000);
+    });
   }
   $('#tiers').innerHTML = s.teams.map(t => `<div class="row"><span style="flex:1">${esc(t.name)}${t.in_season ? '' : ' <span class="muted">· off-season</span>'}</span>
     <div class="seg" role="group" aria-label="${esc(t.name)} tier">${['live', 'digest', 'off'].map(v =>
