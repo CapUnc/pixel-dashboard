@@ -690,8 +690,12 @@ def final_summary(feed_name, live):
         team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
         team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
         lw, rw = (WHITE, GRAY) if left['score'] > right['score'] else (GRAY, WHITE)
-        draw_text(img, (0, 27), str(left['score']), lw, 3)
-        draw_right(img, W - 1, 27, str(right['score']), rw, 3)
+        ls, rs = str(left['score']), str(right['score'])
+        scale = 3 if max(len(ls), len(rs)) <= 2 else 2  # three-digit basketball scores drop a size
+        cx = W // 2  # the score sits in the middle, a dash between: 3 - 2
+        draw_right(img, cx - 4, 27, ls, lw, scale)
+        ImageDraw.Draw(img).rectangle([cx - 2, 27 + 2 * scale, cx + 1, 27 + 2 * scale + 1], fill=GRAY)
+        draw_text(img, (cx + 4, 27), rs, rw, scale)
         draw_text(img, (0, 43), game['final'], YELLOW)
         cats = game.get('leaders') or []
         if game.get('note') or game.get('series'):  # first turn: which game it was, and the series after it

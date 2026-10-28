@@ -1163,8 +1163,9 @@ def win(alert):
 
     def show(img, t):
         confetti(img, t, [c, team_color(alert['team']['colors'][1:] or alert['team']['colors']), WHITE, YELLOW])
-        big(img, 10, 'WIN', c, 5)
-        scoreline(img, 44, alert)
+        band(img, 10, 21, c, 'WIN!', max_scale=3)  # white on a band in the team colour: readable at a glance
+        small(img, 36, f"{alert['team']['abbr']} WINS", c)
+        scoreline(img, 46, alert)
     return seg(show) + seg(show)
 
 
