@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import household
+from . import household, icons
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
 from .games import CHAMPIONSHIPS, TEAMS, close_late, team_active
@@ -166,7 +166,7 @@ def weather_now(ctx):
     d = ImageDraw.Draw(img)
     weather_motion(d, w['cond'], ctx.now.timestamp())
     temp = str(w['temp'])
-    icon = asset(f"weather/{w['cond']}")
+    icon = icons.weather(w['cond'])
     if icon:
         paste(img, icon, (0, 0))
     s = fit_scale(temp, W - 20 if icon else W - 4, 3)
@@ -206,7 +206,7 @@ def forecast(ctx):
         cx = i * 20 + 10  # column center; 20px columns fit -15 at 2x
         today = day['date'] == ctx.now.date()
         name = day['date'].strftime('%a').upper()
-        icon = asset(f"weather/{day['cond']}")
+        icon = icons.weather(day['cond'])
         y = 1 if icon else 8
         draw_text(img, (cx - text_width(name) // 2, y), name, TEAL if today else GRAY)
         if icon:
