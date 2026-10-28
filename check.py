@@ -398,4 +398,15 @@ _src = SimpleNamespace(alerts=[{'kind': 'td_pass', 'sport': 'football', 'player'
 _e2 = _E({'fantasy': _ff, 'fantasy_games': _src}, SimpleNamespace(__getitem__=lambda s, k: None))
 _e2.take_alerts()
 assert [q[2]['player'] for q in _e2.queue] == ['J.CHASE'] and not _e2.ticker_alerts
+# A tornado watch (NWS calls it Extreme) is a calm page with the radar in the rotation; a warning takes over
+from pixel import household as _H
+_watch = {'id': 'w1', 'event': 'Tornado Watch', 'severity': 'Extreme', 'ends': None, 'details': []}
+_warn = dict(_watch, id='w2', event='Tornado Warning')
+assert not _H.is_major(_watch) and _H.is_major(_warn) and _H.wants_radar(_watch)
+_wc = SimpleNamespace(now=datetime(2026, 10, 28, 17, 0), elapsed=0, scrolls=[], muted=set(), settings={},
+                      feeds={'nws_alerts': SimpleNamespace(data=[_watch]), 'radar': SimpleNamespace(data=_H.sample_radar())})
+assert _S.severe_weather(_wc) is None and _S.weather_advisory(_wc) is not None
+assert _S.radar(_wc) is None and _S.radar_watch(_wc) is not None
+_wc.feeds['nws_alerts'].data = [_watch, _warn]
+assert _S.severe_weather(_wc) is not None and _S.radar(_wc) is not None and _S.radar_watch(_wc) is None
 print('ok')

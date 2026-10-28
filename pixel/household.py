@@ -92,8 +92,18 @@ def alert_details(p, now):
 
 
 def is_major(alert):
-    """Legit severe weather (NWS severity Extreme or Severe: tornado, severe thunderstorm, winter storm warnings)
-    takes over the display; Moderate and Minor ones (frost, fog, wind advisories) just get a weather alert page."""
+    """Severe weather happening now (NWS severity Extreme or Severe warnings: tornado, severe thunderstorm, winter
+    storm) takes over the display. Watches (conditions are right; nothing yet) and advisories (frost, fog, wind)
+    just get a weather alert page in the rotation, even when NWS rates a watch Extreme."""
+    return alert.get('severity') in ('Extreme', 'Severe') and not is_watch(alert)
+
+
+def is_watch(alert):
+    return 'Watch' in alert.get('event', '')
+
+
+def wants_radar(alert):
+    """Warnings and severe watches (tornado, severe thunderstorm) get the radar loop."""
     return alert.get('severity') in ('Extreme', 'Severe')
 
 
@@ -304,8 +314,8 @@ def fetch_calendar(store):
 def feeds(store):
     alerts_feed = Feed('NWS alerts', fetch_nws_alerts, 120, stale_after=900)
 
-    def radar():  # only during severe weather: no need to fetch radar on a quiet day
-        return fetch_radar() if any(is_major(a) for a in alerts_feed.data or []) else None
+    def radar():  # only during severe weather or a severe watch: no need to fetch radar on a quiet day
+        return fetch_radar() if any(wants_radar(a) for a in alerts_feed.data or []) else None
     return {'nws_alerts': alerts_feed,
             'radar': Feed('Radar (NOAA)', radar, lambda d: 300 if d else 120, stale_after=1800),
             'calendar': Feed('iCloud calendars', lambda: fetch_calendar(store), 900, stale_after=7200)}

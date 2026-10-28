@@ -1262,21 +1262,31 @@ def _weather_alert(ctx, active, flashing):
 
 
 def severe_weather(ctx):
-    """Major alerts (warnings and the like) take over: flashing red banner, the alert, its details."""
+    """Warnings take over: flashing red banner, the alert, its details."""
     active = _nws(ctx, major=True)
     return _weather_alert(ctx, active, flashing=True) if active else None
 
 
 def weather_advisory(ctx):
-    """Minor alerts (advisories, statements) get a calm page in the normal rotation: no takeover."""
+    """Watches and advisories get a calm page in the normal rotation: no takeover."""
     active = _nws(ctx, major=False)
     return _weather_alert(ctx, active, flashing=False) if active else None
 
 
 def radar(ctx):
+    """During a warning: the radar loop takes its share of the screen with the alert."""
+    return _radar(ctx) if _nws(ctx, major=True) else None
+
+
+def radar_watch(ctx):
+    """During a severe watch with no warning: the radar loop in the normal rotation."""
+    data = ctx.feeds['nws_alerts'].data if 'nws_alerts' in ctx.feeds else None
+    watch = any(household.is_watch(a) and household.wants_radar(a) for a in data or [])
+    return _radar(ctx) if watch and not _nws(ctx, major=True) else None
+
+
+def _radar(ctx):
     """The last hour of radar, looping; Shakopee is the blinking white dot in the middle."""
-    if not _nws(ctx, major=True):
-        return None
     data = ctx.feeds['radar'].data
     if not data or not data['frames']:
         return None
@@ -1627,6 +1637,7 @@ SLIDES = {
     'severe': (severe_weather, ('nws_alerts',)),
     'advisory': (weather_advisory, ('nws_alerts',)),
     'radar': (radar, ('radar',)),
+    'radar_watch': (radar_watch, ('radar',)),
     'nye': (new_years_eve, ()),
     'trash': (trash, ()),
     'grocery': (grocery, ()),
