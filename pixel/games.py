@@ -211,8 +211,16 @@ def _mlb_detail(event):
     players = {**feed['liveData']['boxscore']['teams']['away']['players'],
                **feed['liveData']['boxscore']['teams']['home']['players']}
     avg = (players.get(f'ID{batter}', {}).get('seasonStats', {}).get('batting') or {}).get('avg')
-    return {'pk': pk, 'current': current, 'offense': feed['liveData']['linescore'].get('offense', {}),
-            'batter_avg': avg}
+    line = feed['liveData']['linescore']
+    return {'pk': pk, 'current': current, 'offense': line.get('offense', {}), 'batter_avg': avg,
+            'linescore': {k: line.get(k) for k in ('teams', 'innings', 'inningState')}}
+
+
+def mlb_name(full):
+    """Yandy Díaz -> Y.DIAZ, Victor Mesa Jr. -> V.MESA"""
+    words = unicodedata.normalize('NFKD', full).encode('ascii', 'ignore').decode().upper().split()
+    words = [w for w in words if w.rstrip('.') not in ('JR', 'SR', 'II', 'III', 'IV')] or ['']
+    return f'{words[0][0]}.{words[-1]}' if len(words) > 1 else words[0]
 
 
 def _nhl_situation(event):
@@ -350,6 +358,16 @@ def baseball_situation(sit, mlb, left, right, top_half):
                                    'type': ((e.get('details') or {}).get('type') or {}).get('code', ''),
                                    'speed': zone.get('startSpeed')})
         out['batter_avg'] = mlb.get('batter_avg')
+        # between innings MLB's offense block is already the team coming up: its next three hitters
+        off = mlb.get('offense') or {}
+        out['due_up'] = [mlb_name(off[k]['fullName']) for k in ('batter', 'onDeck', 'inHole')
+                         if (off.get(k) or {}).get('fullName')]
+        line = mlb.get('linescore') or {}
+        if line.get('teams'):
+            sides = {'left': 'home' if left['home'] else 'away', 'right': 'home' if right['home'] else 'away'}
+            out['line'] = {s: line['teams'][k] for s, k in sides.items()}
+            out['innings'] = [((i.get(sides['left']) or {}).get('runs'), (i.get(sides['right']) or {}).get('runs'))
+                              for i in line.get('innings') or []]
     return out
 
 
@@ -681,7 +699,10 @@ SAMPLE_GAMES = {
     'twins': _sample('baseball', 'mlb', 'BOT 7', _team('MIN', 4, ['031f40', 'e20e32'], True, '9', 'mlb'),
                      _team('CLE', 3, ['002b5c', 'e31937'], False, '5', 'mlb'), home_win=0.64, balls=2, strikes=2,
                      outs=1, bases=[True, False, True], batter='B.BUXTON', pitcher='E.CLASE', batting='left',
-                     batter_avg='.284', pitches=[
+                     batter_avg='.284', due_up=['B.BUXTON', 'B.LEE', 'R.LEWIS'],
+                     line={'left': {'runs': 4, 'hits': 8, 'errors': 0, 'leftOnBase': 6},
+                           'right': {'runs': 3, 'hits': 6, 'errors': 1, 'leftOnBase': 4}},
+                     innings=[(0, 1), (2, 0), (0, 0), (0, 2), (1, 0), (0, 0), (1, None)], pitches=[
                          {'x': -0.6, 'z': 2.1, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'SL', 'speed': 88.1},
                          {'x': 0.2, 'z': 2.6, 'top': 3.4, 'bottom': 1.6, 'call': 'C', 'strike': True, 'type': 'FC', 'speed': 99.4},
                          {'x': 1.1, 'z': 3.9, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'FC', 'speed': 100.2},

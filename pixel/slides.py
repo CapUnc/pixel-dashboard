@@ -326,21 +326,20 @@ def win_row(img, d, y, left_win, lc, rc, current):
         d.rectangle([split, y + 1, x1, y + 3], fill=rc)
 
 
-def diamond(d, cx, cy, filled, color):
+def diamond(d, cx, cy, filled, color, r=2):
     """A base: a small rotated square, solid when a runner is on it."""
-    pts = [(cx, cy - 2), (cx + 2, cy), (cx, cy + 2), (cx - 2, cy)]
+    pts = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
     d.polygon(pts, fill=color if filled else None, outline=color if filled else DIM)
 
 
-def bases_outs_count(img, d, x, y, game):
-    """Base diamond (runners in yellow), three out dots, and the count as balls-strikes."""
+def bases_outs(d, cx, y, game):
+    """Big base diamond (runners in yellow) with three out dots under it, between the scores."""
     first, second, third = game.get('bases') or [False] * 3
-    diamond(d, x + 6, y + 2, second, YELLOW)
-    diamond(d, x + 10, y + 6, first, YELLOW)
-    diamond(d, x + 2, y + 6, third, YELLOW)
+    diamond(d, cx, y + 3, second, YELLOW, 3)
+    diamond(d, cx + 5, y + 8, first, YELLOW, 3)
+    diamond(d, cx - 5, y + 8, third, YELLOW, 3)
     for i in range(3):
-        d.rectangle([x + 15 + i * 4, y + 6, x + 16 + i * 4, y + 7], fill=RED if i < game.get('outs', 0) else DIM)
-    draw_right(img, W - 1, y + 2, f"{game.get('balls', 0)}-{game.get('strikes', 0)}", WHITE)
+        d.rectangle([cx - 5 + i * 4, y + 13, cx - 4 + i * 4, y + 14], fill=RED if i < game.get('outs', 0) else DIM)
 
 
 def live_game(feed_name):
@@ -375,8 +374,23 @@ def live_game(feed_name):
             row += 13
         elif game['sport'] == 'football':
             row += 13  # keep the win row in the same place between plays
+        elif game['sport'] == 'baseball' and game['label'].startswith(('MID', 'END')) and game.get('due_up'):
+            # between innings: who's due up for the team coming to bat (the home team after MID, away after END)
+            home = 'left' if left['home'] else 'right'
+            side = home if game['label'].startswith('MID') else {'left': 'right', 'right': 'left'}[home]
+            draw_centered(img, top + 2, 'DUE', GRAY)
+            draw_centered(img, top + 8, 'UP', GRAY)
+            for n, name in enumerate(game['due_up'][:3]):
+                draw_centered(img, row - 1 + n * 6, name, lc if side == 'left' else rc)
+            return img  # the names fill the win row's place
         elif game['sport'] == 'baseball':
-            bases_outs_count(img, d, 0, row, game)
+            bases_outs(d, W // 2, top, game)
+            bat, pitch = (lc, rc) if game.get('batting') == 'left' else (rc, lc)
+            count = f"{game.get('balls', 0)}-{game.get('strikes', 0)}"
+            draw_right(img, W - 1, row - 1, count, WHITE)
+            marquee(img, ctx, (0, row - 1), W - text_width(count) - 3, game.get('batter', ''), bat)
+            draw_text(img, (0, row + 5), 'P', GRAY)
+            marquee(img, ctx, (6, row + 5), W - 6, game.get('pitcher', ''), pitch)
             row += 11
         elif game['sport'] == 'hockey':
             stats = game.get('stats') or []
@@ -399,6 +413,40 @@ def live_game(feed_name):
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
             win_row(img, d, row, left_win, lc, rc, game.get('win_current', True))
+        return img
+    return slide
+
+
+# ---------- Line score (baseball) ----------
+
+def linescore(feed_name):
+    """R H E LOB for both teams, then runs by inning (the current inning's number in yellow)."""
+    def slide(ctx):
+        game = ctx.feeds[feed_name].data
+        if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'baseball'
+                or not shows_live(ctx, feed_name, game) or not game.get('line')):
+            return None
+        left, right = game['left'], game['right']
+        lc, rc = team_colors(left, right)
+        img = new()
+        d = ImageDraw.Draw(img)
+        draw_centered(img, 0, game['label'], YELLOW)
+        draw_text(img, (0, 15), left['abbr'], lc)
+        draw_text(img, (0, 22), right['abbr'], rc)
+        for label, key, x in (('R', 'runs', 23), ('H', 'hits', 32), ('E', 'errors', 41), ('LOB', 'leftOnBase', W - 1)):
+            draw_right(img, x, 8, label, GRAY)
+            draw_right(img, x, 15, str(game['line']['left'].get(key, 0)), WHITE)
+            draw_right(img, x, 22, str(game['line']['right'].get(key, 0)), WHITE)
+        d.line([(0, 30), (W - 1, 30)], fill=DIM)
+        innings = game.get('innings') or []
+        first = max(0, len(innings) - 9)  # ponytail: extra innings show the last nine; 10+ crowd their column
+        for c, runs in enumerate(innings[first:]):
+            cx = 4 + c * 6
+            num = str(first + c + 1)
+            draw_text(img, (cx - text_width(num) // 2, 33), num, YELLOW if first + c == len(innings) - 1 else GRAY)
+            for y, r in zip((40, 47), runs):
+                if r is not None:
+                    draw_text(img, (cx - text_width(str(r)) // 2, y), str(r), WHITE if r else GRAY)
         return img
     return slide
 
@@ -1523,9 +1571,10 @@ for _t in TEAMS:
     SLIDES[f'{_t.key}_team'] = (team_page(_t.key), (f'info_{_t.key}',))
 for _k in [t.key for t in TEAMS if t.sport == 'baseball'] + ['champ_mlb']:
     SLIDES[f'{_k}_pitches'] = (pitch_tracker(_k), (_k,))
+    SLIDES[f'{_k}_linescore'] = (linescore(_k), (_k,))
 # slides that share the screen with the ticker, and which game feed's scoreboard fills it
 TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
-LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith('_pitches')} | \
+LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith(('_pitches', '_linescore'))} | \
     {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 
 

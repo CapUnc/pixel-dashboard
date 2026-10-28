@@ -229,7 +229,7 @@ nav a[aria-current=page]{color:var(--teal)}
 const $ = s => document.querySelector(s);
 const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', nye: "New Year's Eve", trash: 'Trash night', grocery: 'Grocery list', message: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history', scene: 'Daily scene'};
 const nameOf = n => NAMES[n] || n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
-  .replace(/^(\w+)_pitches$/, '$1 pitch tracker').replace(/^(\w+)_team$/, '$1 dashboard').replace(/^calendar$/, 'Game calendar')
+  .replace(/^(\w+)_pitches$/, '$1 pitch tracker').replace(/^(\w+)_linescore$/, '$1 line score').replace(/^(\w+)_team$/, '$1 dashboard').replace(/^calendar$/, 'Game calendar')
   .replace(/^champ_([a-z]+?)(conf|title)?(_|$)/, (m, l, kind, rest) => l.toUpperCase() + (kind === 'conf' ? ' conference' : kind ? ' title' : '') + ' final' + rest)
   .replace(/^(\w+)_final_live$/, '$1 final (just ended)').replace(/^(\w+)_final$/, '$1 final').replace(/^(\w+)_preview$/, '$1 game preview')
   .replace(/^league(\d)$/, 'League matchups $1').replace(/^standings(\d)$/, 'Standings $1').replace(/^recap(\d)$/, 'Weekly recap $1');
