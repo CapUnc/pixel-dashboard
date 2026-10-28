@@ -349,7 +349,7 @@ GOALIE_SIDE = [  # facing left, crouched
     'WWWWWW.WWWWW.',
 ]
 STICK, PUCK, NET_RED, MESH = (150, 95, 45), (10, 10, 10), (230, 30, 30), (170, 170, 170)
-RINK_ICE, RINK_RED, RINK_BLUE, CREASE = (235, 240, 245), (220, 30, 30), (30, 80, 220), (120, 170, 230)
+RINK_ICE, RINK_RED, CREASE, BOARDS = (235, 240, 245), (220, 30, 30), (120, 170, 230), (110, 110, 110)
 OUTLINE = (25, 30, 60)  # sprites are outlined so white pads and masks stand out on white ice
 
 
@@ -368,13 +368,16 @@ def sprite(d, x, y, rows, jersey, sad=False):
         d.point((px, py), c)
 
 
-def rink_back(d, ice_y, crowd_to=15):
-    """Dark arena with a few crowd lights, then the ice."""
+def rink_back(d, ice_y, crowd_to=15, boards=0):
+    """Dark arena with a few crowd lights, the boards (this many pixels tall) with a yellow kick plate, then the ice."""
     rnd = random.Random(3)
     d.rectangle([LO, LO, HI, ice_y - 1], fill=(8, 12, 40))
     for _ in range(26):
         x, y = rnd.randrange(LO, HI - 2), rnd.randrange(LO, crowd_to)
         d.line([(x, y), (x + 2, y)], fill=rnd.choice([(230, 190, 40), (200, 40, 40), (40, 90, 200), (200, 200, 200)]))
+    if boards:
+        d.rectangle([LO, ice_y - boards - 1, HI, ice_y - 2], fill=BOARDS)
+        d.line([(LO, ice_y - 1), (HI, ice_y - 1)], fill=YELLOW)  # kick plate
     d.rectangle([LO, ice_y, HI, HI], fill=RINK_ICE)
 
 
@@ -386,7 +389,7 @@ def hockey_goal(alert, with_goalie=True):
 
     def shot(img, t):
         d = ImageDraw.Draw(img)
-        rink_back(d, 42, 12)
+        rink_back(d, 42, 12, boards=10)  # the wall behind the net
         d.ellipse([16, 40, 47, 56], fill=CREASE)  # blue crease in front of the net
         d.rectangle([LO, 45, HI, 46], fill=RINK_RED)  # goal line
         d.arc([LO - 12, 50, 18, 76], 270, 360, fill=RINK_RED)  # faceoff circles in the corners
@@ -439,11 +442,8 @@ def penalty_shot(alert, scored):
 
     def play(img, t):
         d = ImageDraw.Draw(img)
-        rink_back(d, 29, 11)
-        d.rectangle([LO, 15, HI, 27], fill=(110, 110, 110))  # boards
-        d.line([(LO, 28), (HI, 28)], fill=YELLOW)  # kick plate
+        rink_back(d, 38, 20, boards=10)  # low wall: just enough ice for the players
         nx, ny = 49, 42  # net: post on the left, frame sloping to the back
-        d.rectangle([12, 29, 13, HI], fill=RINK_BLUE)  # blue line
         d.chord([nx - 14, ny + 12, nx + 2, HI + 6], 90, 270, fill=CREASE)  # crease
         d.line([(nx, ny + 15), (nx - 1, HI)], fill=RINK_RED)  # goal line, running out from the post
         for y in range(ny + 2, ny + 16, 2):
