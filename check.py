@@ -366,4 +366,10 @@ from pixel.extras import apply_crop
 _p = _I.new('RGB', (200, 100))
 assert apply_crop(_p, {'x': 0.5, 'y': 0.5, 's': 1.0}).size == (100, 100)
 assert apply_crop(_p, {'x': 1.0, 'y': 0.0, 's': 0.5}).getbbox() is None and apply_crop(_p, {'x': 1.0, 'y': 0.0, 's': 0.5}).size == (50, 50)
+# Fantasy basketball moves to the live share while one of Matt's players is in a game
+from pixel import fantasy as _fz
+from pixel.slides import SLIDES as _SL
+_c = SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_fz.HOOPS_SAMPLE)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
+                     now=datetime(2026, 1, 5, 20, 0, 0), elapsed=0, scrolls=[], cycle=0)
+assert _SL['hoops0_live'][0](_c) is not None and _SL['hoops0'][0](_c) is None
 print('ok')

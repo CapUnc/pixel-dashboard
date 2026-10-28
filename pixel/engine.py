@@ -82,7 +82,8 @@ class Scheduler:
         self.live = [n for n in slides if n in live]
         games = {}
         for n in self.live:  # one game's slides (scoreboard, pitch tracker, line score, stats, final) share its turn
-            games.setdefault(re.sub(r'_(final_live|pitches|linescore|stats)$', '', n), []).append(n)
+            key = 'hoops' if n.startswith('hoops') else re.sub(r'_(final_live|pitches|linescore|stats)$', '', n)
+            games.setdefault(key, []).append(n)  # fantasy basketball's live slides share one turn too
         self.live_games = list(games.values())
         self.live_g, self.live_in, self.live_slot, self.live_name = -1, {}, None, None
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()

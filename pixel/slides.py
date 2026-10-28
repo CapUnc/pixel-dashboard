@@ -1115,6 +1115,17 @@ def _hoops_picks(ctx, state):
             if r['state'] == state and not r['locked'] and big_beat(r, pct) == 2]
 
 
+def _hoops_live(ctx):
+    """One of Matt's basketball players is in a game right now."""
+    data = ctx.feeds['hoops'].data
+    return any(r['state'] == 'in' for lg in (data or {}).get('leagues', []) for r in lg['players'])
+
+
+def hoops_when(fn, live):
+    """The same slide in the live share while one of Matt's players is playing, in the rotation the rest of the time."""
+    return lambda ctx: fn(ctx) if _hoops_live(ctx) == live else None
+
+
 def hoops_hot(ctx):
     """An open player well ahead of his projected pace mid-game; several take turns."""
     picks = _hoops_picks(ctx, 'in')
@@ -1564,7 +1575,8 @@ SLIDES = {
     'weather': (weather_now, ('weather',)),
     'forecast': (forecast, ('weather',)),
     'lineup': (lineup_warnings, ('fantasy', 'hoops')),
-    'hoops_lock': (hoops_lock, ('hoops',)),
+    'hoops_lock': (hoops_when(hoops_lock, False), ('hoops',)),
+    'hoops_lock_live': (hoops_when(hoops_lock, True), ('hoops',)),
     'hoops_hot': (hoops_hot, ('hoops',)),
     'severe': (severe_weather, ('nws_alerts',)),
     'advisory': (weather_advisory, ('nws_alerts',)),
@@ -1588,8 +1600,9 @@ for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'fantasy{_i}_live'] = (fantasy_matchup(_i, live=True), ('fantasy',))
     SLIDES[f'standings{_i}'] = (fantasy_standings(_i), ('fantasy',))
     SLIDES[f'recap{_i}'] = (fantasy_recap(_i), ('fantasy',))
-SLIDES['hoops0'] = (hoops_matchup(0), ('hoops',))  # the spec's one basketball league
-SLIDES['hoops_vs0'] = (hoops_versus(0), ('hoops',))
+for _name, _fn in (('hoops0', hoops_matchup(0)), ('hoops_vs0', hoops_versus(0))):  # the spec's one basketball league
+    SLIDES[_name] = (hoops_when(_fn, False), ('hoops',))
+    SLIDES[f'{_name}_live'] = (hoops_when(_fn, True), ('hoops',))
 GAME_FEEDS = [t.key for t in TEAMS] + [f'champ_{c[0]}' for c in CHAMPIONSHIPS]
 for _k in GAME_FEEDS:
     SLIDES[_k] = (live_game(_k), (_k,))
@@ -1608,6 +1621,7 @@ for _k in [t.key for t in TEAMS if t.sport == 'hockey'] + ['champ_nhl']:
 TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
 # a just-ended final is a regular rotation slide: with nothing else live it would otherwise fill 9 slides in 10
 LIVE = set(TICKER) | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_stats'))} | \
+    {'hoops0_live', 'hoops_vs0_live', 'hoops_hot', 'hoops_lock_live'} | \
     {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 
 
