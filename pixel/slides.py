@@ -422,7 +422,8 @@ def live_game(feed_name):
 # ---------- Line score (baseball) ----------
 
 def linescore(feed_name):
-    """R H E LOB for both teams, then runs by inning (the current inning's number in yellow)."""
+    """R H E LOB for both teams; under it, in turn: runs by inning (the current inning's number in yellow), each
+    team's pitcher now, and each team's best hitter tonight."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'baseball'
@@ -439,7 +440,18 @@ def linescore(feed_name):
             draw_right(img, x, 8, label, GRAY)
             draw_right(img, x, 15, str(game['line']['left'].get(key, 0)), WHITE)
             draw_right(img, x, 22, str(game['line']['right'].get(key, 0)), WHITE)
-        d.line([(0, 30), (W - 1, 30)], fill=DIM)
+        d.line([(0, 28), (W - 1, 28)], fill=DIM)
+        # the bottom half takes turns: runs by inning, pitchers now, best hitters tonight
+        box = game.get('box') or {}
+        pages = ['innings'] + [k for k in ('pitcher', 'hitter') if all(k in box.get(s, {}) for s in ('left', 'right'))]
+        page = pages[_page(ctx, len(pages))]
+        if page != 'innings':
+            draw_centered(img, 30, 'PITCHING' if page == 'pitcher' else 'HITTING', GRAY)
+            for y, side, c in ((36, 'left', lc), (48, 'right', rc)):
+                name, line = box[side][page]
+                marquee(img, ctx, (0, y), W, name, c)
+                draw_text(img, (0, y + 6), line, WHITE)
+            return img
         innings = game.get('innings') or []
         first = max(0, len(innings) - 9)  # ponytail: extra innings show the last nine; 10+ crowd their column
         for c, runs in enumerate(innings[first:]):

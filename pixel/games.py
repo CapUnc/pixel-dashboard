@@ -213,7 +213,30 @@ def _mlb_detail(event):
     avg = (players.get(f'ID{batter}', {}).get('seasonStats', {}).get('batting') or {}).get('avg')
     line = feed['liveData']['linescore']
     return {'pk': pk, 'current': current, 'offense': line.get('offense', {}), 'batter_avg': avg,
-            'linescore': {k: line.get(k) for k in ('teams', 'innings', 'inningState')}}
+            'linescore': {k: line.get(k) for k in ('teams', 'innings', 'inningState')},
+            'box': {k: _box_lines(feed['liveData']['boxscore']['teams'][k]) for k in ('away', 'home')}}
+
+
+def _box_lines(team):
+    """One team's pitcher now (name, IP K ER) and best hitter tonight (name, 2-3 HR 2RBI)."""
+    players = team.get('players') or {}
+    out = {}
+    if team.get('pitchers'):
+        p = players.get(f"ID{team['pitchers'][-1]}") or {}
+        s = (p.get('stats') or {}).get('pitching') or {}
+        out['pitcher'] = (mlb_name(p.get('person', {}).get('fullName', '')),
+                          f"{s.get('inningsPitched', '0.0')}IP {s.get('strikeOuts', 0)}K {s.get('earnedRuns', 0)}ER")
+    hitters = [players.get(f'ID{i}') or {} for i in team.get('batters') or []]
+    stats = [((h.get('stats') or {}).get('batting') or {}, h) for h in hitters]
+    stats = [(s, h) for s, h in stats if s.get('atBats') or s.get('rbi')]
+    if stats:
+        s, h = max(stats, key=lambda x: (x[0].get('homeRuns', 0) * 3 + x[0].get('hits', 0) + x[0].get('rbi', 0),
+                                          x[0].get('hits', 0)))
+        hr, rbi = s.get('homeRuns', 0), s.get('rbi', 0)
+        line = f"{s.get('hits', 0)}-{s.get('atBats', 0)}" + (f" {hr if hr > 1 else ''}HR" if hr else '') + \
+            (f" {rbi}RBI" if rbi else '')
+        out['hitter'] = (mlb_name(h.get('person', {}).get('fullName', '')), line)
+    return out
 
 
 def mlb_name(full):
@@ -366,6 +389,7 @@ def baseball_situation(sit, mlb, left, right, top_half):
         if line.get('teams'):
             sides = {'left': 'home' if left['home'] else 'away', 'right': 'home' if right['home'] else 'away'}
             out['line'] = {s: line['teams'][k] for s, k in sides.items()}
+            out['box'] = {s: (mlb.get('box') or {}).get(k, {}) for s, k in sides.items()}
             out['innings'] = [((i.get(sides['left']) or {}).get('runs'), (i.get(sides['right']) or {}).get('runs'))
                               for i in line.get('innings') or []]
     return out
@@ -706,7 +730,10 @@ SAMPLE_GAMES = {
                      batter_avg='.284', due_up=['B.BUXTON', 'B.LEE', 'R.LEWIS'],
                      line={'left': {'runs': 4, 'hits': 8, 'errors': 0, 'leftOnBase': 6},
                            'right': {'runs': 3, 'hits': 6, 'errors': 1, 'leftOnBase': 4}},
-                     innings=[(0, 1), (2, 0), (0, 0), (0, 2), (1, 0), (0, 0), (1, None)], pitches=[
+                     innings=[(0, 1), (2, 0), (0, 0), (0, 2), (1, 0), (0, 0), (1, None)],
+                     box={'left': {'pitcher': ('J.DURAN', '1.0IP 2K 0ER'), 'hitter': ('B.BUXTON', '2-3 HR 2RBI')},
+                          'right': {'pitcher': ('E.CLASE', '0.2IP 1K 1ER'), 'hitter': ('J.RAMIREZ', '1-3')}},
+                     pitches=[
                          {'x': -0.6, 'z': 2.1, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'SL', 'speed': 88.1},
                          {'x': 0.2, 'z': 2.6, 'top': 3.4, 'bottom': 1.6, 'call': 'C', 'strike': True, 'type': 'FC', 'speed': 99.4},
                          {'x': 1.1, 'z': 3.9, 'top': 3.4, 'bottom': 1.6, 'call': 'B', 'strike': False, 'type': 'FC', 'speed': 100.2},
