@@ -183,6 +183,11 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
+# Seen on the real Pixoo: asked for 150 ms a frame it played about 100 ms a frame (a goal ran ~4.3 s, not 6.5,
+# and looped half again before the display took the screen back), so animations go out at 100 ms, which it keeps.
+DEVICE_FRAME_MS = 100
+
+
 class Output:
     """Simulator window when PIXOO_IP is unset; the real device when it is. Nothing else changes."""
 
@@ -221,8 +226,7 @@ class Output:
     def play(self, frames):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
         as one animation, so Wi-Fi speed can't make it stutter.
-        ponytail: the Pixoo takes about 60 frames per animation; longer alerts drop every other frame (the speed
-        doubles to match)."""
+        ponytail: the Pixoo takes about 60 frames per animation; longer alerts drop every other frame."""
         if self.simulated or not frames:
             return
         step = 2 if len(frames) > 60 else 1
@@ -232,12 +236,12 @@ class Output:
             post({'Command': 'Draw/ResetHttpGifId'})
             for i, f in enumerate(frames):
                 post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
-                      'PicID': 1, 'PicSpeed': 75 * step,
+                      'PicID': 1, 'PicSpeed': DEVICE_FRAME_MS,
                       'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
             # The Pixoo starts playing once the last frame is in (seen on the real one: the upload, ~0.17 s a frame,
             # shows nothing) and then loops, so take the screen back one animation-length after the upload ends,
             # a little early so the loop never shows its first frame again.
-            done = time.monotonic() + len(frames) * 0.075 * step - 0.3
+            done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 - 0.3
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
         except requests.RequestException as e:
             log.warning('pixoo animation failed: %s', e)
