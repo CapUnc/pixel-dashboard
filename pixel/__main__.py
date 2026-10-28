@@ -32,6 +32,7 @@ def main():
     all_feeds = {**feeds.all_feeds(), **games.game_feeds(), **games.info_feeds(), **household.feeds(store),
                  'fantasy': fantasy.fantasy_feed(settings), 'hoops': fantasy.hoops_feed(settings)}
     all_feeds.update(extras.feeds(all_feeds, settings))
+    all_feeds['fantasy_games'] = games.FantasyGames(all_feeds['fantasy'])
     for f in all_feeds.values():
         f.start()
     engine = Engine(all_feeds, settings, store)

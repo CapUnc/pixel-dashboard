@@ -391,11 +391,13 @@ class Engine:
         included (ticker)."""
         now = time.time()
         for f in self.feeds.values():
-            if not isinstance(f, GameFeed) or not f.alerts:
+            if not getattr(f, 'alerts', None):  # the game feeds, and the fantasy feed of other NFL games
                 continue
             found, f.alerts = f.alerts, []
             for a in found:
                 a['fantasy'] = self.fantasy_tag(a)
+                if a.get('fantasy_only') and (a['fantasy'] != 'mine' or a['kind'] == 'extra_point'):
+                    continue  # from a game watched only for Matt's fantasy players (the kick after his TD isn't his)
                 if a['kind'] == 'red_zone' and a['fantasy'] != 'mine':
                     continue  # red zone alerts are for Matt's players
                 priority = 2 if a.get('mn') or a['fantasy'] == 'mine' else 4

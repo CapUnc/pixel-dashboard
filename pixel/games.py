@@ -593,6 +593,41 @@ def estimated_end(game):
 FINAL_UNKNOWN_AGE = 3600  # no start time: treat it as an hour old, past the just-ended takeover
 
 
+class FantasyGames(Feed):
+    """Every live NFL game with one of Matt's fantasy starters in it (except the Vikings', which has its own feed),
+    watched play by play, so his players' touchdowns and big plays anywhere get their animation. The plays come from
+    ESPN's play-by-play, not guessed from points; the engine keeps only the ones that are his."""
+
+    def __init__(self, fantasy):
+        self.fantasy = fantasy
+        self.alerts, self._prev, self._memory = [], {}, {}
+        super().__init__('Fantasy NFL games (ESPN)', self._poll,
+                         lambda d: 30 if (self.fantasy.data or {}).get('nfl_live') else 600, stale_after=3600)
+
+    def _poll(self):
+        data = self.fantasy.data or {}
+        mine = {p['team'] for lg in data.get('leagues', []) if lg.get('mine')
+                for p in lg['mine'][0].get('starters') or [] if p.get('team')}
+        ours = {t.abbr for t in TEAMS if t.league == 'football/nfl'}
+        if not data.get('nfl_live') or not mine:
+            return {'watching': 0}
+        watching = 0
+        for e in _get(f'{ESPN}/football/nfl/scoreboard').get('events', []):
+            abbrs = {c['team']['abbreviation'] for c in e['competitions'][0]['competitors']}
+            state = e['status']['type']['state']
+            was_live = (self._prev.get(e['id']) or {}).get('state') == 'in'  # one more look after the final whistle
+            if not abbrs & mine or abbrs & ours or not (state == 'in' or state == 'post' and was_live):
+                continue
+            raw = {'event': e, 'summary': recorder.trim_summary(_get(f"{ESPN}/football/nfl/summary?event={e['id']}")),
+                   'others': []}
+            game = parse_game(raw, '', 'football')
+            found = alerts.detect(self._prev.get(e['id']), game, raw, self._memory.setdefault(e['id'], {}))
+            self.alerts += [dict(a, fantasy_only=True) for a in found]
+            self._prev[e['id']] = game
+            watching += 1
+        return {'watching': watching}
+
+
 def championship_pick(pattern, exclude):
     """Today's championship game in a league, unless a followed team plays in it (its own feed covers it).
     pattern: a regex, or a function returning one."""

@@ -391,4 +391,11 @@ for _w in (0.45, 0.50, 0.47, 0.53):
     _fz2.data = _lg(_w)
     _e.fantasy_flips()
 assert [q[2]['label'] for q in _e.queue] == ['AHEAD!'], _e.queue
+# Plays from NFL games watched only for fantasy: Matt's player gets through, anyone else is dropped (no ticker)
+_ff = SimpleNamespace(data={'leagues': [{'id': 'L', 'mine': ({'starters': [{'name': 'J.CHASE', 'team': 'CIN'}]}, {'starters': []})}]})
+_src = SimpleNamespace(alerts=[{'kind': 'td_pass', 'sport': 'football', 'player': 'J.CHASE', 'text': '', 'team': {'abbr': 'CIN'}, 'fantasy_only': True},
+                               {'kind': 'td_rush', 'sport': 'football', 'player': 'N.HARRIS', 'text': '', 'team': {'abbr': 'PIT'}, 'fantasy_only': True}])
+_e2 = _E({'fantasy': _ff, 'fantasy_games': _src}, SimpleNamespace(__getitem__=lambda s, k: None))
+_e2.take_alerts()
+assert [q[2]['player'] for q in _e2.queue] == ['J.CHASE'] and not _e2.ticker_alerts
 print('ok')
