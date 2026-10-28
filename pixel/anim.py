@@ -740,9 +740,59 @@ HK_GOALIE_SIDE = [  # side-on, facing left, crouched on his pads
 HK_GOALIE_SAD = ['.' * 26] + HK_GOALIE[:7] + HK_GOALIE[8:]  # head down
 
 
+LAMP = [  # an arena goal light: a red dome on a grey base
+    '...OOOO...',
+    '..ORRRRO..',
+    '.ORRRRRRO.',
+    '.ORRRRRRO.',
+    'ORRRRRRRRO',
+    'OggggggggO',
+    'OddddddddO',
+    '.OOOOOOOO.',
+]
+LAMP_SMALL = [
+    '.OOOO.',
+    'ORRRRO',
+    'ORRRRO',
+    'OggggO',
+    '.OOOO.',
+]
+
+
+def goal_lamp(d, x, y, on, t, rows=LAMP, clear=True):
+    """The goal light. Off: a dark red dome. On: bright red, a white beacon stripe sweeping across it like the
+    turning lamp inside, and rays flaring round it."""
+    w, h = len(rows[0]), len(rows)
+    sweep = 1 + int(t * 40) % (w - 2)  # the column the beacon is pointing out of
+    cx, cy = x + (w - 1) / 2, y + h // 3
+    if on and clear:  # in front of the crowd: clear the lights behind it, then a red halo, so the lamp stands out
+        reach = w // 2 + 4
+        d.ellipse([cx - reach, cy - reach, cx + reach, cy + reach // 2 + 2], fill=(8, 12, 40))
+        d.ellipse([x - 1, y - 2, x + w, y + h - 2], fill=(110, 15, 15))
+    pal = {'O': INK, 'g': (150, 150, 160), 'd': (90, 90, 100)}
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row):
+            if ch == 'R':
+                color = ((255, 240, 210) if abs(c - sweep) <= 1 else (255, 45, 35)) if on else (100, 20, 20)
+            elif ch in pal:
+                color = pal[ch]
+            else:
+                continue
+            d.point((x + c, y + r), color)
+    if on:  # the glow
+        reach = w // 2 + 3 + int(t * 20) % 2
+        for k in range(8):
+            if k in (5, 6, 7) or (k + int(t * 20)) % 2:  # flicker; nothing pointing down into the base
+                continue
+            ang = math.pi + k * math.pi / 4
+            x1, y1 = cx + reach * math.cos(ang), cy + reach * math.sin(ang)
+            d.line([(cx + (reach - 2) * math.cos(ang), cy + (reach - 2) * math.sin(ang)), (x1, y1)],
+                   fill=(255, 70, 50))
+
+
 def hockey_goal(alert, with_goalie=True):
     """Front-on: the shot comes from the viewer, over the goalie's glove into the top corner; the net bulges and the
-    goal light flashes in the scorer's colour. Empty net: no goalie."""
+    goal light comes on. Empty net: no goalie."""
     c, other = colors(alert)
     tag = alert.get('tag') or ''
 
@@ -761,9 +811,7 @@ def hockey_goal(alert, with_goalie=True):
         d.rectangle([x0, y0, x0 + 1, y1], fill=NET_RED)
         d.rectangle([x1 - 1, y0, x1, y1], fill=NET_RED)
         d.rectangle([x0, y0, x1, y0 + 1], fill=NET_RED)
-        light = c if hit and int(t * 20) % 2 else (90, 20, 20)
-        d.rectangle([29, 13, 34, 17], fill=light)  # goal light on top of the net
-        d.rectangle([28, 18, 35, 18], fill=(60, 60, 60))
+        goal_lamp(d, 27, 11, hit, t)  # the goal light on top of the net
         if with_goalie:
             art(d, 19, 21, HK_GOALIE_SAD if t > 0.8 else HK_GOALIE, other)
             d.line([(22, 37), (28, 47)], fill=STICK, width=2)  # stick from the blocker down to the ice
@@ -845,8 +893,7 @@ def penalty_shot(alert, scored):
         else:
             px, py = bx + (gx + 1 - bx) * u, by + (gy + 8 - by) * u  # into the glove
         d.rectangle([px, py, px + 1, py], fill=PUCK)
-        if t > 0.8 and scored and int(t * 20) % 2:
-            d.rectangle([nx + 4, ny - 6, nx + 7, ny - 3], fill=c)  # goal light
+        goal_lamp(d, nx + 1, ny - 6, scored and t > 0.8, t, LAMP_SMALL, clear=False)  # the goal light on the net
     return seg(play, 34) + beat(play, 20, flash=True) + banner(alert, c if scored else other, [alert.get('sub'), alert.get('player', '')])
 
 
