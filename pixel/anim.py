@@ -1,7 +1,6 @@
 """Alert animations, drawn in code over the dimmed slide. Each alert is one or more segments of 40 frames or fewer
 (75 ms a frame, 3 seconds a segment). Teams fill colour slots, so one animation works for any team.
-ponytail: players are simple code-drawn figures until the Gemini athletes are approved; frames() is the only
-place that would change when they arrive."""
+Players are hand-drawn letter maps (art()) in the style of Matt's reference images."""
 import math
 import random
 import re
@@ -86,27 +85,6 @@ def confetti(img, t, palette, seed=7):
             d.rectangle([x, y, x + 1, y], fill=c)
 
 
-def runner(d, x, y, color, t, leap=0.0):
-    """A 7x11 running figure (head, jersey in team colour, swinging legs). x, y: top-left."""
-    y -= int(leap * 6)
-    step = int(t * 16) % 2
-    d.rectangle([x + 2, y, x + 4, y + 2], fill=SKIN)
-    d.rectangle([x + 1, y + 3, x + 5, y + 6], fill=color)
-    d.line([(x, y + 4), (x + 1, y + 3)], fill=SKIN)
-    d.line([(x + 6, y + 4 + step), (x + 5, y + 3)], fill=SKIN)
-    legs = [(x + 1, y + 10), (x + 5, y + 10)] if step else [(x + 2, y + 10), (x + 4, y + 10)]
-    d.line([(x + 2, y + 7), legs[0]], fill=WHITE)
-    d.line([(x + 4, y + 7), legs[1]], fill=WHITE)
-
-
-def goalie(d, x, y, color, sad=False):
-    """A blocky goalie or keeper standing in a net; head drops when sad."""
-    d.rectangle([x, y + 3, x + 6, y + 9], fill=color)
-    d.rectangle([x + 2, y + (2 if sad else 0), x + 4, y + (4 if sad else 2)], fill=SKIN)
-    d.line([(x + 1, y + 10), (x + 1, y + 12)], fill=WHITE)
-    d.line([(x + 5, y + 10), (x + 5, y + 12)], fill=WHITE)
-
-
 def scoreline(img, y, alert):
     """Both teams and scores; tighter versions when three-digit scores won't fit."""
     l, r = alert['left'], alert['right']
@@ -144,7 +122,8 @@ def art(d, x, y, rows, jersey, flip=False, scale=1):
     pal = {'O': INK, 'J': jersey, 'j': tuple(int(v * 0.6) for v in jersey),
            'L': tuple(int(v + (255 - v) * 0.35) for v in jersey), 'W': (250, 250, 250), 'w': (190, 195, 205),
            'g': (120, 125, 135), 'F': (240, 185, 140), 'f': (200, 140, 100), 'K': (45, 45, 55), 'k': (150, 155, 165),
-           'B': (150, 80, 40), 'M': (130, 75, 35), 'h': (110, 70, 40), 'Y': (250, 215, 40), 'y': (200, 160, 20)}
+           'B': (150, 80, 40), 'M': (130, 75, 35), 'h': (110, 70, 40), 'Y': (250, 215, 40), 'y': (200, 160, 20),
+           'P': (40, 40, 60)}
     x, y, k = round(x), round(y), scale
     for r, row in enumerate(rows):
         for col, ch in enumerate(row[::-1] if flip else row):
@@ -650,92 +629,10 @@ def red_zone(alert):
 
 # ---------- Hockey ----------
 
-# Hockey sprites, from the style references (assets/style-refs/hockey-*): a front-on goalie who fills most of
-# the net (white mask, striped jersey, white pads and gloves), and side-on skater, goalie and net.
-# Letters are colour slots: J jersey, S stripe, P pants, H helmet; the rest are fixed below.
-GOALIE_FRONT = [
-    '........wWWWWw........',
-    '.......WWWWWWWW.......',
-    '.......WKKWWKKW.......',
-    '.......WWWWWWWW.......',
-    '.......wWWKKWWw.......',
-    '....JJJJJwWWwJJJJJ....',
-    '...JJJJJJJJJJJJJJJJ...',
-    '..JJJJJJJJJJJJJJJJJJ..',
-    '..JJJJJJJJJJJJJJJJJJ..',
-    '.SSJJJJJJJJJJJJJJJJSS.',
-    '.JJJJJJJJJJJJJJJJJJJJ.',
-    'GGGJJJJJJJJJJJJJJJGGGG',
-    'GGGGJJJJJJJJJJJJJGGGGG',
-    'GGGGPPPPPPPPPPPPPGGGGG',
-    'GGG.PPPPPPPPPPPPPPGGG.',
-    '..WWWWWWWPPPPWWWWWWW..',
-    '..WWWWWWW....WWWWWWW..',
-    '..wwwwwww....wwwwwww..',
-    '..WWWWWWW....WWWWWWW..',
-    '..WWWWWWW....WWWWWWW..',
-    '..wwwwwww....wwwwwww..',
-    '.WWWWWWWW....WWWWWWWW.',
-    'WWWWWWWWW....WWWWWWWWW',
-]
-SKATER = [  # facing right; two leg frames
-    '.....HHHH.....',
-    '....HHHHHH....',
-    '....HHHHFF....',
-    '.....HHHFF....',
-    '...JJJJJJ.....',
-    '..JJJJJJJJ....',
-    '..JJSJJJJJJ...',
-    '..JJSSJJJJJ...',
-    '..JJJJJJJJGG..',
-    '..JJJJJJJ.GG..',
-    '..PPPPPP......',
-    '..PPPPPPP.....',
-]
-SKATER_LEGS = [['.PPP...PP.....', '.JJ.....JJ....', 'JJ......JJ....', 'JJ.......JJ...', 'KKK......KKK..', 'wwww.....wwww.'],
-               ['..PPPPP.......', '..JJ.JJ.......', '..JJ..JJ......', '.JJ....JJ.....', 'KKK....KKK....', 'www....wwww...']]
-GOALIE_SIDE = [  # facing left, crouched
-    '....WWW......',
-    '...WWWWW.....',
-    '...KWKWW.....',
-    '...WWWWW.....',
-    '..JJJJJJJJ...',
-    '.JJJJJJJJJJ..',
-    'GGJJJJJJJJJJ.',
-    'GGGJJSSJJJJJ.',
-    'GG.JJJJJJJJ..',
-    '...PPPPPPPP..',
-    '..WWWW.WWWW..',
-    '..WwWW.WwWW..',
-    '..WWWW.WWWW..',
-    '.WWWWW.WWWWW.',
-    'WWWWWW.WWWWW.',
-]
+# Hockey players are hand-drawn further down (HK_*), from the style references in assets/style-refs.
 STICK, PUCK, NET_RED, MESH = (150, 95, 45), (10, 10, 10), (230, 30, 30), (170, 170, 170)
 RINK_ICE, RINK_RED, CREASE, BOARDS = (235, 240, 245), (220, 30, 30), (120, 170, 230), (110, 110, 110)
 MITT, BAT, DIRT, GRASS, GRASS2 = (130, 75, 35), (215, 165, 95), (170, 115, 65), (30, 120, 50), (40, 140, 60)
-OUTLINE = (25, 30, 60)  # sprites are outlined so white pads and masks stand out on white ice
-
-
-def sprite(d, x, y, rows, jersey, sad=False, scale=1):
-    """Draw a letter map at x, y with a dark outline, each letter scale x scale pixels. A sad sprite's head (the
-    rows above the shoulders) drops a pixel."""
-    dark = tuple(v // 2 for v in jersey)
-    pal = {'W': WHITE, 'w': (120, 130, 150), 'K': (20, 20, 30), 'J': jersey, 'S': WHITE, 'P': dark, 'H': dark,
-           'G': WHITE, 'F': SKIN, 'M': MITT}
-    k, x, y = scale, round(x), round(y)
-    dots = [(x + col * k, y + (r + (sad and r < 5)) * k, pal[ch]) for r, row in enumerate(rows)
-            for col, ch in enumerate(row) if ch != '.']
-    for px, py, _ in dots:
-        if k == 1:
-            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                d.point((px + dx, py + dy), OUTLINE)
-        else:
-            d.rectangle([px - 1, py - 1, px + k, py + k], fill=OUTLINE)
-    for px, py, c in dots:
-        d.rectangle([px, py, px + k - 1, py + k - 1], fill=c)
-
-
 def rink_back(d, ice_y, crowd_to=15, boards=0):
     """Dark arena with a few crowd lights, the boards (this many pixels tall) with a yellow kick plate, then the ice."""
     rnd = random.Random(3)
@@ -747,6 +644,99 @@ def rink_back(d, ice_y, crowd_to=15, boards=0):
         d.rectangle([LO, ice_y - boards - 1, HI, ice_y - 2], fill=BOARDS)
         d.line([(LO, ice_y - 1), (HI, ice_y - 1)], fill=YELLOW)  # kick plate
     d.rectangle([LO, ice_y, HI, HI], fill=RINK_ICE)
+
+
+HK_GOALIE = [  # front-on, like the goalie reference: mask and cage, big striped pads, blocker and glove
+    '.........OOOOOOOO.........',
+    '........OWWWWWWWWO........',
+    '.......OWWWwJJwWWWO.......',
+    '.......OWWKgKgKgWWO.......',
+    '.......OWWgKgKgKWWO.......',
+    '.......OWWKgKgKgWWO.......',
+    '........OWWgKgKWWO........',
+    '....OOOOOOwWWWWwOOOOOO....',
+    '...OLLJJJJJJJJJJJJJJjjO...',
+    '..OLLJJJJJJJJJJJJJJJJjjO..',
+    '.OLJJWWJJJJJJJJJJJJJWWJjO.',
+    '.OJJJWWJJJJJJJJJJJJJWWJjO.',
+    'OWWWOJJJJJJJJJJJJJJJJOWWWO',
+    'OWWwOJJWWWWWWWWWWWWJJOWWWWO'[:26],
+    'OWWwOJJJJJJJJJJJJJJJJOWwWWO'[:26],
+    'OWWWOjjjjjjjjjjjjjjjjOWWWO',
+    '.OOO.OjjjjjjjjjjjjjjO.OOO.',
+    '...OOWWWWWWWOOWWWWWWWOO...',
+    '..OWWWWWWWWWOOWWWWWWWWWO..',
+    '..OWwwwwwwWWOOWWwwwwwwWO..',
+    '..OWWWWWWWWWOOWWWWWWWWWO..',
+    '..OWJJJJJJJWOOWJJJJJJJWO..',
+    '..OWWWWWWWWWOOWWWWWWWWWO..',
+    '..OWwwwwwwWWOOWWwwwwwwWO..',
+    '..OWWWWWWWWWOOWWWWWWWWWO..',
+    '.OWWWWWWWWWWOOWWWWWWWWWWO.',
+    '.OKKKKKKKKKKO.OKKKKKKKKKO.',
+    '..OOOOOOOOOO...OOOOOOOOO..',
+]
+HK_SKATER = [  # side-on, facing right: helmet and visor, gloves on the stick
+    '.......OOOOO........',
+    '......OJJJJJO.......',
+    '.....OJJJJJJJO......',
+    '.....OJJJJJwwwO.....',
+    '.....OjJJJOFFFO.....',
+    '......OjjOFFFO......',
+    '....OOOOJJOOO.......',
+    '...OLLJJJJJJJO......',
+    '..OLLJJJJJJJJJO.....',
+    '..OLJJWWJJJJJJjO....',
+    '..OJJJJJJJJJJjjjO...',
+    '..OJJJJJJJJJJOKKO...',
+    '..OWWWWWWWWWWOKKO...',
+    '...OJJJJJJJJjOOO....',
+    '...OPPPPPPPPPO......',
+    '...OPPPPPPPPPO......',
+]
+HK_STRIDE = [[
+    '...OJJJO..OJJJO.....',
+    '..OJJJO....OJJJO....',
+    '..OWWWO....OWWWO....',
+    '.OJJJO......OJJJO...',
+    '.OKKKKO.....OKKKKO..',
+    'OWWWWWO....OWWWWWO..',
+    '.OOOOO......OOOOO...',
+    '....................',
+], [
+    '....OJJJOJJJO.......',
+    '....OJJJOJJJO.......',
+    '....OWWWOWWWO.......',
+    '....OJJJOJJJO.......',
+    '...OKKKKOKKKKO......',
+    '..OWWWWWWWWWWWO.....',
+    '...OOOOOOOOOOO......',
+    '....................',
+]]
+HK_GOALIE_SIDE = [  # side-on, facing left, crouched on his pads
+    '.....OOOOO.........',
+    '....OWWWWWO........',
+    '...OgKgKWWWO.......',
+    '...OKgKgWWWO.......',
+    '...OgKgKWWO........',
+    '..OOOOWWOOOOO......',
+    '.OJJJJJJJJJjjO.....',
+    'OWWJJJJJJJJJjjO....',
+    'OWWWOJJJJJJJjjO....',
+    'OWWWOJJWWWWJJjO....',
+    '.OOOOjjjjjjjjjO....',
+    '..OWWWWWWWWWWWO....',
+    '..OWwwwwWWWWWWWO...',
+    '..OWWWWWOWWWWWWWO..',
+    '..OWJJJJOOWWWWWWO..',
+    '..OWWWWWO.OWwwwWWO.',
+    '..OWwwwwO.OWWWWWWO.',
+    '..OWWWWWO.OWJJJWWO.',
+    '.OWWWWWWO.OWWWWWWWO',
+    '.OKKKKKKO.OKKKKKKKO',
+    '..OOOOOO...OOOOOOO.',
+]
+HK_GOALIE_SAD = ['.' * 26] + HK_GOALIE[:7] + HK_GOALIE[8:]  # head down
 
 
 def hockey_goal(alert, with_goalie=True):
@@ -774,11 +764,11 @@ def hockey_goal(alert, with_goalie=True):
         d.rectangle([29, 13, 34, 17], fill=light)  # goal light on top of the net
         d.rectangle([28, 18, 35, 18], fill=(60, 60, 60))
         if with_goalie:
-            sprite(d, 21, 25, GOALIE_FRONT, other, sad=t > 0.8)
-            d.line([(23, 38), (30, 47)], fill=STICK)  # stick from the blocker down to the ice
-            d.rectangle([30, 46, 35, 47], fill=STICK)
+            art(d, 19, 21, HK_GOALIE_SAD if t > 0.8 else HK_GOALIE, other)
+            d.line([(22, 37), (28, 47)], fill=STICK, width=2)  # stick from the blocker down to the ice
+            d.rectangle([28, 46, 35, 47], fill=STICK)
             if 0.45 < t < 0.75:  # the glove goes up, a moment too late
-                d.rectangle([39, 32, 43, 35], fill=WHITE)
+                d.rectangle([40, 27, 44, 31], fill=WHITE, outline=INK)
         u = min(1, t / 0.62)
         px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
         if not hit:
@@ -802,9 +792,9 @@ def penalty(alert):
         d.rectangle([36, 12, 61, 37], outline=(150, 200, 230))  # the box: glass, a bench, the door
         d.rectangle([37, 13, 60, 36], fill=(20, 26, 40))
         d.rectangle([38, 30, 59, 32], fill=(120, 80, 45))
-        sx = LO - 14 + 40 * ease(min(1, t / 0.6))
+        sx = LO - 14 + 52 * ease(min(1, t / 0.6))  # all the way into the box
         sy = 40 - 18 * max(0, (t - 0.6) / 0.25) if t < 0.85 else 22  # in through the door
-        sprite(d, sx, sy, SKATER + SKATER_LEGS[int(t * 12) % 2 if t < 0.6 else 0], c, sad=t > 0.5)
+        art(d, sx, sy - 2, HK_SKATER + HK_STRIDE[int(t * 12) % 2 if t < 0.6 else 1], c)
         if t > 0.85:  # door shut, clock running
             d.line([(36, 22), (36, 37)], fill=(150, 200, 230))
             secs = minutes * 60 - int((t - 0.85) * 20)
@@ -827,32 +817,32 @@ def penalty_shot(alert, scored):
     def play(img, t):
         d = ImageDraw.Draw(img)
         rink_back(d, 38, 20, boards=10)  # low wall: just enough ice for the players
-        nx, ny = 49, 42  # net: post on the left, frame sloping to the back
-        d.chord([nx - 14, ny + 12, nx + 2, HI + 6], 90, 270, fill=CREASE)  # crease
-        d.line([(nx, ny + 15), (nx - 1, HI)], fill=RINK_RED)  # goal line, running out from the post
-        for y in range(ny + 2, ny + 16, 2):
+        nx, ny = 52, 38  # net: post on the left, frame sloping to the back
+        d.chord([nx - 16, ny + 14, nx + 2, HI + 8], 90, 270, fill=CREASE)  # crease
+        d.line([(nx, ny + 20), (nx - 1, HI)], fill=RINK_RED)  # goal line, running out from the post
+        for y in range(ny + 2, ny + 21, 2):
             for x in range(nx + 2, nx + 2 + (y - ny) // 3 + 4, 2):
                 d.point((x, y), MESH)
-        d.line([(nx, ny), (nx, ny + 15)], fill=NET_RED)
+        d.line([(nx, ny), (nx, ny + 20)], fill=NET_RED, width=2)
         d.line([(nx, ny), (nx + 5, ny)], fill=NET_RED)
-        d.line([(nx + 5, ny), (nx + 11, ny + 15)], fill=NET_RED)
-        d.line([(nx, ny + 15), (nx + 11, ny + 15)], fill=NET_RED)
-        sprite(d, 36, 43, GOALIE_SIDE, other, sad=scored and t > 0.8)
-        d.line([(38, 52), (36, 57)], fill=STICK)
-        d.line([(33, 57), (36, 57)], fill=STICK)
-        sx = LO - 12 + 18 * ease(min(1, t / 0.6))  # skates in and shoots from the hash marks, well short of the goalie
-        sy = 40 + (int(math.sin(t * 18) * 1.5) if t < 0.6 else 0)  # dekes
-        sprite(d, sx, sy, SKATER + SKATER_LEGS[int(t * 12) % 2 if t < 0.6 else 0], c)
-        d.line([(sx + 11, sy + 9), (sx + 15, sy + 16)], fill=STICK)
-        d.line([(sx + 15, sy + 16), (sx + 18, sy + 16)], fill=STICK)
-        bx, by = sx + 19, sy + 16  # the blade
+        d.line([(nx + 5, ny), (nx + 9, ny + 20)], fill=NET_RED)
+        d.line([(nx, ny + 20), (nx + 9, ny + 20)], fill=NET_RED)
+        gx, gy = 34, 38 + (1 if scored and t > 0.8 else 0)  # the goalie, slumping a pixel when beaten
+        art(d, gx, gy, HK_GOALIE_SIDE, other)
+        d.line([(gx + 3, gy + 13), (gx - 1, gy + 20)], fill=STICK, width=2)
+        sx = LO - 14 + 18 * ease(min(1, t / 0.6))  # skates in and shoots from the hash marks, well short of the goalie
+        sy = 35 + (int(math.sin(t * 18) * 1.5) if t < 0.6 else 0)  # dekes
+        art(d, sx, sy, HK_SKATER + HK_STRIDE[int(t * 12) % 2 if t < 0.6 else 0], c)
+        d.line([(sx + 15, sy + 12), (sx + 19, sy + 21)], fill=STICK, width=2)
+        d.line([(sx + 19, sy + 21), (sx + 23, sy + 21)], fill=STICK, width=2)
+        bx, by = sx + 24, sy + 21  # the blade
         u = ease(min(1, max(0, t - 0.62) / 0.14))  # same shot either way; only where it ends differs
         if t < 0.62:
             px, py = bx, by + (int(t * 18) % 2)  # puck on the blade, side to side
         elif scored:
-            px, py = bx + (nx + 4 - bx) * u, by - 9 * u  # up over the pad, under the bar
+            px, py = bx + (nx + 4 - bx) * u, by - 12 * u  # up over the pad, under the bar
         else:
-            px, py = bx + (37 - bx) * u, by + (49 - by) * u  # into the glove
+            px, py = bx + (gx + 1 - bx) * u, by + (gy + 8 - by) * u  # into the glove
         d.rectangle([px, py, px + 1, py], fill=PUCK)
         if t > 0.8 and scored and int(t * 20) % 2:
             d.rectangle([nx + 4, ny - 6, nx + 7, ny - 3], fill=c)  # goal light
