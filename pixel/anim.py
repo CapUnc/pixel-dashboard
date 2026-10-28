@@ -1399,32 +1399,96 @@ def walk_off(alert):
     return run_scored(alert)[:48] + seg(pile) + seg(win_, 30)  # the slide and its beat, then the pile
 
 
-def swish(alert):
-    """A jump shot from the corner, high arc, nothing but net."""
-    c, _ = colors(alert)
-    shooter = [r.replace('Y', 'F').replace('y', 'f') for r in KEEPER_UP]  # both hands up on the release
+BB_SHOOTER = [  # side-on facing right, rising on the jump shot, both hands up under the ball
+    '.........OFFO...',
+    '........OFFFO...',
+    '........OFFO....',
+    '.......OFFO.....',
+    '.....OOOFFO.....',
+    '....OhhhhOO.....',
+    '....OhhhFFO.....',
+    '....OhFFFFFO....',
+    '.....OFFFFO.....',
+    '......OFFO......',
+    '....OOJJJJOO....',
+    '...OFLJJJJjFO...',
+    '...OFLJWWJjFO...',
+    '...OOJJJWJjOO...',
+    '....OJJWJJjO....',
+    '....OJWWWJjO....',
+    '....OjJJJjjO....',
+    '....OJJJJJJO....',
+    '....OJWJOJWJO...',
+    '....OJJO.OJJO...',
+    '....OFFO..OFFO..',
+    '....OFFO..OFFO..',
+    '....OFFO..OFFO..',
+    '....OWWO..OWWO..',
+    '....OWWO..OWWO..',
+    '...OKKKO.OKKKKO.',
+    '...OOOO..OOOOO..',
+]
 
-    def shot(img, t):
+
+def basketball(d, cx, cy, r):
+    """A basketball: orange, outlined, with its seams once it's big enough to show them."""
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 115, 35), outline=INK)
+    if r >= 3:
+        seam = (70, 35, 10)
+        d.line([(cx - r + 1, cy), (cx + r - 1, cy)], fill=seam)
+        d.line([(cx, cy - r + 1), (cx, cy + r - 1)], fill=seam)
+    if r >= 5:  # the curved side seams
+        d.arc([cx - r * 1.7, cy - r + 1, cx - r * 0.3, cy + r - 1], -55, 55, fill=seam)
+        d.arc([cx + r * 0.3, cy - r + 1, cx + r * 1.7, cy + r - 1], 125, 235, fill=seam)
+
+
+def swish(alert):
+    """Two shots. The jumper: he rises and lets it go toward the hoop. Then the close-up: the ball drops through
+    the rim and the net snaps; nothing but net."""
+    c, _ = colors(alert)
+
+    def jumper(img, t):
+        d = ImageDraw.Draw(img)
+        rink_back(d, 50, 30)
+        d.rectangle([LO, 50, HI, HI], fill=(190, 135, 75))  # the floor
+        d.line([(LO, 50), (HI, 50)], fill=(230, 180, 110))
+        rise = math.sin(min(1, t / 0.7) * math.pi) * 7
+        px, py = 16, 23 - rise
+        art(d, px, py, BB_SHOOTER, c)
+        if t < 0.45:  # on his fingertips
+            basketball(d, px + 11, py - 3, 4)
+        else:  # up and away toward the hoop, off the top right
+            u = (t - 0.45) / 0.55
+            basketball(d, px + 11 + 50 * u, py - 3 - 40 * math.sin(u * math.pi * 0.6), 4)
+
+    def drop(img, t):
         d = ImageDraw.Draw(img)
         d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
-        d.rectangle([LO, 52, HI, HI], fill=(190, 135, 75))  # the floor
-        d.line([(LO, 52), (HI, 52)], fill=(230, 180, 110))
-        d.rectangle([46, 6, 61, 22], fill=WHITE, outline=GRAY)  # backboard, its square, the rim
-        d.rectangle([50, 12, 56, 18], outline=RED)
-        d.rectangle([40, 19, 52, 20], fill=(240, 90, 30))
-        made = t > 0.7
-        for k in range(5):  # the net, snapping when it goes through
-            sway = int(math.sin(t * 30 + k) * 1.5) if 0.7 < t < 0.9 else 0
-            d.line([(41 + k * 2.5, 21), (43 + k * 1.5 + sway, 28)], fill=WHITE)
-        jump = math.sin(min(1, t / 0.5) * math.pi) * 6
-        art(d, 4, 26 - jump, shooter, c)
-        u = min(1, t / 0.7)
-        bx, by = 14 + 32 * u, 22 - math.sin(u * math.pi) * 20 + 0 * u
-        if made:
-            bx, by = 46, 22 + (t - 0.7) * 60
-        if by < 50:
-            d.ellipse([bx - 2, by - 2, bx + 2, by + 2], fill=(240, 120, 30), outline=INK)
-    return seg(shot, 34) + beat(shot)
+        d.rectangle([8, LO, 56, 9], fill=WHITE)  # the bottom of the backboard and its square
+        d.rectangle([22, LO, 42, 8], outline=RED)
+        d.rectangle([30, 10, 34, 15], fill=GRAY)  # the bracket
+        bx, by = 32, -10 + 80 * t  # the ball drops straight through
+        d.arc([12, 14, 52, 22], 180, 360, fill=(200, 80, 20), width=2)  # back of the rim
+        if by < 18:
+            basketball(d, bx, by, 8)
+        inside = 18 <= by <= 50
+        for k in range(9):  # the net, pushed out while the ball's in it and snapping after
+            top = 14 + k * 4.5
+            bulge = (k - 4) * (0.6 if inside else 0) + (math.sin(t * 40 + k) if 0.6 < t < 0.85 else 0)
+            bottom = 21 + k * 2.75 + bulge
+            d.line([(top, 21), (bottom, 46)], fill=(225, 225, 230))
+        for y in (28, 35, 42):  # the mesh across
+            w = 19 - (y - 21) * 0.32
+            d.line([(32 - w, y), (32 + w, y)], fill=(170, 170, 180))
+        if by >= 18:
+            basketball(d, bx, by, 8)
+            for k in range(9):  # the front strands over the ball
+                if k % 2:
+                    top = 14 + k * 4.5
+                    d.line([(top, 21), (21 + k * 2.75, 46)], fill=(225, 225, 230))
+        d.arc([12, 16, 52, 24], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
+
+    return seg(jumper, 22) + seg(drop, 26) + seg(lambda img, t: drop(img, 0.66), 10)
 
 
 def milestone(alert):
