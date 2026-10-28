@@ -436,15 +436,20 @@ def pick(alert):
 
 
 def uprights(d, flash=False):
+    """Behind the kicker, looking at the goalposts: night stadium, the field, thick yellow posts on a curved base."""
+    rink_back(d, 36, 26)
+    d.rectangle([LO, 36, HI, HI], fill=FIELD)
+    for y in (42, 50, 59):  # yard lines running away from us
+        d.line([(LO, y), (HI, y)], fill=(60, 160, 80))
     color = WHITE if flash else YELLOW
-    d.line([(32, 30), (32, 50)], fill=color)
-    d.line([(22, 30), (42, 30)], fill=color)
-    d.line([(22, 30), (22, 8)], fill=color)
-    d.line([(42, 30), (42, 8)], fill=color)
+    d.rectangle([31, 30, 33, 44], fill=color)  # the base post
+    d.rectangle([20, 29, 44, 31], fill=color)  # crossbar
+    d.rectangle([20, 4, 22, 31], fill=color)  # uprights
+    d.rectangle([42, 4, 44, 31], fill=color)
 
 
 def kick(alert, label, outcome):
-    """Field goal or extra point. outcome: good, WIDE LEFT, WIDE RIGHT, SHORT, HIT UPRIGHT, HIT CROSSBAR, blocked."""
+    """Field goal or extra point. outcome: good, WIDE LEFT, WIDE RIGHT, SHORT, HIT UPRIGHT, HIT CROSSBAR, MISS."""
     c, other = colors(alert)
 
     def fly(img, t):
@@ -462,19 +467,14 @@ def kick(alert, label, outcome):
         elif outcome in ('HIT UPRIGHT', 'HIT CROSSBAR') and t > 0.6:  # doink: bounces back off
             y = 56 - 44 * ease(0.6) + (t - 0.6) * 60
             x = 32 + (10 if outcome == 'HIT UPRIGHT' else 0) - (t - 0.6) * 15
-        elif outcome == 'blocked':
-            if t > 0.35:
-                y = 56 - 44 * ease(0.35) + (t - 0.35) * 50
-                x = 32 - (t - 0.35) * 30
-            runner(d, 28, 34 - int(min(t, 0.35) * 20), other, 0)
-        d.ellipse([x - size, y - size / 2, x + size, y + size / 2], fill=BROWN)
-    result = 'GOOD!' if outcome == 'good' else 'BLOCKED!' if outcome == 'blocked' else 'NO GOOD'
+        football(d, x, y, t, size / 2)  # turning over as it goes
+    result = 'GOOD!' if outcome == 'good' else 'NO GOOD'
 
     def say(img, t):
         if t > 0.25 or int(t * 16) % 2:
             big(img, 14, result, GREEN if outcome == 'good' else RED, 3)
         big(img, 34, label, c, 2)
-        if outcome not in ('good', 'blocked') and alert.get('reason'):
+        if outcome != 'good' and alert.get('reason'):
             small(img, 48, outcome, WHITE)
         elif alert.get('sub') and label != alert.get('sub'):
             small(img, 48, alert['sub'], WHITE)
@@ -527,13 +527,33 @@ def blocked_kick(alert, label):
 
 
 def safety(alert):
+    """The ball carrier backs into his own end zone and gets flattened there: two points the other way."""
     c, other = colors(alert)
+    no_ball = [r.replace('B', 'J') for r in FB_TOP]
+
+    def tackle(img, t):
+        d = ImageDraw.Draw(img)
+        field(d, other, end_zone=22)  # his own end zone
+        cx = 34 + 10 * min(1, t / 0.5)  # backpedalling with the ball
+        dx = LO - 16 + (cx - 12 - LO + 16) * min(1, t / 0.5)  # the defender closing in
+        if t < 0.5:
+            art(d, cx, 32, FB_TOP + LEGS[int(t * 14) % 2], other, flip=True)
+            art(d, dx, 32, no_ball + LEGS[int(t * 14 + 1) % 2], c)
+        else:  # the hit: both down in the end zone
+            art(d, cx - 6, 50, DIVE, other, flip=True)
+            art(d, cx - 22, 48, DIVE, c)
+            if t < 0.6:
+                for ox, oy in ((0, -4), (3, -2), (-3, -3), (1, 2)):
+                    d.point((cx + ox, 46 + oy), YELLOW)
+        if t > 0.6:
+            d.rectangle([LO, LO, HI, 13], fill=(8, 12, 40))
+            big(img, 3, 'SAFETY', YELLOW, 2)
 
     def stamp(img, t):
-        s = min(1, t * 3)
-        big(img, 16, 'SAFETY', c if int(t * 10) % 2 else other, 3 if s >= 1 else 2)
-        big(img, 38, '+2', YELLOW, 3)
-    return seg(stamp)
+        big(img, 12, 'SAFETY', c, 3)
+        big(img, 36, '+2', YELLOW, 3)
+        small(img, 54, alert['team']['abbr'], c)
+    return seg(tackle, 32) + beat(tackle) + seg(stamp, 30)
 
 
 def banner(alert, color=None, lines=None, flash=True):
@@ -554,17 +574,19 @@ def banner(alert, color=None, lines=None, flash=True):
 
 
 def red_zone(alert):
+    """Inside the 20: the runner with the ball, the end zone ahead glowing red."""
     c, _ = colors(alert)
 
     def show(img, t):
         d = ImageDraw.Draw(img)
-        band(img, 4, 14, RED, 'RED ZONE' if int(t * 8) % 2 == 0 else '', max_scale=1)
-        small(img, 22, alert.get('player') or alert['team']['abbr'], c)
-        d.rectangle([LO, 40, HI, 50], fill=FIELD)
-        d.rectangle([HI - 6, 40, HI, 50], fill=RED if int(t * 8) % 2 else (120, 0, 0))
-        d.line([(HI - 18, 40), (HI - 18, 50)], fill=YELLOW)  # the 20
-        d.ellipse([HI - 14, 44, HI - 11, 46], fill=BROWN)
-        small(img, 54, alert.get('sub', ''), WHITE)
+        field(d, c, end_zone=20)
+        if int(t * 8) % 2:
+            d.rectangle([HI - 19, 26, HI, HI], fill=(150, 20, 20))  # the end zone pulses red
+        d.line([(HI - 40, 26), (HI - 40, HI)], fill=WHITE)  # the 20
+        draw_text(img, (HI - 46, 28), '20', WHITE)
+        fb_runner(d, 6 + 8 * ease(t), 32, c, t)
+        band(img, 2, 14, RED, 'RED ZONE' if int(t * 8) % 2 == 0 else '', max_scale=1)
+        small(img, 17, alert.get('player') or alert['team']['abbr'], c)
     return seg(show)
 
 
@@ -712,17 +734,31 @@ def hockey_goal(alert, with_goalie=True):
 
 
 def penalty(alert):
+    """He skates to the penalty box, head down, and the door shuts; the clock starts."""
     c, _ = colors(alert)
     minutes = alert.get('minutes') or 2
+
+    def skate(img, t):
+        d = ImageDraw.Draw(img)
+        rink_back(d, 38, 20, boards=10)
+        d.rectangle([36, 12, 61, 37], outline=(150, 200, 230))  # the box: glass, a bench, the door
+        d.rectangle([37, 13, 60, 36], fill=(20, 26, 40))
+        d.rectangle([38, 30, 59, 32], fill=(120, 80, 45))
+        sx = LO - 14 + 40 * ease(min(1, t / 0.6))
+        sy = 40 - 18 * max(0, (t - 0.6) / 0.25) if t < 0.85 else 22  # in through the door
+        sprite(d, sx, sy, SKATER + SKATER_LEGS[int(t * 12) % 2 if t < 0.6 else 0], c, sad=t > 0.5)
+        if t > 0.85:  # door shut, clock running
+            d.line([(36, 22), (36, 37)], fill=(150, 200, 230))
+            secs = minutes * 60 - int((t - 0.85) * 20)
+            draw_text(img, (40, 15), f'{secs // 60}:{secs % 60:02d}', RED)
 
     def show(img, t):
         band(img, 6, 16, c, 'PENALTY', max_scale=1)
         small(img, 25, alert.get('player', ''), c)
         small(img, 32, alert.get('sub', ''), WHITE)
-        secs = minutes * 60 - int(t * 3)
-        small(img, 41, f'{secs // 60}:{secs % 60:02d}', YELLOW)
+        small(img, 41, f'{minutes}:00', YELLOW)
         small(img, 50, alert.get('sub2', ''), YELLOW)
-    return seg(show)
+    return seg(skate, 34) + beat(skate) + seg(show)
 
 
 def penalty_shot(alert, scored):
@@ -882,18 +918,43 @@ def soccer_goal(alert, kind='goal'):
     return out + banner(alert, c, [alert['team']['abbr'], alert.get('player', '')])
 
 
+REF = [  # the referee, one arm straight up with the card
+    '...............OFO..',
+    '...............OFO..',
+    '...............OFO..',
+    '.......OOOOO...OFO..',
+    '......OhhhhhO..OFO..',
+    '.....OhhhhhhhO.OFO..',
+    '.....OhFFFFFhO.OFO..',
+    '.....OFOFFFOFO.OJO..',
+    '.....OFFFFFFFO.OJO..',
+    '......OFFfFFO.OJJO..',
+    '...OOOOOFOOOOOJJO...',
+    '..OLJJJJJJJJJJjO....',
+    '.OLJJJJJJJJJJJjO....',
+    '.OJJOJJJJJJJJJjO....',
+    '.OFFOJJJJJJJJjO.....',
+    '.OFFOJJJJJJJJjO.....',
+    '.OFFOjJJJJJJjO......',
+    '..OOOjjjjjjjjO......',
+] + KEEPER_BODY[10:]
+
+
 def card(alert, red, second=False):
-    def flip(color):
+    """The referee pulls the card and holds it up; a second yellow turns into the red."""
+    def show_card(color):
         def show(img, t):
             d = ImageDraw.Draw(img)
-            w = abs(math.cos(min(1, t * 1.5) * math.pi)) * 8 + 1  # turns over as it rises
-            y = 52 - 20 * ease(min(1, t * 2))  # stops below the label
-            d.rectangle([32 - w, y - 10, 32 + w, y + 10], fill=color if t > 0.33 else (60, 60, 60))
+            ballpark(d, 50, 20)
+            rise = ease(min(1, t / 0.4))
+            art(d, 14, 23 + 8 * (1 - rise), REF, (85, 85, 95))  # grey kit: black would vanish into the night
+            cy = 23 + 8 * (1 - rise) - 9  # the card, up in his hand
+            d.rectangle([28, cy, 34, cy + 9], fill=color, outline=INK)
             small(img, 4, 'RED CARD' if color == RED else 'YELLOW CARD', color)
-            if t > 0.6:
-                small(img, 54, alert.get('player', ''), WHITE)
-        return seg(show)
-    return (flip(YELLOW) if second else []) + flip(RED if red else YELLOW)
+            if t > 0.5:
+                small(img, 55, alert.get('player', ''), WHITE)
+        return seg(show, 30) + beat(show)
+    return (show_card(YELLOW) if second else []) + show_card(RED if red else YELLOW)
 
 
 # ---------- Baseball, basketball ----------
@@ -1231,20 +1292,31 @@ def walk_off(alert):
 
 
 def swish(alert):
+    """A jump shot from the corner, high arc, nothing but net."""
     c, _ = colors(alert)
+    shooter = [r.replace('Y', 'F').replace('y', 'f') for r in KEEPER_UP]  # both hands up on the release
 
     def shot(img, t):
         d = ImageDraw.Draw(img)
-        d.rectangle([40, 10, 41, 30], fill=GRAY)
-        d.line([(30, 20), (40, 20)], fill=RED)
-        for k in range(4):
-            sway = int(math.sin(t * 20 + k) * (1 if t > 0.7 else 0))
-            d.line([(31 + k * 3 + sway, 21), (32 + k * 2, 27)], fill=WHITE)
-        x, y = 8 + 26 * ease(min(1, t * 1.3)), 50 - math.sin(min(1, t * 1.3) * math.pi * 0.9) * 40
-        if t > 0.75:
-            y = 20 + (t - 0.75) * 60
-        d.ellipse([x, y, x + 4, y + 4], fill=(240, 120, 30))
-    return seg(shot, 28) + beat(shot)
+        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
+        d.rectangle([LO, 52, HI, HI], fill=(190, 135, 75))  # the floor
+        d.line([(LO, 52), (HI, 52)], fill=(230, 180, 110))
+        d.rectangle([46, 6, 61, 22], fill=WHITE, outline=GRAY)  # backboard, its square, the rim
+        d.rectangle([50, 12, 56, 18], outline=RED)
+        d.rectangle([40, 19, 52, 20], fill=(240, 90, 30))
+        made = t > 0.7
+        for k in range(5):  # the net, snapping when it goes through
+            sway = int(math.sin(t * 30 + k) * 1.5) if 0.7 < t < 0.9 else 0
+            d.line([(41 + k * 2.5, 21), (43 + k * 1.5 + sway, 28)], fill=WHITE)
+        jump = math.sin(min(1, t / 0.5) * math.pi) * 6
+        art(d, 4, 26 - jump, shooter, c)
+        u = min(1, t / 0.7)
+        bx, by = 14 + 32 * u, 22 - math.sin(u * math.pi) * 20 + 0 * u
+        if made:
+            bx, by = 46, 22 + (t - 0.7) * 60
+        if by < 50:
+            d.ellipse([bx - 2, by - 2, bx + 2, by + 2], fill=(240, 120, 30), outline=INK)
+    return seg(shot, 34) + beat(shot)
 
 
 def win(alert):
