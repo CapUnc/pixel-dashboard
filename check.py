@@ -409,4 +409,13 @@ assert _S.severe_weather(_wc) is None and _S.weather_advisory(_wc) is not None
 assert _S.radar(_wc) is None and _S.radar_watch(_wc) is not None
 _wc.feeds['nws_alerts'].data = [_watch, _warn]
 assert _S.severe_weather(_wc) is not None and _S.radar(_wc) is not None and _S.radar_watch(_wc) is None
+# Now playing: only while music plays; accents and & come out in the display font
+import time as _t2
+from PIL import Image as _Im
+_song = {'title': 'Café & Me', 'artist': 'Beyoncé', 'is_playing': True, 'art': _Im.new('RGB', (36, 36), (200, 0, 0)),
+         'progress_ms': 60000, 'duration_ms': 180000, 'fetched_at': _t2.time()}
+_sc = SimpleNamespace(feeds={'spotify': SimpleNamespace(data=_song)}, settings={'spotify': True}, scrolls=[], elapsed=0)
+assert _S.now_playing(_sc) is not None and _S._plain('Café & Me') == 'CAFE + ME'
+_song['is_playing'] = False
+assert _S.now_playing(_sc) is None
 print('ok')

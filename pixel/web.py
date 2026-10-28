@@ -8,9 +8,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
-from . import extras, factory
+from . import extras, factory, spotify
 
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
@@ -40,6 +40,24 @@ def serve(engine, port):
                 self._send(200, engine.state())
             elif path == '/api/recordings':
                 self._send(200, engine.recordings())
+            elif path == '/spotify/login':  # one-time sign-in, from a browser on the machine running the display
+                if not spotify.configured():
+                    return self._send(400, {'error': 'add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to .env first'})
+                self.send_response(302)
+                self.send_header('Location', spotify.login_url(port))
+                self.end_headers()
+            elif path == '/spotify/callback':
+                q = parse_qs(self.path.partition('?')[2])
+                try:
+                    if q.get('error'):
+                        raise ValueError(q['error'][0])
+                    spotify.finish_login(q['code'][0], q.get('state', [''])[0], port)
+                    engine.feeds['spotify'].refresh() if 'spotify' in engine.feeds else None
+                except (ValueError, KeyError, OSError) as e:
+                    return self._send(400, {'error': f'Spotify sign-in failed: {e}'})
+                self.send_response(302)
+                self.send_header('Location', '/#settings')
+                self.end_headers()
             elif path == '/api/photos':
                 self._send(200, {'photos': extras.photo_list()})
             elif path.startswith('/photos/'):  # a photo, small, for picking its crop

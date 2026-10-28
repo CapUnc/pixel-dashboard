@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, extras, factory, fantasy, household, recorder, slides
+from . import alerts, anim, extras, factory, fantasy, household, recorder, slides, spotify
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, W, blank, draw_scrolls, draw_ticker, place, stale_frame
@@ -27,7 +27,7 @@ DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 90, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
-    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'daily_scene': False,  # feature switches
+    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'daily_scene': False, 'spotify': True,  # features
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
 }
@@ -454,6 +454,7 @@ class Engine:
             'now': self.now().isoformat(timespec='seconds'),
             'time_offset': self.time_offset.total_seconds(),
             'samples': any(f.test_data is not None for f in self.feeds.values()),
+            'spotify': {'configured': spotify.configured(), 'connected': spotify.connected()},
             'fantasy': self.fantasy_state(),
             'hoops': [{'id': lg['id'], 'name': lg['name'], 'roster': lg['roster']}
                       for lg in (self.feeds['hoops'].data or {}).get('leagues', [])],

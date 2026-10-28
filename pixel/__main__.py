@@ -5,7 +5,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import extras, fantasy, feeds, games, household, web
+from . import extras, fantasy, feeds, games, household, spotify, web
 from .engine import DATA, Engine, Output, Settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +33,7 @@ def main():
                  'fantasy': fantasy.fantasy_feed(settings), 'hoops': fantasy.hoops_feed(settings)}
     all_feeds.update(extras.feeds(all_feeds, settings))
     all_feeds['fantasy_games'] = games.FantasyGames(all_feeds['fantasy'])
+    all_feeds['spotify'] = spotify.spotify_feed()
     for f in all_feeds.values():
         f.start()
     engine = Engine(all_feeds, settings, store)

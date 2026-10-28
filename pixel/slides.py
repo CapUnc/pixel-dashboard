@@ -5,6 +5,7 @@ gets the full W x FULL_H."""
 import math
 import random
 import time
+import unicodedata
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -1521,6 +1522,29 @@ def _on(ctx, feature):
     return ctx.settings.get(feature, True)
 
 
+def _plain(text):
+    """Song titles and artists in the display font: accents dropped, & as +, capitals."""
+    return unicodedata.normalize('NFKD', text.replace('&', '+')).encode('ascii', 'ignore').decode().upper()
+
+
+def now_playing(ctx):
+    """While music plays on Matt's Spotify: the album cover, the song, the artist and how far in it is."""
+    s = ctx.feeds['spotify'].data if 'spotify' in ctx.feeds else None
+    if not s or not s['is_playing'] or not _on(ctx, 'spotify'):
+        return None
+    img = new()
+    d = ImageDraw.Draw(img)
+    if s['art']:
+        img.paste(s['art'], ((W - s['art'].width) // 2, 0))
+    marquee(img, ctx, (0, 39), W, _plain(s['title']), WHITE, 'center')
+    marquee(img, ctx, (0, 46), W, _plain(s['artist']), TEAL, 'center')
+    if s['duration_ms']:
+        pos = min(s['duration_ms'], s['progress_ms'] + (time.time() - s['fetched_at']) * 1000)
+        d.rectangle([0, 55, W - 1, 56], fill=(40, 40, 40))
+        d.rectangle([0, 55, round((W - 1) * pos / s['duration_ms']), 56], fill=GREEN)
+    return img
+
+
 def photo(ctx):
     """A random photo from the folder, cropped to faces, filling the screen. A new one each time it comes up
     (the scheduler drops one in every few slides)."""
@@ -1646,6 +1670,7 @@ SLIDES = {
     'holiday': (holiday, ()),
     'agenda': (agenda, ('calendar',)),
     'photo': (photo, ('photos',)),
+    'spotify': (now_playing, ('spotify',)),
     'stocks': (stocks(False), ('stocks',)),
     'stocks_month': (stocks(True), ('stocks',)),
     'news': (news, ('news',)),
