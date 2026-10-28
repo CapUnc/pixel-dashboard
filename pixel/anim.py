@@ -1245,15 +1245,26 @@ def home_run(alert):
         bx, by = 6, 31
         art(d, bx, by, BATTER, c)
         hx, hy = bx + 12, by + 12
-        if t < 0.4:  # waiting, bat up and back, a little waggle
-            bat(d, hx, hy, -120 + 6 * math.sin(t * 25))
-        elif t < 0.46:  # down behind the shoulders
-            bat(d, hx, hy, -120 - 60 * (t - 0.4) / 0.06)
-        elif t < 0.52:  # round the body: foreshortened, then level at the pitcher
-            u = (t - 0.46) / 0.06
-            d.line([(hx, hy + 1), (hx + 13 * math.cos(math.pi * (1 - u)), hy + 1)], fill=BAT, width=2)
-        else:  # follow-through up and over
-            bat(d, hx, hy, -70 * min(1, (t - 0.52) / 0.06) - 80 * min(1, max(0, t - 0.58) / 0.08))
+        # the swing as key positions: (time, hands dx, hands dy, bat angle; 0 points at the pitcher, -90 up)
+        keys = [(0.0, 0, 0, -115), (0.36, 0, 0, -115), (0.42, -2, -1, -130),  # ready, then the load
+                (0.46, 2, 2, -172),  # hands drive forward, the barrel drops flat behind them
+                (0.52, 4, 3, 0),  # through the zone: level at the pitcher on contact
+                (0.58, 4, 0, -55), (0.68, 2, -4, -200), (1.0, 2, -4, -200)]  # extension, then the wrap
+        for (t0, x0, y0, a0), (t1, x1, y1, a1) in zip(keys, keys[1:]):
+            if t <= t1:
+                u = (t - t0) / (t1 - t0) if t1 > t0 else 1
+                px, py = hx + x0 + (x1 - x0) * u, hy + y0 + (y1 - y0) * u
+                if (t0, t1) == (0.46, 0.52):  # whipping round the body, seen from the side: flat, the barrel
+                    phi = math.pi * (1 - u)   # swinging from behind him to out in front
+                    for k in range(12):  # a swoosh along the barrel's path so far
+                        q = math.pi - (math.pi - phi) * k / 11
+                        d.point((px + 13 * math.cos(q), py + 1 + 4 * math.sin(q)), (120, 95, 60))
+                    d.line([(px, py), (px + 13 * math.cos(phi), py + 1 + 4 * math.sin(phi))], fill=BAT, width=2)
+                else:
+                    wag = 5 * math.sin(t * 25) if t < 0.36 else 0  # the waggle while he waits
+                    bat(d, px, py, a0 + (a1 - a0) * u + wag)
+                d.rectangle([px - 1, py - 1, px, py], fill=SKIN)  # his hands on the handle
+                break
         if t < 0.5:
             u = t / 0.5
             x, y = HI - u * (HI - hx - 12), hy - 2 + 3 * u
