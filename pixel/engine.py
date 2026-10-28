@@ -222,19 +222,24 @@ class Output:
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
         as one animation, so Wi-Fi speed can't make it stutter.
         ponytail: the Pixoo takes about 60 frames per animation; longer alerts drop every other frame (the speed
-        doubles to match). Unverified until the device arrives."""
+        doubles to match)."""
         if self.simulated or not frames:
             return
         step = 2 if len(frames) > 60 else 1
         frames = frames[::step]
         try:
             post = lambda body: requests.post(f'http://{self.pixoo.ip_address}/post', json=body, timeout=5)
+            start = time.monotonic()
             post({'Command': 'Draw/ResetHttpGifId'})
             for i, f in enumerate(frames):
                 post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
                       'PicID': 1, 'PicSpeed': 75 * step,
                       'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
-            self.last_bytes, self.last_push = None, time.monotonic() + len(frames) * 0.075 * step  # hold off pushes
+            # The upload takes about as long as the animation (~0.17 s a frame) and the Pixoo plays frames as they
+            # arrive, then loops: take the screen back one animation-length after the upload started, so it plays
+            # once. (Measured on the real Pixoo: 43 frames upload in 7.6 s.)
+            done = max(time.monotonic(), start + len(frames) * 0.075 * step)
+            self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
         except requests.RequestException as e:
             log.warning('pixoo animation failed: %s', e)
 

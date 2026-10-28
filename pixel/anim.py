@@ -615,9 +615,11 @@ def hockey_goal(alert, with_goalie=True):
         if not hit:
             d.ellipse([px - r, py - r / 2, px + r, py + r / 2], fill=PUCK)
         else:
-            d.rectangle([44, 22, 45, 23], fill=PUCK)  # in the top corner
+            d.rectangle([43, 21, 45, 23], fill=PUCK)  # in the top corner
     lines = [alert['sub'], tag, alert.get('player', '')]
-    return seg(shot, 32) + banner(dict(alert, label='GOAL!'), c, lines)
+    # hold on the beaten goalie, head down, puck in the net, the light still flashing
+    freeze = seg(lambda img, t: shot(img, 0.96 if int(t * 6) % 2 else 1.0), 14) if with_goalie else []
+    return seg(shot, 32) + freeze + banner(dict(alert, label='GOAL!'), c, lines)
 
 
 def penalty(alert):
@@ -780,7 +782,7 @@ def soccer_goal(alert, kind='goal'):
                 ang = a * math.pi / 4
                 d.line([(tx + 4 * math.cos(ang), ty + 4 * math.sin(ang)),
                         (tx + 7 * math.cos(ang), ty + 7 * math.sin(ang))], fill=(200, 200, 200))
-    out = seg(shot, 30)
+    out = seg(shot, 30) + (seg(lambda img, t: shot(img, 1.0), 14) if beaten else [])  # hold on the keeper, head down
     if kind in ('goal', 'pk_goal'):
         def party(img, t):
             fireworks(img, t, [c, YELLOW, WHITE])
