@@ -238,15 +238,16 @@ def fb_runner(d, x, y, color, t, flip=False):
 
 # ---------- Football ----------
 
-def field(d, color, end_zone=True):
-    """Night stadium, then the field from y=26 down: yard lines, and the end zone on the right in team colour."""
+def field(d, color, end_zone=12):
+    """Night stadium, then the field from y=26 down: yard lines, and the end zone (this many pixels wide, 0 for
+    none) on the right in team colour."""
     rink_back(d, 26, 20)
     d.rectangle([LO, 26, HI, HI], fill=FIELD)
-    for x in range(LO + 4, HI if not end_zone else HI - 12, 9):
+    for x in range(LO + 4, HI - end_zone, 9):
         d.line([(x, 26), (x, HI)], fill=(60, 160, 80))
     if end_zone:
-        d.rectangle([HI - 11, 26, HI, HI], fill=tuple(v // 2 for v in color))
-        d.line([(HI - 12, 26), (HI - 12, HI)], fill=WHITE)  # the goal line
+        d.rectangle([HI - end_zone + 1, 26, HI, HI], fill=tuple(v // 2 for v in color))
+        d.line([(HI - end_zone, 26), (HI - end_zone, HI)], fill=WHITE)  # the goal line
 
 
 def football(d, x, y, t, scale=1.0):
@@ -293,7 +294,7 @@ def td_pass(alert, label):
 
     def drop(img, t):
         d = ImageDraw.Draw(img)
-        field(d, c, end_zone=False)  # midfield: the end zone is 40 yards away
+        field(d, c, end_zone=0)  # midfield: the end zone is 40 yards away
         cocked = 0.35 < t < 0.8
         top = FB_TOP if t < 0.8 else no_ball
         arm = ['..OLJJJJJJO.OFF.', '..OLJJJJJJOFFO..', '..OJJJJJJJOOO...'] if cocked else top[11:14]
@@ -307,7 +308,7 @@ def td_pass(alert, label):
 
     def flight(img, t):
         d = ImageDraw.Draw(img)
-        field(d, c, end_zone=False)  # midfield: the end zone is 40 yards away
+        field(d, c, end_zone=0)  # midfield: the end zone is 40 yards away
         shift = int(t * 90) % 9  # the field rushes by underneath
         d.rectangle([LO, 26, HI, HI], fill=FIELD)
         for x in range(LO - shift + 9, HI, 9):
@@ -367,7 +368,21 @@ def td_return(alert):
             fb_runner(d, x, y, color, t + y / 50, flip=flip)
         d.rectangle([LO, LO, LO + 29, LO + 7], fill=(10, 30, 15))
         draw_text(img, (LO + 1, LO + 1), f'{int(yards * ease(t)):>3} YDS', YELLOW)
-    return (pick(alert) if alert.get('sub') == 'PICK SIX' else []) + seg(burst, 30) + celebrate(alert, 'TOUCHDOWN')
+    def score(img, t):  # out of the close-up: he crosses the goal line, the last man diving at his heels
+        d = ImageDraw.Draw(img)
+        field(d, c, end_zone=21)  # closer in: a wider end zone, so he ends all the way in it
+        x = LO - 14 + 57 * ease(t)
+        dx = x - 26 + 10 * min(1, t * 1.6)
+        if t < 0.45:
+            art(d, dx, 32, [r.replace('B', 'J') for r in FB_TOP] + LEGS[int(t * 14) % 2], other)
+        else:
+            art(d, dx + 2, 50, DIVE, other)
+        fb_runner(d, x, 32, c, t)
+        if t > 0.75:
+            big(img, 4, 'TOUCHDOWN', YELLOW, 2)
+
+    return (pick(alert) if alert.get('sub') == 'PICK SIX' else []) + seg(burst, 30) + seg(score, 24) + \
+        celebrate(alert, 'TOUCHDOWN')
 
 
 def pick(alert):
