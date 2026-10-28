@@ -186,6 +186,7 @@ class _TimeoutRequests:
 # Seen on the real Pixoo: asked for 150 ms a frame it played about 100 ms a frame (a goal ran ~4.3 s, not 6.5,
 # and looped half again before the display took the screen back), so animations go out at 100 ms, which it keeps.
 DEVICE_FRAME_MS = 100
+TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
 
 class Output:
@@ -243,6 +244,7 @@ class Output:
             # a little early so the loop never shows its first frame again.
             done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 - 0.3
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
+            return done  # the engine holds the last frame (pushed as a still) from here
         except requests.RequestException as e:
             log.warning('pixoo animation failed: %s', e)
 
@@ -387,10 +389,14 @@ class Engine:
                 self.overlay = {'frames': frames, 'start': time.monotonic(), 'alert': pick[2]}
                 self.animation = frames  # the main loop sends these to the Pixoo as one animation
         if self.overlay:
+            frames = self.overlay['frames']
             i = int((time.monotonic() - self.overlay['start']) * 1000 / anim.FRAME_MS)
-            if i < len(self.overlay['frames']):
+            # then the last frame (who scored, what happened) stays up TEXT_HOLD seconds to be read; on the Pixoo
+            # the hold starts when the device's animation ends ('until', set by the main loop)
+            end = self.overlay.get('until') or self.overlay['start'] + len(frames) * anim.FRAME_MS / 1000
+            if i < len(frames) or time.monotonic() < end + TEXT_HOLD:
                 self.slide = f"alert: {self.overlay['alert']['kind']}"
-                return self.overlay['frames'][i]
+                return frames[min(i, len(frames) - 1)]
             self.overlay = None
         return img
 

@@ -40,7 +40,9 @@ def main():
     while True:
         view = engine.tick()
         if engine.animation:
-            out.play(engine.animation)
+            until = out.play(engine.animation)
+            if until and engine.overlay:
+                engine.overlay['until'] = until
             engine.animation = None
         out.show(view, engine.screen_on, engine.settings['brightness'])
         time.sleep(0.05 if engine.overlay else 0.25)  # alerts play at 75 ms a frame
