@@ -108,6 +108,11 @@ def _sheet(id, title, grid, names, folder, **kw):
     return Asset(id, title, grid, [n.replace('_', ' ') for n in names], [f'{folder}/{n}' for n in names], 'sheet', **kw)
 
 
+def _set(id, title, grid, names, folder, **kw):
+    """Like a sheet, but each icon is its own request: asked for a row, Gemini drew 5x2 on white graph paper."""
+    return Asset(id, title, grid, [n.replace('_', ' ') for n in names], [f'{folder}/{n}' for n in names], 'set', **kw)
+
+
 # Build order: base athletes first (Matt approves), then everything else. Numbers follow the spec's asset table.
 ASSET_LIST = [
     _anim('base_side', 'Base athlete, side view facing right', (12, 16), ['standing in a ready stance, generic uniform'],
@@ -125,9 +130,9 @@ ASSET_LIST = [
           'returner', team=True, base='base_side', notes='Kick and punt return TD, style C (close-up with speed lines).'),
     _anim('29', 'Firework burst', (16, 16), ['a single spark', 'small burst', 'medium burst', 'full burst',
                                               'fading burst', 'scattered sparkles'], 'firework', tint=True, moves=True),
-    _sheet('32', 'Weather set A', (16, 16), ['sunny', 'mostly_sunny', 'partly_cloudy', 'cloudy', 'fog', 'windy',
+    _set('32', 'Weather set A', (16, 16), ['sunny', 'mostly_sunny', 'partly_cloudy', 'cloudy', 'fog', 'windy',
                                              'clear_night', 'partly_cloudy_night'], 'weather'),
-    _sheet('33', 'Weather set B', (16, 16), ['light_rain', 'heavy_rain', 'thunderstorm', 'light_snow', 'heavy_snow',
+    _set('33', 'Weather set B', (16, 16), ['light_rain', 'heavy_rain', 'thunderstorm', 'light_snow', 'heavy_snow',
                                              'sleet', 'very_hot', 'very_cold'], 'weather'),
 ]
 # ponytail: the rest of the spec's 62 assets get added here as each animation is built; same two helpers
@@ -484,6 +489,20 @@ def _generate(asset_id, note, model):
                 prompts.append(prompt)
                 if not problems:
                     break
+        elif asset.kind == 'set':  # one icon per request, each centered on its own black canvas
+            for i, text in enumerate(asset.frames):
+                for attempt in range(RETRIES):
+                    prompt = (f'{MASTER_PROMPT}\n\n{brief(asset, text, note)}\nDraw ONE icon only: {text}, centered. '
+                              'The background stays pure black: no white, no grid or graph paper, no cells or frame.')
+                    raw = gemini_image(model, prompt, refs + extra_refs, w, h)
+                    raw.save(out_dir / f'raw{i}_{attempt}.png')
+                    frame, notes, bad = clean(raw, w, h, bottom=False)
+                    fixes = sorted(set(fixes) | set(notes))
+                    prompts.append(prompt)
+                    if not (check([frame], asset) + bad) or attempt == RETRIES - 1:
+                        frames.append(frame)
+                        break
+            problems = check(frames, asset)
         else:
             for i, text in enumerate(asset.frames):
                 for attempt in range(RETRIES):
@@ -680,7 +699,7 @@ def status():
              'status': m.get(a.id, {}).get('status', 'not made'), 'candidate': m.get(a.id, {}).get('candidate', []),
              'checks': m.get(a.id, {}).get('checks', []), 'error': m.get(a.id, {}).get('error'),
              'version': m.get(a.id, {}).get('version', 0), 'options': m.get(a.id, {}).get('options', []),
-             'single': a.kind == 'sheet' or len(a.frames) == 1} for a in ASSET_LIST]
+             'single': a.kind in ('sheet', 'set') or len(a.frames) == 1} for a in ASSET_LIST]
 
 
 def generate_in_background(asset_id, note=''):
