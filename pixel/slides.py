@@ -360,12 +360,16 @@ def live_game(feed_name):
         centered_lines(img, game['label'], size // 2, W - 2 * size - 4, YELLOW)
 
         top = size + 1
-        draw_text(img, (0, top), str(left['score']), WHITE, 3)
-        draw_right(img, W - 1, top, str(right['score']), WHITE, 3)
+        ls, rs = str(left['score']), str(right['score'])
+        lw, rw = text_width(ls, 3), text_width(rs, 3)
+        lx = max(0, size // 2 - lw // 2)  # each score centred under its logo, as far as it fits
+        rx = min(W - rw, W - size // 2 - rw // 2)
+        draw_text(img, (lx, top), ls, WHITE, 3)
+        draw_text(img, (rx, top), rs, WHITE, 3)
         if game.get('possession') == 'left':
-            possession_arrow(d, text_width(str(left['score']), 3) + 2, top + 5, YELLOW, True)
+            possession_arrow(d, lx + lw + 2, top + 5, YELLOW, True)
         elif game.get('possession') == 'right':
-            possession_arrow(d, W - text_width(str(right['score']), 3) - 6, top + 5, YELLOW, False)
+            possession_arrow(d, rx - 6, top + 5, YELLOW, False)
 
         row = top + 17
         if game['sport'] == 'football' and game.get('down'):
@@ -430,12 +434,13 @@ def live_game(feed_name):
 # ---------- Line score (baseball) ----------
 
 def linescore(feed_name):
-    """R H E LOB for both teams; under it, in turn: runs by inning (the current inning's number in yellow), each
+    """Between innings: R H E LOB for both teams; under it, in turn: runs by inning (the current inning's number in yellow), each
     team's pitcher now, and each team's best hitter tonight."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'baseball'
-                or not shows_live(ctx, feed_name, game) or not game.get('line')):
+                or not shows_live(ctx, feed_name, game) or not game.get('line')
+                or not game['label'].startswith(('MID', 'END'))):  # between innings; in play it's the scoreboard
             return None
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
