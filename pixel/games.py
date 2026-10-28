@@ -415,8 +415,21 @@ def hockey_situation(nhl, left, right):
         for key in ('awayTeam', 'homeTeam'):
             t = nhl.get(key) or {}
             if t.get('abbrev') == team['abbr'] and 'PP' in (t.get('situationDescriptions') or []):
-                return {'power_play': {'side': side, 'time': nhl.get('timeRemaining', '').lstrip('0')}}
+                return {'power_play': {'side': side, 'time': re.sub(r'^0(?=\d)', '', nhl.get('timeRemaining', ''))}}  # 01:24 -> 1:24, 00:12 -> 0:12
     return {'power_play': None}
+
+
+def hockey_last_goal(summary, left):
+    """The latest goal's scorer and period from ESPN's plays, in the same shape as soccer's last goal."""
+    goals = [p for p in (summary or {}).get('plays') or [] if p.get('scoringPlay')]
+    if not goals:
+        return None
+    g = goals[-1]
+    who = next((x['athlete'] for x in g.get('participants') or [] if x.get('type') == 'scorer'), {})
+    name = (who.get('shortName') or '').upper().replace('. ', '.')
+    period = (g.get('period') or {}).get('displayValue', '')
+    side = 'left' if (g.get('team') or {}).get('id') == left['id'] else 'right'
+    return {'name': name, 'minute': period if period.isalpha() else f'P{period[:1]}', 'side': side}
 
 
 def hockey_stats(summary, left, right):
@@ -478,6 +491,7 @@ def parse_game(raw, ours, sport):
     elif sport == 'hockey':
         game.update(hockey_situation(raw.get('nhl'), left, right))
         game['stats'] = hockey_stats(raw.get('summary'), left, right)
+        game['last_goal'] = hockey_last_goal(raw.get('summary'), left)
     elif raw.get('summary'):
         home, away = (left, right) if left['home'] else (right, left)
         win = current_win_prob(raw['summary'], game['period'], game['clock'], home['score'], away['score'])
@@ -719,6 +733,7 @@ SAMPLE_GAMES = {
     'wild': _sample('hockey', 'nhl', 'P3 8:51', _team('MIN', 3, ['154734', 'a6192e'], False, '30', 'nhl'),
                     _team('UTA', 2, ['71afe5', '090909'], True, '129764', 'nhl'),
                     power_play={'side': 'left', 'time': '1:23'}, ticker=['TOR 4 CGY 2 P3'],
+                    last_goal={'name': 'K.KAPRIZOV', 'minute': 'P3', 'side': 'left'},
                     stats=[('SHOTS', '27', '19'), ('PP', '1/3', '0/2'), ('FACEOFFS', '28', '22'),
                            ('HITS', '18', '15'), ('BLOCKS', '12', '19'), ('GIVEAWAYS', '13', '15'), ('PIM', '4', '6')]),
     'mnufc': _sample('soccer', 'mls', "81'", _team('MIN', 2, ['585958', '9bcee3'], True, '17362', 'mls'),

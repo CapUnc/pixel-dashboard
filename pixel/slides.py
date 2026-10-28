@@ -395,19 +395,27 @@ def live_game(feed_name):
             marquee(img, ctx, (6, row + 5), W - 6, game.get('pitcher', ''), pitch)
             row += 11
         elif game['sport'] == 'hockey':
-            stats = (game.get('stats') or [])[:2]  # the rest are on the stats slide
-            if game.get('power_play'):  # the band takes the first stat row; shots stay below it
+            stats = {label: (a, b) for label, a, b in game.get('stats') or []}
+            if 'SHOTS' in stats:  # shots between the big scores
+                draw_centered(img, top + 2, 'SHOTS', GRAY)
+                draw_centered(img, top + 8, '-'.join(stats['SHOTS']), WHITE)
+            y, rows = row - 1, [k for k in ('PP', 'FACEOFFS') if k in stats]  # the rest are on the stats slide
+            if game.get('power_play'):  # the band takes the stat rows; the last goal stays below it
                 pp = game['power_play']
                 c = lc if pp['side'] == 'left' else rc
                 team = left if pp['side'] == 'left' else right
-                d.rectangle([0, row, W - 1, row + 6], fill=tuple(v // 2 for v in c))
-                draw_centered(img, row + 1, f"{team['abbr']} PP {pp['time']}".strip(), WHITE)
-                row, stats = row + 8, stats[:1]
-            for label, a, b in stats:
-                draw_text(img, (0, row), a, lc)
-                draw_right(img, W - 1, row, b, rc)
-                draw_centered(img, row, label, GRAY)
-                row += 6
+                d.rectangle([0, y, W - 1, y + 6], fill=tuple(v // 2 for v in c))
+                draw_centered(img, y + 1, f"{team['abbr']} PP {pp['time']}".strip(), WHITE)
+                y, rows = y + 8, []
+            for label in rows:
+                draw_text(img, (0, y), stats[label][0], lc)
+                draw_right(img, W - 1, y, stats[label][1], rc)
+                draw_centered(img, y, label, GRAY)
+                y += 6
+            if game.get('last_goal'):  # who scored last, in his team's colour, and in which period
+                g = game['last_goal']
+                draw_right(img, W - 1, y, g['minute'], GRAY)
+                marquee(img, ctx, (0, y), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
         elif game['sport'] == 'soccer' and game.get('last_goal'):
             g = game['last_goal']
             draw_right(img, W - 1, row, g['minute'], GRAY)
