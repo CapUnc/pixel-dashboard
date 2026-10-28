@@ -332,14 +332,16 @@ def diamond(d, cx, cy, filled, color, r=2):
     d.polygon(pts, fill=color if filled else None, outline=color if filled else DIM)
 
 
-def bases_outs(d, cx, y, game):
-    """Big base diamond (runners in yellow) with three out dots under it, between the scores."""
+def bases_outs(d, cx, y, game, r=3):
+    """Base diamond (runners in yellow, bases r pixels from center to tip) with three out dots under it."""
     first, second, third = game.get('bases') or [False] * 3
-    diamond(d, cx, y + 3, second, YELLOW, 3)
-    diamond(d, cx + 5, y + 8, first, YELLOW, 3)
-    diamond(d, cx - 5, y + 8, third, YELLOW, 3)
+    diamond(d, cx, y + r, second, YELLOW, r)
+    diamond(d, cx + r + 2, y + 2 * r + 2, first, YELLOW, r)
+    diamond(d, cx - r - 2, y + 2 * r + 2, third, YELLOW, r)
+    x0, oy = cx - (3 * r + 1) // 2, y + 3 * r + 4
     for i in range(3):
-        d.rectangle([cx - 5 + i * 4, y + 13, cx - 4 + i * 4, y + 14], fill=RED if i < game.get('outs', 0) else DIM)
+        x = x0 + i * (r + 1)
+        d.rectangle([x, oy, x + r - 2, oy + r - 2], fill=RED if i < game.get('outs', 0) else DIM)
 
 
 def live_game(feed_name):
@@ -487,7 +489,8 @@ def pitch_tracker(feed_name):
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'baseball'
-                or not shows_live(ctx, feed_name, game) or not game.get('pitches')):
+                or not shows_live(ctx, feed_name, game) or not game.get('pitches')
+                or game['label'].startswith(('MID', 'END'))):  # between innings it would be the last at-bat
             return None
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
@@ -511,14 +514,14 @@ def pitch_tracker(feed_name):
             d.rectangle([x - 1, y - 1, x + 1, y + 1] if newest else [x, y, x + 1, y + 1], fill=PITCH_COLOR[kind])
 
         draw_right(img, W - 1, 16, f"{game.get('balls', 0)}-{game.get('strikes', 0)}", WHITE, 2)
-        bases_outs(d, 48, 29, game)  # same diamond and outs as the scoreboard, centered under the count
-        speed = f" {last['speed']:.0f}" if last.get('speed') else ''
-        draw_right(img, W - 1, 45, f"{last['type']}{speed}", GRAY)
+        bases_outs(d, 49, 37, game, 4)  # big bases bottom right, outs under them
 
+        # bottom left, under the zone: batter, then his average and the last pitch
         batter_c = lc if game.get('batting') == 'left' else rc
-        avg = (game.get('batter_avg') or '').lstrip('0')
-        draw_right(img, W - 1, 52, avg, GRAY)
-        marquee(img, ctx, (0, 52), W - text_width(avg) - 3, game.get('batter', ''), batter_c)
+        marquee(img, ctx, (0, 47), 37, game.get('batter', ''), batter_c)
+        draw_text(img, (0, 53), (game.get('batter_avg') or '').lstrip('0'), GRAY)
+        speed = f" {last['speed']:.0f}" if last.get('speed') else ''
+        draw_right(img, 36, 53, f"{last['type']}{speed}", WHITE)
         return img
     return slide
 
