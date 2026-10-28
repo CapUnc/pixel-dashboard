@@ -418,4 +418,7 @@ _sc = SimpleNamespace(feeds={'spotify': SimpleNamespace(data=_song)}, settings={
 assert _S.now_playing(_sc) is not None and _S._plain('Café & Me') == 'CAFE + ME'
 _song['is_playing'] = False
 assert _S.now_playing(_sc) is None
+# Every alert fits the Pixoo at every other frame at most (it keeps ~60 frames; past that it loses the ending)
+for _n, _a in SAMPLES.items():
+    assert len(anim.frames_for(_a)) <= 120, (_n, len(anim.frames_for(_a)))
 print('ok')

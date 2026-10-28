@@ -345,7 +345,7 @@ def td_run(alert, label):
     return run_play(c, other, 'truck', label) + celebrate(alert, label)
 
 
-def pass_play(off, dfn, ending, label):
+def pass_play(off, dfn, ending, label, flight_view=True):
     """A pass play up to the catch: the quarterback drops back and lets it fly, the view follows the ball, the
     receiver runs under it with the cornerback on his hip. How it ends stays hidden till the last moment: 'catch'
     he hauls it in as the cornerback falls; 'pick' the cornerback jumps the route and takes it."""
@@ -404,7 +404,7 @@ def pass_play(off, dfn, ending, label):
             tx = rx + 11 if ending == 'catch' else cx + 11
             football(d, LO + (tx - LO) * u, 6 + (45 - 6) * u, t)
 
-    return seg(drop, 24) + seg(flight, 16) + seg(arrive, 26) + beat(arrive)
+    return seg(drop, 24) + (seg(flight, 16) if flight_view else []) + seg(arrive, 26) + beat(arrive)
 
 
 def td_pass(alert, label):
@@ -425,7 +425,7 @@ def celebrate(alert, label):
         for n, line in enumerate(lines):
             small(img, 15 + n * 7, line, c if n == 0 and alert.get('player') else WHITE)
         art(d, 22, 33 - int(abs(math.sin(t * 8)) * 3), FB_FRONT, c)  # bouncing
-    return seg(party)
+    return seg(party, 30)  # the last frame is then held as a still
 
 
 def td_return(alert):
@@ -459,10 +459,11 @@ def td_return(alert):
         if t > 0.75:
             big(img, 4, 'TOUCHDOWN', YELLOW, 2)
 
-    opening = pass_play(other, c, 'pick', '') if alert.get('sub') == 'PICK SIX' else \
+    opening = pass_play(other, c, 'pick', '', flight_view=False) if alert.get('sub') == 'PICK SIX' else \
         run_play(other, c, 'fumble', '') if alert.get('sub') == 'FUMBLE RETURN' else []  # how the ball changed hands
-    return opening + seg(burst, 30) + seg(score, 24) + beat(score) + \
-        celebrate(alert, 'TOUCHDOWN')
+    if alert.get('sub') == 'PICK SIX':  # kept within the Pixoo's 60 frames at every other frame: from the pick
+        return opening + seg(score, 24) + celebrate(alert, 'TOUCHDOWN')  # straight to the score
+    return opening + seg(burst, 30) + seg(score, 24) + beat(score) + celebrate(alert, 'TOUCHDOWN')
 
 
 def uprights(d, flash=False):
@@ -1395,7 +1396,7 @@ def walk_off(alert):
         big(img, 26, 'WIN!', c, 3)
         if 'left' in alert:
             small(img, 50, score_text(alert), WHITE)
-    return run_scored(alert)[:48] + seg(pile) + seg(win_)  # the slide and its beat, then the pile
+    return run_scored(alert)[:48] + seg(pile) + seg(win_, 30)  # the slide and its beat, then the pile
 
 
 def swish(alert):
@@ -1471,7 +1472,7 @@ def win(alert):
             band(img, 10, 21, c, 'WIN!', max_scale=3)  # white on a band in the team colour: readable at a glance
             small(img, 36, f"{alert['team']['abbr']} WINS", c)
             scoreline(img, 46, alert)
-    return seg(show) + seg(show)
+    return seg(show)
 
 
 def heartbeat(alert):

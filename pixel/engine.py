@@ -184,6 +184,7 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
+DEVICE_MAX_FRAMES = 60  # the most frames the Pixoo keeps of one animation
 DEVICE_SPEED = 0.6  # measured: the Pixoo plays each frame in about 0.6 of the time it's given, so it's asked for more
 TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
@@ -230,10 +231,11 @@ class Output:
     def play(self, frames):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
         as one animation, so Wi-Fi speed can't make it stutter.
-        ponytail: the Pixoo takes about 60 frames per animation; longer alerts drop every other frame."""
+        Long alerts go out thinned (every other frame, or every third) to stay within DEVICE_MAX_FRAMES."""
         if self.simulated or not frames:
             return
-        step = 2 if len(frames) > 60 else 1
+        step = -(-len(frames) // DEVICE_MAX_FRAMES)  # thin long alerts so they fit: past ~60 frames the Pixoo
+        # keeps only the start and loops it (a pick six of 94 frames lost its ending and looped)
         frames = frames[::step]
         real_ms = anim.FRAME_MS * step  # how long each uploaded frame should really stay up
         try:
