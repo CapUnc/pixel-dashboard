@@ -373,8 +373,19 @@ def hockey_situation(nhl, left, right):
         for key in ('awayTeam', 'homeTeam'):
             t = nhl.get(key) or {}
             if t.get('abbrev') == team['abbr'] and 'PP' in (t.get('situationDescriptions') or []):
-                return {'power_play': {'side': side, 'time': nhl.get('timeRemaining', '')}}
+                return {'power_play': {'side': side, 'time': nhl.get('timeRemaining', '').lstrip('0')}}
     return {'power_play': None}
+
+
+def hockey_stats(summary, left, right):
+    """Shots and power plays (goals/chances) per side from ESPN's box score: [(label, left, right)]."""
+    teams = {t['team'].get('abbreviation'): {x['name']: x.get('displayValue', '') for x in t.get('statistics', [])}
+             for t in ((summary or {}).get('boxscore') or {}).get('teams', [])}
+    a, b = teams.get(left['abbr']), teams.get(right['abbr'])
+    if not (a and b and a.get('shotsTotal')):
+        return []
+    pp = lambda t: f"{t.get('powerPlayGoals', 0)}/{t.get('powerPlayOpportunities', 0)}"
+    return [('SHOTS', a['shotsTotal'], b['shotsTotal']), ('PP', pp(a), pp(b))]  # two rows is all that fits
 
 
 def parse_game(raw, ours, sport):
@@ -421,6 +432,7 @@ def parse_game(raw, ours, sport):
         game.update(soccer_situation(comp, left, right))
     elif sport == 'hockey':
         game.update(hockey_situation(raw.get('nhl'), left, right))
+        game['stats'] = hockey_stats(raw.get('summary'), left, right)
     elif raw.get('summary'):
         home, away = (left, right) if left['home'] else (right, left)
         win = current_win_prob(raw['summary'], game['period'], game['clock'], home['score'], away['score'])
@@ -661,7 +673,8 @@ SAMPLE_GAMES = {
                        goal=False, spot='GB 34', ball=66, red_zone=False),
     'wild': _sample('hockey', 'nhl', 'P3 8:51', _team('MIN', 3, ['154734', 'a6192e'], False, '30', 'nhl'),
                     _team('UTA', 2, ['71afe5', '090909'], True, '129764', 'nhl'),
-                    power_play={'side': 'left', 'time': '1:23'}, ticker=['TOR 4 CGY 2 P3']),
+                    power_play={'side': 'left', 'time': '1:23'}, ticker=['TOR 4 CGY 2 P3'],
+                    stats=[('SHOTS', '27', '19'), ('PP', '1/3', '0/2')]),
     'mnufc': _sample('soccer', 'mls', "81'", _team('MIN', 2, ['585958', '9bcee3'], True, '17362', 'mls'),
                      _team('SEA', 1, ['2dc84d', '0033a0'], False, '9726', 'mls'),
                      last_goal={'name': 'K.ROSALES', 'minute': "61'", 'side': 'left'}, period=2, clock="81'"),

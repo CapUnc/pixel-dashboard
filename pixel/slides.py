@@ -378,12 +378,20 @@ def live_game(feed_name):
         elif game['sport'] == 'baseball':
             bases_outs_count(img, d, 0, row, game)
             row += 11
-        elif game['sport'] == 'hockey' and game.get('power_play'):
-            pp = game['power_play']
-            c = lc if pp['side'] == 'left' else rc
-            team = left if pp['side'] == 'left' else right
-            d.rectangle([0, row, W - 1, row + 6], fill=tuple(v // 2 for v in c))
-            draw_centered(img, row + 1, f"{team['abbr']} PP {pp['time']}".strip(), WHITE)
+        elif game['sport'] == 'hockey':
+            stats = game.get('stats') or []
+            if game.get('power_play'):  # the band takes the first stat row; shots stay below it
+                pp = game['power_play']
+                c = lc if pp['side'] == 'left' else rc
+                team = left if pp['side'] == 'left' else right
+                d.rectangle([0, row, W - 1, row + 6], fill=tuple(v // 2 for v in c))
+                draw_centered(img, row + 1, f"{team['abbr']} PP {pp['time']}".strip(), WHITE)
+                row, stats = row + 8, stats[:1]
+            for label, a, b in stats:
+                draw_text(img, (0, row), a, lc)
+                draw_right(img, W - 1, row, b, rc)
+                draw_centered(img, row, label, GRAY)
+                row += 6
         elif game['sport'] == 'soccer' and game.get('last_goal'):
             g = game['last_goal']
             draw_right(img, W - 1, row, g['minute'], GRAY)
