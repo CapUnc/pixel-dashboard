@@ -184,6 +184,7 @@ class _TimeoutRequests:
 
 
 DEVICE_FRAME_MS = 100  # frame time sent to the Pixoo for alert animations
+DEVICE_SPEED = 0.6  # measured: it plays each frame in about 0.6 of the time it's given
 TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
 
@@ -244,11 +245,11 @@ class Output:
                 post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
                       'PicID': pid, 'PicSpeed': DEVICE_FRAME_MS,
                       'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
-            # The Pixoo plays a little faster than asked (timing test: about 19 one-second frames in 15 s from the
-            # start of the upload) and then loops, so take the screen back at 70% of the nominal length after the
-            # upload; the engine then shows the last frame as a still for TEXT_HOLD, so an early hand-back only
-            # trims the end of the closing text, never replays the start.
-            done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 * 0.7
+            # The Pixoo plays from the end of the upload at about 0.6 of the frame time it's given, then loops
+            # (timing test: 19 "one-second" frames in ~11 s after the upload; every loop report fits 0.6). Take the
+            # screen back just before that ends; the engine then shows the last frame as a still for TEXT_HOLD, so
+            # an early hand-back only trims the end of the closing text, never replays the start.
+            done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 * DEVICE_SPEED - 0.2
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
             return done  # the engine holds the last frame (pushed as a still) from here
         except requests.RequestException as e:

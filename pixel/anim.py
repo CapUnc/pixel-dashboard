@@ -238,14 +238,15 @@ def fb_runner(d, x, y, color, t, flip=False):
 
 # ---------- Football ----------
 
-def field(d, color):
+def field(d, color, end_zone=True):
     """Night stadium, then the field from y=26 down: yard lines, and the end zone on the right in team colour."""
     rink_back(d, 26, 20)
     d.rectangle([LO, 26, HI, HI], fill=FIELD)
-    for x in range(LO + 4, HI - 12, 9):
+    for x in range(LO + 4, HI if not end_zone else HI - 12, 9):
         d.line([(x, 26), (x, HI)], fill=(60, 160, 80))
-    d.rectangle([HI - 11, 26, HI, HI], fill=tuple(v // 2 for v in color))
-    d.line([(HI - 12, 26), (HI - 12, HI)], fill=WHITE)  # the goal line
+    if end_zone:
+        d.rectangle([HI - 11, 26, HI, HI], fill=tuple(v // 2 for v in color))
+        d.line([(HI - 12, 26), (HI - 12, HI)], fill=WHITE)  # the goal line
 
 
 def football(d, x, y, t, scale=1.0):
@@ -292,7 +293,7 @@ def td_pass(alert, label):
 
     def drop(img, t):
         d = ImageDraw.Draw(img)
-        field(d, c)
+        field(d, c, end_zone=False)  # midfield: the end zone is 40 yards away
         cocked = 0.35 < t < 0.8
         top = FB_TOP if t < 0.8 else no_ball
         arm = ['..OLJJJJJJO.OFF.', '..OLJJJJJJOFFO..', '..OJJJJJJJOOO...'] if cocked else top[11:14]
@@ -306,7 +307,7 @@ def td_pass(alert, label):
 
     def flight(img, t):
         d = ImageDraw.Draw(img)
-        field(d, c)
+        field(d, c, end_zone=False)  # midfield: the end zone is 40 yards away
         shift = int(t * 90) % 9  # the field rushes by underneath
         d.rectangle([LO, 26, HI, HI], fill=FIELD)
         for x in range(LO - shift + 9, HI, 9):
