@@ -372,4 +372,13 @@ from pixel.slides import SLIDES as _SL
 _c = SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_fz.HOOPS_SAMPLE)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
                      now=datetime(2026, 1, 5, 20, 0, 0), elapsed=0, scrolls=[], cycle=0)
 assert _SL['hoops0_live'][0](_c) is not None and _SL['hoops0'][0](_c) is None
+# Breaks: the summary takes the game's live turn for its first minutes, then the game steps aside
+import time as _tm
+import pixel.slides as _S
+_g = dict(SAMPLE_GAMES['vikings'], label='HALF', leaders=[], **{'break': True, 'break_since': _tm.time()})
+_bc = SimpleNamespace(now=datetime(2026, 11, 1, 14, 0), elapsed=0, scrolls=[], cycle=0, feeds={'vikings': SimpleNamespace(data=_g)},
+                      settings={'tiers': {}, 'seconds_per_slide': 30})
+assert _S.live_game('vikings')(_bc) is None and _S.break_summary('vikings')(_bc) is not None
+_g['break_since'] -= 600
+assert _S.break_summary('vikings')(_bc) is None
 print('ok')

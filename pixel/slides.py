@@ -348,8 +348,9 @@ def live_game(feed_name):
     """Live game: logos in the top corners with the clock between, big scores, sport detail, win chance."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
-        if not game or game['state'] != 'in' or game.get('over') or not shows_live(ctx, feed_name, game):
-            return None
+        if (not game or game['state'] != 'in' or game.get('over') or game.get('break')
+                or not shows_live(ctx, feed_name, game)):
+            return None  # in a break the game steps aside (after its break summary) until play resumes
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
         size = LOGO_SIZE.get(game['sport'], 16)
@@ -475,31 +476,6 @@ def linescore(feed_name):
             for y, r in zip((40, 47), runs):
                 if r is not None:
                     draw_text(img, (cx - text_width(str(r)) // 2, y), str(r), WHITE if r else GRAY)
-        return img
-    return slide
-
-
-# ---------- Stats (hockey) ----------
-
-def hockey_box(feed_name):
-    """The box score side by side under the logos: shots, power plays, faceoffs, hits, blocks, giveaways, PIM."""
-    def slide(ctx):
-        game = ctx.feeds[feed_name].data
-        if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'hockey'
-                or not shows_live(ctx, feed_name, game) or not game.get('stats')):
-            return None
-        left, right = game['left'], game['right']
-        lc, rc = team_colors(left, right)
-        img = new()
-        team_mark(img, left, game.get('league', 'team'), 16, 0, 0, lc)
-        team_mark(img, right, game.get('league', 'team'), 16, W - 16, 0, rc)
-        draw_centered(img, 2, game['label'], YELLOW)
-        draw_centered(img, 9, f"{left['score']}-{right['score']}", WHITE)
-        for n, (label, a, b) in enumerate(game['stats']):
-            y = 18 + n * 6
-            draw_text(img, (0, y), a, lc)
-            draw_right(img, W - 1, y, b, rc)
-            draw_centered(img, y, label, GRAY)
         return img
     return slide
 
@@ -678,6 +654,43 @@ def shows_live(ctx, key, game):
 FINAL_LIVE_MINUTES, FINAL_HOURS = 15, 4
 
 
+def summary_card(ctx, game, status):
+    """Logos, the score in the middle (leader bright), the status (FINAL, HALF, END Q1) and the stat leaders taking
+    turns; for a playoff game, first which game it was and the series."""
+    left, right = game['left'], game['right']
+    lc, rc = team_colors(left, right)
+    size = 26  # big logos; the status moves down beside the stat name
+    img = new()
+    team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
+    team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
+    lw, rw = (WHITE, GRAY) if left['score'] > right['score'] else (GRAY, WHITE) if right['score'] > left['score'] \
+        else (WHITE, WHITE)
+    ls, rs = str(left['score']), str(right['score'])
+    scale = 3 if max(len(ls), len(rs)) <= 2 else 2  # three-digit basketball scores drop a size
+    cx = W // 2  # the score sits in the middle, a dash between: 3 - 2
+    draw_right(img, cx - 4, 27, ls, lw, scale)
+    ImageDraw.Draw(img).rectangle([cx - 2, 27 + 2 * scale, cx + 1, 27 + 2 * scale + 1], fill=GRAY)
+    draw_text(img, (cx + 4, 27), rs, rw, scale)
+    draw_text(img, (0, 43), status, YELLOW)
+    cats = game.get('leaders') or []
+    if game.get('note') or game.get('series'):  # first turn: which game it was, and the series after it
+        cats = [{'event': True}] + cats
+    page = cats[_page(ctx, len(cats))] if cats else None
+    if page and page.get('event'):
+        for y, line in ((49, game.get('note')), (55, game.get('series'))):
+            if line:
+                marquee(img, ctx, (0, y), W, line, WHITE if y == 49 else GRAY, 'center')
+    elif page:  # stat leaders take turns: points, rebounds, assists; passing, rushing, receiving...
+        label_x = text_width(status) + 4
+        marquee(img, ctx, (label_x, 43), W - label_x, page['label'], GRAY, 'right')
+        for y, team, c in ((49, left, lc), (55, right, rc)):
+            name, number = page['teams'].get(team['abbr'], ('', ''))
+            if name:
+                draw_right(img, W - 1, y, number, WHITE)
+                marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)
+    return img
+
+
 def final_summary(feed_name, live):
     """The moment a game ends: logos, final score (winner bright), each team's top performer.
     It joins the regular rotation when the game ends and stays a few hours (the live slide is gone by then)."""
@@ -688,37 +701,36 @@ def final_summary(feed_name, live):
         age = (time.time() - game.get('ended_at', time.time())) / 60
         if (age < FINAL_LIVE_MINUTES) != live or age > FINAL_HOURS * 60:
             return None
+        return summary_card(ctx, game, game['final'])
+    return slide
+
+
+BREAK_SUMMARY_SECONDS = 150  # how long into a break its summary keeps the game's live turn
+
+
+def break_summary(feed_name):
+    """At the start of a break (halftime, end of a quarter or period): where the game stands. Hockey and soccer get
+    the team stats side by side, football and basketball the stat leaders. After a couple of minutes the game
+    steps out of the live share until play resumes."""
+    def slide(ctx):
+        game = ctx.feeds[feed_name].data
+        if (not game or not game.get('break') or not shows_live(ctx, feed_name, game)
+                or time.time() - game.get('break_since', 0) > BREAK_SUMMARY_SECONDS):
+            return None
+        if not game.get('stats'):
+            return summary_card(ctx, game, game['label'])
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
-        size = 26  # big logos; FINAL moves down beside the stat name
         img = new()
-        team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
-        team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
-        lw, rw = (WHITE, GRAY) if left['score'] > right['score'] else (GRAY, WHITE)
-        ls, rs = str(left['score']), str(right['score'])
-        scale = 3 if max(len(ls), len(rs)) <= 2 else 2  # three-digit basketball scores drop a size
-        cx = W // 2  # the score sits in the middle, a dash between: 3 - 2
-        draw_right(img, cx - 4, 27, ls, lw, scale)
-        ImageDraw.Draw(img).rectangle([cx - 2, 27 + 2 * scale, cx + 1, 27 + 2 * scale + 1], fill=GRAY)
-        draw_text(img, (cx + 4, 27), rs, rw, scale)
-        draw_text(img, (0, 43), game['final'], YELLOW)
-        cats = game.get('leaders') or []
-        if game.get('note') or game.get('series'):  # first turn: which game it was, and the series after it
-            cats = [{'event': True}] + cats
-        page = cats[_page(ctx, len(cats))] if cats else None
-        if page and page.get('event'):
-            for y, line in ((49, game.get('note')), (55, game.get('series'))):
-                if line:
-                    marquee(img, ctx, (0, y), W, line, WHITE if y == 49 else GRAY, 'center')
-        elif page:  # stat leaders take turns: points, rebounds, assists; passing, rushing, receiving...
-            cat = page
-            label_x = text_width(game['final']) + 4
-            marquee(img, ctx, (label_x, 43), W - label_x, cat['label'], GRAY, 'right')
-            for y, team, c in ((49, left, lc), (55, right, rc)):
-                name, number = cat['teams'].get(team['abbr'], ('', ''))
-                if name:
-                    draw_right(img, W - 1, y, number, WHITE)
-                    marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)
+        team_mark(img, left, game.get('league', 'team'), 16, 0, 0, lc)
+        team_mark(img, right, game.get('league', 'team'), 16, W - 16, 0, rc)
+        draw_centered(img, 2, game['label'], YELLOW)
+        draw_centered(img, 9, f"{left['score']}-{right['score']}", WHITE)
+        for n, (label, a, b) in enumerate(game['stats'][:7]):
+            y = 18 + n * 6
+            draw_text(img, (0, y), a, lc)
+            draw_right(img, W - 1, y, b, rc)
+            draw_centered(img, y, label, GRAY)
         return img
     return slide
 
@@ -1609,18 +1621,17 @@ for _k in GAME_FEEDS:
     SLIDES[f'{_k}_preview'] = (game_preview(_k), (_k,))
     SLIDES[f'{_k}_final_live'] = (final_summary(_k, live=True), (_k,))
     SLIDES[f'{_k}_final'] = (final_summary(_k, live=False), (_k,))
+    SLIDES[f'{_k}_break'] = (break_summary(_k), (_k,))
 SLIDES['calendar'] = (event_calendar, tuple(f'info_{t.key}' for t in TEAMS))
 for _t in TEAMS:
     SLIDES[f'{_t.key}_team'] = (team_page(_t.key), (f'info_{_t.key}',))
 for _k in [t.key for t in TEAMS if t.sport == 'baseball'] + ['champ_mlb']:
     SLIDES[f'{_k}_pitches'] = (pitch_tracker(_k), (_k,))
     SLIDES[f'{_k}_linescore'] = (linescore(_k), (_k,))
-for _k in [t.key for t in TEAMS if t.sport == 'hockey'] + ['champ_nhl']:
-    SLIDES[f'{_k}_stats'] = (hockey_box(_k), (_k,))
 # slides that share the screen with the ticker, and which game feed's scoreboard fills it
 TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
 # a just-ended final is a regular rotation slide: with nothing else live it would otherwise fill 9 slides in 10
-LIVE = set(TICKER) | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_stats'))} | \
+LIVE = set(TICKER) | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_break'))} | \
     {'hoops0_live', 'hoops_vs0_live', 'hoops_hot', 'hoops_lock_live'} | \
     {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 

@@ -1390,8 +1390,6 @@ def frames_for(alert):
         return (swish(alert) if alert['sport'] == 'basketball' else []) + win(alert)
     if k == 'close_game':
         return heartbeat(alert)
-    if k == 'break':
-        return banner(alert, GRAY, [score_text(alert)], flash=False)
     return banner(alert)  # big plays, milestones, big runs, and any kind without its own animation
 
 

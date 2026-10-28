@@ -446,6 +446,19 @@ def hockey_stats(summary, left, right):
         ('PIM', 'penaltyMinutes'))]
 
 
+def soccer_stats(summary, left, right):
+    """Possession, shots, on target, corners, fouls, yellows and saves per side from ESPN's box score."""
+    teams = {t['team'].get('abbreviation'): {x['name']: x.get('displayValue', '') for x in t.get('statistics', [])}
+             for t in ((summary or {}).get('boxscore') or {}).get('teams', [])}
+    a, b = teams.get(left['abbr']), teams.get(right['abbr'])
+    if not (a and b and a.get('possessionPct')):
+        return []
+    pct = lambda t: str(round(float(t.get('possessionPct') or 0)))
+    return [('POSS', pct(a), pct(b))] + [(label, a.get(key, '0'), b.get(key, '0')) for label, key in (
+        ('SHOTS', 'totalShots'), ('ON TARGET', 'shotsOnTarget'), ('CORNERS', 'wonCorners'), ('FOULS', 'foulsCommitted'),
+        ('YELLOWS', 'yellowCards'), ('SAVES', 'saves'))]
+
+
 def parse_game(raw, ours, sport):
     """Everything the slides need. Our team goes on the left; in other teams' games, away is left."""
     today = datetime.now(CENTRAL).date()
@@ -477,6 +490,11 @@ def parse_game(raw, ours, sport):
         game['leaders'] = top_performers(raw.get('summary'), sport)
     if game['state'] != 'in':
         return game
+    # a break in play (halftime, between quarters or periods): the game steps out of the live share after a summary.
+    # Baseball keeps its own between-innings view (who's due up, the line score): those breaks are two minutes.
+    game['break'] = sport != 'baseball' and bool(re.match(r'(HALF|HT|END|INT)', game['label']))
+    if game['break']:
+        game['leaders'] = top_performers(raw.get('summary'), sport)
     sit = comp.get('situation') or {}
     if sport == 'football':
         if game['detail'].upper().startswith(('HALF', 'END')):
@@ -488,6 +506,7 @@ def parse_game(raw, ours, sport):
         game.update(baseball_situation(sit, raw.get('mlb'), left, right, game['detail'].upper().startswith('TOP')))
     elif sport == 'soccer':
         game.update(soccer_situation(comp, left, right))
+        game['stats'] = soccer_stats(raw.get('summary'), left, right)
     elif sport == 'hockey':
         game.update(hockey_situation(raw.get('nhl'), left, right))
         game['stats'] = hockey_stats(raw.get('summary'), left, right)
@@ -523,6 +542,7 @@ class GameFeed(Feed):
         self._prev, self._memory = None, {'ours': bool(ours)}  # alert detection: last poll and what already fired
         self.alerts = []  # new alerts; the engine takes them
         self._ended = {}  # game id -> when we first saw it over (ESPN gives no end time)
+        self._breaks = {}  # (game id, break label) -> when we first saw that break
         super().__init__(name, self._poll, lambda g: 15 if g and g['state'] == 'in' else
                          300 if g and (g.get('over') or g['state'] is None) else 60, stale_after=900)
 
@@ -545,6 +565,8 @@ class GameFeed(Feed):
         except Exception:
             log.exception('alert detection failed for %s', self.name)
         self._prev = game
+        if game.get('break'):
+            game['break_since'] = self._breaks.setdefault((game['id'], game['label']), time.time())
         if game.get('over'):
             if game['id'] not in self._ended:
                 self._ended[game['id']] = time.time() if (prev or {}).get('state') == 'in' else estimated_end(game)

@@ -262,10 +262,7 @@ def detect(prev, game, raw, state):
         if close_late(game) and not state.get('close'):
             out.append(_alert('close_game', game, game['left'], 'CLOSE GAME', game.get('label', '')))
         state['close'] = state.get('close') or close_late(game)
-        label = (game.get('label') or '').upper()
-        if label != state.get('label') and re.match(r'(HALF|END|INT)', label) and sport != 'baseball':
-            out.append(_alert('break', game, game['left'], 'HALFTIME' if 'HALF' in label else label, ''))
-        state['label'] = label
+        # breaks (halftime, end of a period) get the break summary slide instead of an alert
     if game['state'] == 'post' and (prev or {}).get('state') == 'in' and 'final' not in state['fired']:
         state['fired'].add('final')
         left, right = game['left'], game['right']
@@ -341,5 +338,4 @@ SAMPLES = {
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
     'Win': _s('win', 'football', 'WIN', '21-17'),
     'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),
-    'Score at a break': _s('break', 'football', 'HALFTIME', ''),
 }
