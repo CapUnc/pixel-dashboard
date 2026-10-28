@@ -25,6 +25,7 @@ FULL_H = SIZE - 2 * MARGIN  # 60 x 60: everything else
 WHITE, GRAY, DIM = (255, 255, 255), (160, 160, 160), (110, 110, 110)
 TEAL, CORAL, BLUE = (47, 211, 176), (255, 122, 89), (90, 160, 255)
 YELLOW, GREEN, RED = (255, 210, 74), (61, 190, 106), (255, 50, 50)
+ORANGE = (255, 140, 30)
 ASSETS = Path(__file__).resolve().parent.parent / 'assets' / 'approved'
 
 
@@ -1219,6 +1220,8 @@ def _nws(ctx, major):
 
 
 def _weather_alert(ctx, active, flashing):
+    """The banner, then the alert in big letters (the kind on top, WARNING / WATCH / ADVISORY under it in its
+    colour), its details, and how long it has left."""
     a = active[int(getattr(ctx, 'elapsed', 0) // 10) % len(active)]
     img = new()
     d = ImageDraw.Draw(img)
@@ -1229,16 +1232,32 @@ def _weather_alert(ctx, active, flashing):
     else:
         d.rectangle([0, 0, W - 1, 12], outline=color)
         draw_centered(img, 4, 'WEATHER ALERT', color)
+    words = a['event'].upper().split()
+    kind, level = ' '.join(words[:-1]) or words[-1], words[-1] if len(words) > 1 else ''
+    level_color = RED if level == 'WARNING' else ORANGE if level == 'WATCH' else YELLOW
     y = 16
-    for line in wrap(a['event'])[:3]:
-        draw_centered(img, y, line, WHITE)
+    if text_width(kind, 2) <= W:  # TORNADO / WATCH, two big lines
+        draw_centered(img, y, kind, WHITE, 2)
+        y += 13
+    else:  # SEVERE THUNDERSTORM: small lines, then the big level
+        for line in wrap(kind)[:2]:
+            draw_centered(img, y, line, WHITE)
+            y += 7
+        y += 1
+    if level:
+        draw_centered(img, y, level, level_color, fit_scale(level, W, 2))
+        y += 13
+    y += 1
+    for line in a['details'][:2]:
+        marquee(img, ctx, (0, y), W, line, YELLOW, 'center')
         y += 7
-    y += 2
-    for line in a['details'][:3]:
-        marquee(img, ctx, (0, y), W, line, YELLOW)
-        y += 7
+    if a.get('ends') and y <= FULL_H - 5:
+        left = int((datetime.fromisoformat(a['ends']) - ctx.now).total_seconds() // 60)
+        if left > 0:
+            draw_centered(img, FULL_H - 5, f"ENDS IN {left // 60}H {left % 60:02d}M" if left >= 60 else
+                          f'ENDS IN {left} MIN', GRAY)
     if len(active) > 1:
-        draw_right(img, W - 1, FULL_H - 5, f'{active.index(a) + 1}/{len(active)}', DIM)
+        draw_text(img, (0, FULL_H - 5), f'{active.index(a) + 1}/{len(active)}', DIM)
     return img
 
 
@@ -1263,11 +1282,26 @@ def radar(ctx):
         return None
     frames = data['frames']
     step = int(getattr(ctx, 'elapsed', 0) * 2) % (len(frames) + 3)  # half a second a frame, hold the newest
+    k = min(step, len(frames) - 1)
     img = new()
-    img.paste(frames[min(step, len(frames) - 1)].resize((W, FULL_H)), (0, 0))
+    img.paste(frames[k].resize((W, FULL_H)), (0, 0))
+    d = ImageDraw.Draw(img)
     if int(time.monotonic() * 2) % 2 == 0:
-        ImageDraw.Draw(img).rectangle([W // 2 - 1, FULL_H // 2 - 1, W // 2, FULL_H // 2], fill=WHITE)
+        d.rectangle([W // 2 - 1, FULL_H // 2 - 1, W // 2, FULL_H // 2], fill=WHITE)
+    d.rectangle([0, 0, text_width('RADAR') + 1, 6], fill=(0, 0, 0))  # labels stay readable over the echoes
     draw_text(img, (0, 0), 'RADAR', GRAY)
+    times = data.get('times') or []
+    if k < len(times):  # each frame's time, bottom left, and NOW on the newest; dots show where in the loop
+        t = datetime.fromisoformat(times[k].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
+        stamp = f"{t.hour % 12 or 12}:{t.minute:02d}{'A' if t.hour < 12 else 'P'}"
+        d.rectangle([0, FULL_H - 7, text_width(stamp) + 1, FULL_H - 1], fill=(0, 0, 0))
+        draw_text(img, (0, FULL_H - 6), stamp, WHITE)
+        if k == len(frames) - 1:
+            d.rectangle([W - 18, FULL_H - 7, W - 1, FULL_H - 1], fill=(0, 0, 0))
+            draw_right(img, W - 1, FULL_H - 6, 'NOW', YELLOW)
+        for n in range(len(frames)):
+            x = W - 2 - (len(frames) - n) * 3
+            d.point((x, 1), WHITE if n == k else DIM)
     return img
 
 

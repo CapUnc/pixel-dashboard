@@ -134,7 +134,7 @@ def fetch_radar(frames=6):
         frame = Image.new('RGB', img.size)
         frame.paste(img, mask=img.split()[3].point(lambda a: 255 if a > 60 else 0))
         out.append(frame)
-    return {'frames': out, 'time': picks[-1] if picks else None}
+    return {'frames': out, 'times': picks, 'time': picks[-1] if picks else None}  # times: UTC, one per frame
 
 
 # ---------- Countdowns and holidays ----------
@@ -333,4 +333,6 @@ def sample_radar():
                 if dist < 9 and (x * 7 + y * 3) % 5:
                     px[x, y] = (40, 200, 60) if dist > 5 else (240, 220, 40) if dist > 2 else (230, 40, 40)
         frames.append(img)
-    return {'frames': frames, 'time': 'sample'}
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    times = [(now - timedelta(minutes=10 * (5 - k))).isoformat() for k in range(6)]
+    return {'frames': frames, 'times': times, 'time': 'sample'}
