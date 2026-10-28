@@ -597,6 +597,10 @@ class Engine:
                 monday = today + timedelta(days=(7 - today.weekday()) % 7)  # this coming (or today's) Monday
                 self.store['trash_delayed'] = None if self.store['trash_delayed'] == monday.isoformat() else monday.isoformat()
                 self.store.save()
+            elif do == 'photo_crop':  # from the console: the crop for one photo, or None for the automatic one
+                extras.save_crop(str(body.get('name')), body.get('crop'))
+                if 'photos' in self.feeds:
+                    self.feeds['photos'].refresh()
             elif do == 'calendar_toggle':
                 self.store['calendars'][str(body.get('name'))] = bool(body.get('on'))
                 self.store.save()

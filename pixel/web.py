@@ -8,7 +8,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import factory
+from urllib.parse import unquote
+
+from . import extras, factory
 
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
@@ -38,6 +40,13 @@ def serve(engine, port):
                 self._send(200, engine.state())
             elif path == '/api/recordings':
                 self._send(200, engine.recordings())
+            elif path == '/api/photos':
+                self._send(200, {'photos': extras.photo_list()})
+            elif path.startswith('/photos/'):  # a photo, small, for picking its crop
+                try:
+                    self._send(200, extras.photo_thumb(unquote(path[len('/photos/'):])), 'image/jpeg')
+                except (ValueError, OSError):
+                    self._send(404, {'error': 'not found'})
             elif path == '/api/assets':
                 self._send(200, {'assets': factory.status(), 'ready': factory.ready()})
             elif path.startswith('/assets/') and path.endswith('.png'):

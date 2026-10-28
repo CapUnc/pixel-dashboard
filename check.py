@@ -359,4 +359,11 @@ import time as _t
 from pixel.games import estimated_end
 assert _t.time() - estimated_end({'start': '2026-10-25T17:00Z', 'sport': 'football'}) > 4 * 3600
 assert estimated_end({'start': '2099-01-01T00:00Z', 'sport': 'hockey'}) <= _t.time()
+
+# Photo crops from the console: a square inside the photo whatever the numbers say
+from PIL import Image as _I
+from pixel.extras import apply_crop
+_p = _I.new('RGB', (200, 100))
+assert apply_crop(_p, {'x': 0.5, 'y': 0.5, 's': 1.0}).size == (100, 100)
+assert apply_crop(_p, {'x': 1.0, 'y': 0.0, 's': 0.5}).getbbox() is None and apply_crop(_p, {'x': 1.0, 'y': 0.0, 's': 0.5}).size == (50, 50)
 print('ok')

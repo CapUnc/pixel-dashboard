@@ -155,6 +155,13 @@ nav a[aria-current=page]{color:var(--teal)}
     <div id="assetList" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
 
+  <!-- Photos (crop each one) -->
+  <div data-tab="photos" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Photos</h1></div>
+    <p class="muted">Drag the square to move the crop, use the slider to zoom. The small picture is roughly how it looks on the display. Save keeps it; Automatic goes back to cropping around faces.</p>
+    <div id="photoList" style="display:flex;flex-direction:column;gap:16px"></div>
+  </div>
+
   <!-- Settings -->
   <div data-tab="settings" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Settings</h1></div>
@@ -167,7 +174,7 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <section>
       <h2>Features</h2>
-      <div class="row"><span>Photos</span><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></div>
+      <div class="row"><span>Photos</span><span style="display:flex;gap:12px;align-items:center"><a href="#photos" class="muted">Crops</a><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></span></div>
       <div class="row"><span>Stocks</span><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></div>
       <div class="row"><span>News</span><button type="button" class="switch" aria-label="News" data-setting="news"></button></div>
       <div class="row"><span>This day in MN history</span><button type="button" class="switch" aria-label="This day in MN history" data-setting="mn_history"></button></div>
@@ -239,6 +246,7 @@ let state = null;
 function route() {
   const tab = (location.hash || '#home').slice(1);
   if (tab === 'assets') loadAssets();
+  if (tab === 'photos') loadPhotos();
   document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('shown', el.dataset.tab === tab));
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
@@ -397,6 +405,63 @@ $('#findLeagues').onclick = async () => {
 };
 
 const PX = 6;  // LED preview scale
+async function loadPhotos() {
+  const r = await (await fetch('/api/photos')).json();
+  const list = $('#photoList');
+  if (!r.photos.length) { list.innerHTML = '<p class="muted">No photos in the photos folder yet.</p>'; return; }
+  list.innerHTML = r.photos.map(p => `<section data-photo="${esc(p.name)}">
+    <div class="cropbox" style="position:relative;overflow:hidden;border-radius:10px;touch-action:none;user-select:none">
+      <img src="/photos/${encodeURIComponent(p.name)}" alt="${esc(p.name)}" style="width:100%;display:block" draggable="false">
+      <div class="sq" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move"></div>
+    </div>
+    <div class="row"><label class="muted" for="zoom-${esc(p.name)}">Zoom</label><input id="zoom-${esc(p.name)}" class="zoom" type="range" min="15" max="100" style="flex:1"></div>
+    <div class="row">
+      <canvas width="60" height="60" style="width:120px;height:120px;image-rendering:pixelated;border-radius:8px;background:#000"></canvas>
+      <div style="display:flex;flex-direction:column;gap:8px;flex:1"><button type="button" class="btn save">Save</button><button type="button" class="btn auto">Automatic</button></div>
+    </div>
+    <p class="muted status">${p.auto ? 'Automatic crop' : 'Your crop'}</p>
+  </section>`).join('');
+  r.photos.forEach(p => {
+    const card = list.querySelector(`[data-photo="${CSS.escape(p.name)}"]`);
+    const img = card.querySelector('img'), sq = card.querySelector('.sq'), zoom = card.querySelector('.zoom');
+    const canvas = card.querySelector('canvas'), status = card.querySelector('.status');
+    let c = {...p.crop};
+    const box = () => {  // the square in displayed pixels, kept inside the photo
+      const W = img.clientWidth, H = img.clientHeight, side = c.s * Math.min(W, H);
+      const left = Math.min(Math.max(0, c.x * W - side / 2), W - side), top = Math.min(Math.max(0, c.y * H - side / 2), H - side);
+      return {W, H, side, left, top};
+    };
+    const draw = () => {
+      if (!img.naturalWidth) return;
+      const b = box();
+      Object.assign(sq.style, {left: b.left + 'px', top: b.top + 'px', width: b.side + 'px', height: b.side + 'px'});
+      c.x = (b.left + b.side / 2) / b.W; c.y = (b.top + b.side / 2) / b.H;
+      const k = img.naturalWidth / b.W, g = canvas.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, b.left * k, b.top * k, b.side * k, b.side * k, 0, 0, 60, 60);
+    };
+    zoom.value = Math.round(c.s * 100);
+    zoom.oninput = () => { c.s = zoom.value / 100; status.textContent = 'Not saved'; draw(); };
+    img.onload = draw; if (img.complete) draw();
+    let drag = null;
+    card.querySelector('.cropbox').onpointerdown = e => { drag = {x: e.clientX, y: e.clientY}; e.target.setPointerCapture(e.pointerId); };
+    card.querySelector('.cropbox').onpointermove = e => {
+      if (!drag) return;
+      c.x += (e.clientX - drag.x) / img.clientWidth; c.y += (e.clientY - drag.y) / img.clientHeight;
+      drag = {x: e.clientX, y: e.clientY}; status.textContent = 'Not saved'; draw();
+    };
+    card.querySelector('.cropbox').onpointerup = () => { drag = null; };
+    card.querySelector('.save').onclick = async () => {
+      status.textContent = 'Saving…';
+      status.textContent = await act({do: 'photo_crop', name: p.name, crop: c}) ? 'Saved: the display uses it from the next photo' : 'Failed';
+    };
+    card.querySelector('.auto').onclick = async () => {
+      if (await act({do: 'photo_crop', name: p.name, crop: null})) loadPhotos();
+    };
+  });
+  addEventListener('resize', () => list.querySelectorAll('img').forEach(i => i.onload && i.onload()), {once: true});
+}
+
 async function loadAssets() {
   const r = await (await fetch('/api/assets')).json();
   $('#assetsReady').innerHTML = r.ready.length

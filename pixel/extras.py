@@ -36,35 +36,105 @@ def faces(img):
     return [tuple(int(v * s) for v in f) for f in found]
 
 
-def crop_to_faces(img):
-    """A square around everyone's faces, with room for hair and shoulders; the centre when there are none."""
+CROPS = ROOT / 'data' / 'photo_crops.json'  # file name -> crop set in the console
+
+
+def auto_crop(img):
+    """A square around everyone's faces, with room for hair and shoulders; the centre when there are none.
+    As fractions: x, y the centre (of width, height), s the side (of the shorter edge)."""
     w, h = img.size
     boxes = faces(img)
-    if boxes:
-        x0 = min(x for x, y, fw, fh in boxes)
-        y0 = min(y for x, y, fw, fh in boxes)
-        x1 = max(x + fw for x, y, fw, fh in boxes)
-        y1 = max(y + fh for x, y, fw, fh in boxes)
-        side = max(x1 - x0, y1 - y0) * 1.9  # a close-up: faces fill about half the square
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + (y1 - y0) * 0.15
+    if not boxes:
+        return {'x': 0.5, 'y': 0.5, 's': 1.0}
+    x0 = min(x for x, y, fw, fh in boxes)
+    y0 = min(y for x, y, fw, fh in boxes)
+    x1 = max(x + fw for x, y, fw, fh in boxes)
+    y1 = max(y + fh for x, y, fw, fh in boxes)
+    side = max(x1 - x0, y1 - y0) * 1.9  # a close-up: faces fill about half the square
+    return {'x': (x0 + x1) / 2 / w, 'y': ((y0 + y1) / 2 + (y1 - y0) * 0.15) / h, 's': min(1.0, side / min(w, h))}
+
+
+def apply_crop(img, c):
+    w, h = img.size
+    side = max(8, min(c['s'] * min(w, h), w, h))
+    left = min(max(0, c['x'] * w - side / 2), w - side)
+    top = min(max(0, c['y'] * h - side / 2), h - side)
+    return img.crop((int(left), int(top), int(left + side), int(top + side)))
+
+
+def load_crops():
+    try:
+        return json.loads(CROPS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_crop(name, crop):
+    """Store the crop picked in the console for one photo (None goes back to the automatic one)."""
+    if name not in photo_names():
+        raise ValueError('no such photo')
+    crops = load_crops()
+    if crop is None:
+        crops.pop(name, None)
     else:
-        side, cx, cy = min(w, h), w / 2, h / 2
-    side = min(side, w, h)
-    left = min(max(0, cx - side / 2), w - side)
-    top = min(max(0, cy - side / 2), h - side)
-    return img.crop((int(left), int(top), int(left + side), int(top + side))), bool(boxes)
+        crops[name] = {k: min(1.0, max(0.0, float(crop[k]))) for k in ('x', 'y', 's')}
+    CROPS.parent.mkdir(parents=True, exist_ok=True)
+    CROPS.write_text(json.dumps(crops, indent=1))
 
 
-def led_photo(path):
-    """A photo as 60x60 LED art: turned upright, cropped to faces, shrunk, a little more colour and contrast
-    (LEDs wash out soft photos). Cached by file and modification time."""
+def photo_names():
+    return sorted(p.name for p in PHOTOS.glob('*') if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.heic', '.webp'))
+
+
+def open_photo(name):
+    """A photo by its file name, only from the photos folder, turned upright."""
+    if name not in photo_names():
+        raise ValueError('no such photo')
+    return ImageOps.exif_transpose(Image.open(PHOTOS / name)).convert('RGB')
+
+
+def photo_list():
+    """Each photo with its crop for the console: the one set there, or the automatic one."""
+    crops = load_crops()
+    out = []
+    for name in photo_names():
+        try:
+            out.append({'name': name, 'crop': crops.get(name) or _auto_crop_cached(name), 'auto': name not in crops})
+        except Exception as e:
+            log.warning('photo %s skipped: %s', name, e)
+    return out
+
+
+def _auto_crop_cached(name):
+    mtime = (PHOTOS / name).stat().st_mtime_ns
+    if _AUTO.get(name, (None,))[0] != mtime:
+        _AUTO[name] = (mtime, auto_crop(open_photo(name)))
+    return _AUTO[name][1]
+
+
+_AUTO = {}
+
+
+def photo_thumb(name, size=480):
+    """The whole photo, small, as JPEG bytes, for picking a crop in the console."""
+    import io
+    img = open_photo(name)
+    img.thumbnail((size, size))
+    buf = io.BytesIO()
+    img.save(buf, 'JPEG', quality=85)
+    return buf.getvalue()
+
+
+def led_photo(path, crop=None):
+    """A photo as 60x60 LED art: turned upright, cropped (the console's crop, else to faces), shrunk, a little more
+    colour and contrast (LEDs wash out soft photos). Cached by file, modification time and crop."""
     stat = path.stat()
-    key = hashlib.sha1(f'{path.name}{stat.st_mtime_ns}'.encode()).hexdigest()[:16]
+    key = hashlib.sha1(f'{path.name}{stat.st_mtime_ns}{json.dumps(crop, sort_keys=True)}'.encode()).hexdigest()[:16]
     cached = PHOTO_CACHE / f'{key}.png'
     if cached.exists():
         return Image.open(cached).convert('RGB')
     img = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
-    square, _ = crop_to_faces(img)
+    square = apply_crop(img, crop or auto_crop(img))
     out = square.resize((SIZE, SIZE), Image.LANCZOS)
     out = ImageEnhance.Contrast(ImageEnhance.Color(out).enhance(1.3)).enhance(1.15)
     PHOTO_CACHE.mkdir(parents=True, exist_ok=True)
@@ -74,11 +144,11 @@ def led_photo(path):
 
 def scan_photos():
     """Every photo in the folder, ready to show. Re-scanned every 10 minutes, so new photos appear on their own."""
-    files = sorted(p for p in PHOTOS.glob('*') if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.heic', '.webp'))
+    crops = load_crops()
     out = []
-    for p in files:
+    for p in (PHOTOS / n for n in photo_names()):
         try:
-            out.append({'name': p.name, 'image': led_photo(p)})
+            out.append({'name': p.name, 'image': led_photo(p, crops.get(p.name))})
         except Exception as e:  # e.g. a HEIC without a decoder: skip it, keep the rest
             log.warning('photo %s skipped: %s', p.name, e)
     return out
