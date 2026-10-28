@@ -307,8 +307,8 @@ def close_late(game):
         return p >= 4 and margin <= 8
     if sport == 'basketball':
         return (p == 4 and secs <= 300 or p > 4) and margin <= 5
-    if sport == 'hockey':
-        return p >= 3 and margin <= 1
+    if sport == 'hockey':  # the last 5 minutes of the third, or overtime
+        return (p == 3 and secs <= 300 or p > 3) and margin <= 1
     if sport == 'soccer':  # the clock is in minutes, e.g. 78' or 90'+2'
         minute = int((re.match(r'\d+', game['clock'] or '') or [0])[0])
         return p >= 2 and minute >= 75 and margin <= 1

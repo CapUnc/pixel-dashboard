@@ -219,6 +219,7 @@ from pixel.games import close_late
 st = lambda tiers: SimpleNamespace(settings={'tiers': tiers})
 wild = SAMPLE_GAMES['wild']  # P3, up 3-2; tested as if it were the Lynx' digest-tier game
 assert close_late(wild) and shows_live(st({}), 'lynx', wild)
+assert not close_late(dict(wild, clock='19:52'))  # hockey: only the last 5 minutes of the third count
 blowout = dict(wild, left=dict(wild['left'], score=6))
 assert not shows_live(st({}), 'lynx', blowout) and shows_live(st({'lynx': 'live'}), 'lynx', blowout)
 assert shows_live(st({}), 'lynx', dict(blowout, postseason=True)) and not shows_live(st({'vikings': 'off'}), 'vikings', blowout)
