@@ -17,7 +17,7 @@ import requests
 from . import alerts, anim, extras, factory, fantasy, household, recorder, slides
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
-from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, TICKER_Y, W, blank, draw_scrolls, draw_ticker, place, stale_frame
+from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, W, blank, draw_scrolls, draw_ticker, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -194,11 +194,13 @@ class Output:
         self.pixoo = Pixoo(ip or '127.0.0.1', simulated=self.simulated,
                            simulation_config=SimulatorConfiguration(6))
         self.last_bytes = self.last_push = None
-        self.brightness = self.screen_on = self.texts = None
+        self.brightness = self.screen_on = None
 
-    def show(self, img, view, screen_on, brightness, texts):
-        """img: the frame for the device. view: the same frame with moving text drawn in, for the simulator.
-        texts: the ticker and scrolling regions, which the real Pixoo scrolls itself on top of img."""
+    def show(self, view, screen_on, brightness):
+        """view: the whole frame, scrolling text and ticker drawn in. The Pixoo's own text is no use here: its
+        smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
+        ponytail: up to 4 pushes a second carries the scrolling; if the Pixoo ever chokes on that, send the motion
+        as short looping animations (see play) instead."""
         try:
             if screen_on != self.screen_on:
                 self.pixoo.set_screen(screen_on)
@@ -206,20 +208,15 @@ class Output:
             if brightness != self.brightness:
                 self.pixoo.set_brightness(brightness)
                 self.brightness = brightness
-            raw = img.tobytes()
+            raw = view.tobytes()
             if self.simulated:  # push every tick so the Tk window stays responsive
                 self._push(view if screen_on else blank())
-                return
-            elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 1:
-                self._push(img)
+            elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
+                self._push(view)
                 self.last_bytes, self.last_push = raw, time.monotonic()
-                self.texts = None  # assume a new picture clears the device's text; resend it
-            if texts != self.texts:
-                self._texts(texts)
-                self.texts = texts
         except requests.RequestException as e:
             log.warning('pixoo push failed: %s', e)
-            self.screen_on = self.brightness = self.last_bytes = self.texts = None  # resend all on reconnect
+            self.screen_on = self.brightness = self.last_bytes = None  # resend all on reconnect
 
     def play(self, frames):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
@@ -245,12 +242,6 @@ class Output:
         self.pixoo.draw_image(img)
         self.pixoo.push()
 
-    def _texts(self, texts):
-        # ponytail: font id, speed, and whether a new picture clears text are unverified until the Pixoo arrives
-        requests.post(f'http://{self.pixoo.ip_address}/post', json={'Command': 'Draw/ClearHttpText'}, timeout=5)
-        for ident, (x, y, width, text, color) in enumerate(texts, 1):
-            self.pixoo.send_text(text, xy=(x, y), color=color, identifier=ident, font=2, width=width,
-                                 movement_speed=60)
 
 
 class Engine:
@@ -261,8 +252,8 @@ class Engine:
         self.severe_shown = {}  # alert id -> when its overlay last played
         self.scheduler = Scheduler()
         self.time_offset = timedelta()  # test mode: pretend it's another time
-        self.slide, self.frame, self.view, self.quiet = None, blank(), blank(), False
-        self.ticker, self.ticker_offset, self.texts = '', 0, []
+        self.slide, self.view, self.quiet = None, blank(), False
+        self.ticker, self.ticker_offset = '', 0
         self.lock = threading.Lock()
         self._png = None
         self._replay = None  # (feed name, recording) while test mode replays a game
@@ -295,15 +286,11 @@ class Engine:
                 and not self.overlay else ''
             self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
             scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
-            # the device gets the still parts (it scrolls text itself); the simulator and console get everything
-            self.frame = draw_ticker(img.copy(), '', 0) if self.ticker else img
             view = draw_ticker(img.copy(), self.ticker, self.ticker_offset) if self.ticker else img.copy()
             draw_scrolls(view, scrolls, ctx.elapsed)
-            self.texts = ([(MARGIN, TICKER_Y + 2, W, self.ticker, (255, 255, 255))] if self.ticker else []) + \
-                [(r['x'], r['y'], r['w'], r['text'], r['color']) for r in scrolls]
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
-            return self.frame, self.view
+            return self.view
 
     def ticker_text(self, feed_key):
         """The game's event and series, recent low-priority alerts, then the other games on the same league's scoreboard."""

@@ -38,11 +38,11 @@ def main():
     web.serve(engine, int(os.environ.get('CONSOLE_PORT', 8064)))
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
     while True:
-        frame, view = engine.tick()
+        view = engine.tick()
         if engine.animation:
             out.play(engine.animation)
             engine.animation = None
-        out.show(frame, view, engine.screen_on, engine.settings['brightness'], engine.texts)
+        out.show(view, engine.screen_on, engine.settings['brightness'])
         time.sleep(0.05 if engine.overlay else 0.25)  # alerts play at 75 ms a frame
 
 
