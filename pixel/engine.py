@@ -183,9 +183,7 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
-# Seen on the real Pixoo: asked for 150 ms a frame it played about 100 ms a frame (a goal ran ~4.3 s, not 6.5,
-# and looped half again before the display took the screen back), so animations go out at 100 ms, which it keeps.
-DEVICE_FRAME_MS = 100
+DEVICE_FRAME_MS = 100  # frame time sent to the Pixoo for alert animations
 TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
 
@@ -234,15 +232,23 @@ class Output:
         frames = frames[::step]
         try:
             post = lambda body: requests.post(f'http://{self.pixoo.ip_address}/post', json=body, timeout=5)
-            post({'Command': 'Draw/ResetHttpGifId'})
+            # The Pixoo only replaces what it shows with a picture whose id is newer, so the animation takes the
+            # next id from the pixoo library's own counter and leaves the counter there. (It used to reset and use
+            # id 1: every picture after an alert then flashed for an instant and the animation kept looping.)
+            pid = self.pixoo._Pixoo__counter + 1
+            if pid >= 32:  # the library resets at 32 too
+                post({'Command': 'Draw/ResetHttpGifId'})
+                pid = 1
+            self.pixoo._Pixoo__counter = pid
             for i, f in enumerate(frames):
                 post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
-                      'PicID': 1, 'PicSpeed': DEVICE_FRAME_MS,
+                      'PicID': pid, 'PicSpeed': DEVICE_FRAME_MS,
                       'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
-            # The Pixoo starts playing once the last frame is in (seen on the real one: the upload, ~0.17 s a frame,
-            # shows nothing) and then loops, so take the screen back one animation-length after the upload ends,
-            # a little early so the loop never shows its first frame again.
-            done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 - 0.3
+            # The Pixoo plays a little faster than asked (timing test: about 19 one-second frames in 15 s from the
+            # start of the upload) and then loops, so take the screen back at 70% of the nominal length after the
+            # upload; the engine then shows the last frame as a still for TEXT_HOLD, so an early hand-back only
+            # trims the end of the closing text, never replays the start.
+            done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 * 0.7
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
             return done  # the engine holds the last frame (pushed as a still) from here
         except requests.RequestException as e:
