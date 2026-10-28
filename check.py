@@ -381,4 +381,14 @@ _bc = SimpleNamespace(now=datetime(2026, 11, 1, 14, 0), elapsed=0, scrolls=[], c
 assert _S.live_game('vikings')(_bc) is None and _S.break_summary('vikings')(_bc) is not None
 _g['break_since'] -= 600
 assert _S.break_summary('vikings')(_bc) is None
+# Fantasy lead change: an alert when the win chance crosses 50% while NFL games are on, nothing inside 49-51%
+from pixel.engine import Engine as _E
+_lg = lambda w: {'nfl_live': True, 'leagues': [{'id': 'L', 'name': 'Empire', 'nick': {1: 'ME', 2: 'YOU'},
+                                                'mine': ({'roster': 1, 'win': w}, {'roster': 2, 'win': 1 - w})}]}
+_fz2 = SimpleNamespace(data=_lg(0.45))
+_e = _E({'fantasy': _fz2}, SimpleNamespace(__getitem__=lambda s, k: None))
+for _w in (0.45, 0.50, 0.47, 0.53):
+    _fz2.data = _lg(_w)
+    _e.fantasy_flips()
+assert [q[2]['label'] for q in _e.queue] == ['AHEAD!'], _e.queue
 print('ok')

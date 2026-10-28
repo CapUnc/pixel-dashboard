@@ -8,7 +8,7 @@ import re
 
 from PIL import Image, ImageDraw, ImageEnhance
 
-from .font import draw_centered, draw_text, fit_scale, text_width
+from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 from .slides import team_color, team_colors
 
 FRAME_MS = 75
@@ -1345,6 +1345,34 @@ def heartbeat(alert):
     return seg(show)
 
 
+def fantasy_flip(alert):
+    """A tug of war: Matt's teal against his opponent's coral, the split sliding across the middle as the win
+    chance goes from one side of 50% to the other, then AHEAD! or BEHIND."""
+    me, opp = alert['team'], alert['other']
+    ahead = alert['after'] > 0.5
+
+    def tug(img, t):
+        d = ImageDraw.Draw(img)
+        small(img, 4, alert['sub'], GRAY)
+        draw_text(img, (LO, 14), me['abbr'], TEAL)
+        draw_right(img, HI, 14, opp['abbr'], CORAL)
+        win = alert['before'] + (alert['after'] - alert['before']) * ease(min(1, t / 0.75))
+        split = LO + round((HI - LO + 1) * win)
+        d.rectangle([LO, 24, split - 1, 37], fill=TEAL)
+        d.rectangle([split, 24, HI, 37], fill=CORAL)
+        crossed = (win > 0.5) == ahead
+        d.line([(32, 21), (32, 40)], fill=WHITE if crossed and int(t * 12) % 2 else GRAY)  # the 50% line
+        draw_text(img, (LO, 43), f'{round(win * 100)}%', TEAL, 2)
+        draw_right(img, HI, 43, f'{round((1 - win) * 100)}%', CORAL, 2)
+
+    def say(img, t):
+        band(img, 8, 22, TEAL if ahead else CORAL, alert['label'], max_scale=3)
+        small(img, 36, 'LEAD CHANGE', WHITE)
+        small(img, 45, alert['sub'], GRAY)
+        small(img, 54, f"{round(alert['after'] * 100)}% TO WIN", TEAL if ahead else CORAL)
+    return seg(tug, 36) + beat(tug) + seg(say, 30)
+
+
 def frames_for(alert):
     """(draw function, t) steps for an alert."""
     k, label = alert['kind'], alert.get('label', '')
@@ -1388,6 +1416,8 @@ def frames_for(alert):
         return walk_off(alert)
     if k == 'win':
         return (swish(alert) if alert['sport'] == 'basketball' else []) + win(alert)
+    if k == 'fantasy_flip':
+        return fantasy_flip(alert)
     if k == 'close_game':
         return heartbeat(alert)
     return banner(alert)  # big plays, milestones, big runs, and any kind without its own animation

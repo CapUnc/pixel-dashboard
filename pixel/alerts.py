@@ -23,6 +23,16 @@ def _alert(kind, game, team, label, sub='', **extra):
             'right': {k: game['right'][k] for k in ('abbr', 'colors', 'score')}, **extra}
 
 
+def fantasy_flip(league, me_nick, opp_nick, before, after):
+    """Matt's projected winner changed in a fantasy matchup: his win chance crossed 50% one way or the other."""
+    ahead = after > 0.5
+    me = {'abbr': me_nick, 'colors': ['2fd3b0', '2fd3b0'], 'score': round(after * 100)}
+    opp = {'abbr': opp_nick, 'colors': ['ff7a59', 'ff7a59'], 'score': round((1 - after) * 100)}
+    return {'kind': 'fantasy_flip', 'sport': 'football', 'label': 'AHEAD!' if ahead else 'BEHIND', 'sub': league,
+            'game_id': f'fantasy {league}', 'team': me, 'other': opp, 'left': me, 'right': opp,
+            'before': before, 'after': after, 'fantasy': 'mine', 'mn': True}
+
+
 def _name(text):
     """The player at the start of a play's text: 'S.Barkley right end...' -> 'S.BARKLEY'."""
     text = re.sub(r'^\(.*?\)\s*', '', (text or '').strip())
@@ -338,4 +348,5 @@ SAMPLES = {
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
     'Win': _s('win', 'football', 'WIN', '21-17'),
     'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),
+    'Fantasy lead change': fantasy_flip('EMPIRE LEAGUE', 'MEIGHB', 'MCKINN', 0.45, 0.53),
 }

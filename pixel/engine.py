@@ -277,6 +277,7 @@ class Engine:
         self._replay = None  # (feed name, recording) while test mode replays a game
         self.queue, self.overlay, self.animation = [], None, None  # alerts waiting, playing, new for the device
         self.ticker_alerts = []  # (expires, text): low-priority alerts shown in the ticker
+        self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
 
     def now(self):
@@ -297,6 +298,7 @@ class Engine:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
             self.take_alerts()
+            self.fantasy_flips()
             self.severe_overlay()
             img = self.play_alert(img)
             # the ticker shares the screen only with live game slides; everything else gets the full screen
@@ -364,6 +366,24 @@ class Engine:
                         a['player'] = p['name']
                         return whose
         return None
+
+    def fantasy_flips(self):
+        """While NFL games are on, an alert when Matt's projected winner changes in a league: his win chance goes
+        from 49% or less to 51% or more, or back. In between counts as no change, so a coin flip can't flicker."""
+        data = self.feeds['fantasy'].data if 'fantasy' in self.feeds else None
+        for lg in (data or {}).get('leagues', []):
+            if not lg.get('mine'):
+                continue
+            me, opp = lg['mine']
+            win = me['win']
+            side = 'ahead' if win >= 0.51 else 'behind' if win <= 0.49 else None
+            was = self.fantasy_sides.get(lg['id'])
+            if side and was and side != was[0] and data.get('nfl_live'):
+                nick = lg.get('nick', {})
+                self.queue.append((2, time.time(), alerts.fantasy_flip(
+                    lg['name'].upper(), nick.get(me['roster'], 'ME'), nick.get(opp['roster'], 'OPP'), was[1], win)))
+            if side:
+                self.fantasy_sides[lg['id']] = (side, win)
 
     def take_alerts(self):
         """Collect new alerts from the game feeds and sort them by the spec's priorities:
