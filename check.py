@@ -86,6 +86,17 @@ assert shown.count('live') == 18 and shown.count('a') == 2, shown
 game['on'] = False
 assert sched.frame(ctx)[0] == 'a'
 
+# Two live games split the live share evenly; one game's two slides (scoreboard, pitch tracker) split its half
+on = lambda c: new()
+sched = Scheduler({'wild': (on, ()), 'champ_mlb': (on, ()), 'champ_mlb_final_live': (lambda c: None, ()),
+                   'champ_mlb_pitches': (on, ()), 'a': (on, ())},
+                  live={'wild', 'champ_mlb', 'champ_mlb_final_live', 'champ_mlb_pitches'})
+shown = []
+for _ in range(40):
+    shown.append(sched.frame(ctx)[0])
+    sched.skip()
+assert (shown.count('wild'), shown.count('champ_mlb'), shown.count('champ_mlb_pitches')) == (18, 9, 9), shown
+
 # Team colors: dark main colors are swapped for a bright alternate or brightened
 from pixel.slides import team_color
 from pixel.games import clock_label

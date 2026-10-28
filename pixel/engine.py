@@ -80,6 +80,11 @@ class Scheduler:
         self.slides = slides
         self.names = [n for n in slides if n not in live and n != 'photo']
         self.live = [n for n in slides if n in live]
+        games = {}
+        for n in self.live:  # one game's slides (scoreboard, pitch tracker, final) share its turn
+            games.setdefault(n.removesuffix('_final_live').removesuffix('_pitches'), []).append(n)
+        self.live_games = list(games.values())
+        self.live_g, self.live_in, self.live_slot, self.live_name = -1, {}, None, None
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()
         self.pinned, self.forced = False, None
         self.photo_in, self.photo_turn = random.randint(*PHOTO_GAP), False
@@ -121,11 +126,22 @@ class Scheduler:
         k = round(share / (1 - share))
         if self.slot % (k + 1) == k:
             return None
-        for j in range(len(self.live)):  # several live games take turns
-            name = self.live[(self.slot + j) % len(self.live)]
-            img = self.render(name, ctx)
+        if self.live_slot == self.slot and self.live_name:  # keep this slot's pick while it has something
+            img = self.render(self.live_name, ctx)
             if img:
-                return name, img
+                return self.live_name, img
+        self.live_slot, self.live_name = self.slot, None
+        n = len(self.live_games)
+        for j in range(1, n + 1):  # live games take equal turns: the next one after the last shown
+            g = (self.live_g + j) % n
+            names = self.live_games[g]
+            start = self.live_in.get(g, -1) + 1
+            for m in range(len(names)):  # within a game, its slides take turns
+                i = (start + m) % len(names)
+                img = self.render(names[i], ctx)
+                if img:
+                    self.live_g, self.live_in[g], self.live_name = g, i, names[i]
+                    return names[i], img
         return None
 
     def frame(self, ctx):
