@@ -5,9 +5,10 @@ import math
 import re
 import time
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 
-from .feeds import Feed, _get
+from .feeds import CENTRAL, Feed, _get
 from .font import text_width
 from .games import ESPN, clock_label
 
@@ -115,8 +116,9 @@ def nfl_games(week=None):
         if state == 'in':
             period, clock = st.get('period') or 1, st.get('clock') or 0
             left = max(0.0, (4 - period) * 15 + clock / 60) if period <= 4 else 0.0
+        day = datetime.fromisoformat(e['date'].replace('Z', '+00:00')).astimezone(CENTRAL).date()
         for c in e['competitions'][0]['competitors']:
-            teams[c['team']['abbreviation']] = {'state': state, 'left': left}
+            teams[c['team']['abbreviation']] = {'state': state, 'left': left, 'day': day}
     return teams
 
 
@@ -258,7 +260,8 @@ def fetch_fantasy(settings):
         projections = None
     out = {'week': week, 'leagues': [],
            'nfl_live': any(g['state'] == 'in' for g in games.values()),
-           'week_started': any(g['state'] in ('in', 'post') for g in games.values())}
+           'week_started': any(g['state'] in ('in', 'post') for g in games.values()),
+           'game_today': any(g.get('day') == datetime.now(CENTRAL).date() for g in games.values())}
     for cfg in leagues:
         lid = cfg['id']
         league = _get(f'{SLEEPER}/league/{lid}')
@@ -338,7 +341,7 @@ def _sample_league(lid, name, me, nicks, week_scores):
                       'bench': 12.3}}
 
 
-SAMPLE = {'week': 8, 'nfl_live': True, 'week_started': True, 'leagues': [
+SAMPLE = {'week': 8, 'nfl_live': True, 'week_started': True, 'game_today': True, 'leagues': [
     _sample_league('s1', 'Packers Suck', 7, ['CLEVER', 'GROUND', 'MILLOS', 'HOLOTT', 'TOUGH', 'INFINI', 'ROOTIN',
                                             'FRIEND', 'DEVMAR', 'CANT', 'COOLBR', 'MAYOR'],
                    [(88.2, 121.4, 3), (101.6, 117.0, 2), (64.3, 99.8, 5), (120.1, 131.2, 1), (77.0, 102.5, 4),

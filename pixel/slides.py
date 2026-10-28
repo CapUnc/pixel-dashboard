@@ -900,34 +900,11 @@ def list_slide(ctx, title, subtitle, rows):
     return img
 
 
-def fantasy_league_matchups(i):
-    """Every matchup in the league, two lines each; the projected winner is bright."""
-    def slide(ctx):
-        data, lg = _league(ctx, i)
-        if not lg or not lg['pairs']:
-            return None
-        rows = []
-        for a, b in lg['pairs']:
-            for team, other in ((a, b), (b, a)):
-                mine = lg['me'] in (a['roster'], b['roster'])
-                color = (TEAL if team['roster'] == lg['me'] else CORAL) if mine else WHITE
-                if team['proj'] < other['proj']:
-                    color = tuple(v // 2 for v in color)
-                score = team['points'] if data['week_started'] else team['proj']
-                def draw(img, y, team=team, color=color, score=score):
-                    draw_text(img, (0, y), lg['nick'][team['roster']], color)
-                    draw_right(img, W - 1, y, f'{score:.1f}', color)
-                rows.append((ROW, draw))
-            rows.append((4, lambda img, y: None))
-        return list_slide(ctx, _league_title(lg), 'MATCHUPS', rows[:-1])
-    return slide
-
-
 def fantasy_standings(i):
-    """Standings with the playoff line; Matt's row in teal."""
+    """Standings with the playoff line; Matt's row in teal. Only on days without NFL games."""
     def slide(ctx):
         data, lg = _league(ctx, i)
-        if not lg:
+        if not lg or data.get('game_today'):
             return None
         rows = []
         for rank, t in enumerate(lg['standings'], 1):
@@ -944,10 +921,11 @@ def fantasy_standings(i):
 
 
 def fantasy_recap(i):
-    """Last week's result, top scorer, and points left on the bench. Shown until this week's games start."""
+    """Last week's result, top scorer, and points left on the bench. Tuesday only: the week ends with Monday
+    night's game and Sleeper finalizes it overnight, so that's its first 24 hours."""
     def slide(ctx):
         data, lg = _league(ctx, i)
-        if not lg or not lg['recap'] or data['week_started']:
+        if not lg or not lg['recap'] or data['week_started'] or ctx.now.weekday() != 1:
             return None
         r = lg['recap']
         won = r['me'] > r['opp']
@@ -1608,7 +1586,6 @@ SLIDES = {
 for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'fantasy{_i}'] = (fantasy_matchup(_i, live=False), ('fantasy',))
     SLIDES[f'fantasy{_i}_live'] = (fantasy_matchup(_i, live=True), ('fantasy',))
-    SLIDES[f'league{_i}'] = (fantasy_league_matchups(_i), ('fantasy',))
     SLIDES[f'standings{_i}'] = (fantasy_standings(_i), ('fantasy',))
     SLIDES[f'recap{_i}'] = (fantasy_recap(_i), ('fantasy',))
 SLIDES['hoops0'] = (hoops_matchup(0), ('hoops',))  # the spec's one basketball league
