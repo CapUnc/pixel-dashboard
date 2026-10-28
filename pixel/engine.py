@@ -200,12 +200,15 @@ class Output:
                            simulation_config=SimulatorConfiguration(6))
         self.last_bytes = self.last_push = None
         self.brightness = self.screen_on = None
+        self.retry_at = 0.0
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text and ticker drawn in. The Pixoo's own text is no use here: its
         smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
         ponytail: up to 4 pushes a second carries the scrolling; if the Pixoo ever chokes on that, send the motion
         as short looping animations (see play) instead."""
+        if not self.simulated and time.monotonic() < self.retry_at:
+            return  # the Pixoo was unreachable (unplugged, off Wi-Fi): wait before trying again
         try:
             if screen_on != self.screen_on:
                 self.pixoo.set_screen(screen_on)
@@ -220,8 +223,9 @@ class Output:
                 self._push(view)
                 self.last_bytes, self.last_push = raw, time.monotonic()
         except requests.RequestException as e:
-            log.warning('pixoo push failed: %s', e)
+            log.warning('pixoo push failed, trying again in 30 s: %s', e)
             self.screen_on = self.brightness = self.last_bytes = None  # resend all on reconnect
+            self.retry_at = time.monotonic() + 30
 
     def play(self, frames):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
