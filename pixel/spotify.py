@@ -100,7 +100,8 @@ def fetch_now_playing():
     if not item or data.get('currently_playing_type') not in ('track', 'episode'):
         return None
     images = (item.get('album') or item.get('show') or {}).get('images') or []
-    artist = ', '.join(a['name'] for a in item.get('artists') or []) or (item.get('show') or {}).get('name', '')
+    artists = [a['name'] for a in item.get('artists') or []]
+    artist = artists[0] if artists else (item.get('show') or {}).get('name', '')  # the first artist: one short line
     return {'title': item.get('name', ''), 'artist': artist, 'is_playing': bool(data.get('is_playing')),
             'art': album_art(images[-1 if len(images) < 2 else -2]['url']) if images else None,
             'progress_ms': data.get('progress_ms') or 0, 'duration_ms': item.get('duration_ms') or 0,
