@@ -286,8 +286,8 @@ def td_run(alert, label):
 
 def td_pass(alert, label):
     """The quarterback drops back and lets it fly; the view follows the ball down the field; the receiver runs
-    under it in the end zone and hauls it in."""
-    c, _ = colors(alert)
+    under it in the end zone and hauls it in as the cornerback falls over behind him."""
+    c, other = colors(alert)
     no_ball = [r.replace('B', 'J') for r in FB_TOP]
 
     def drop(img, t):
@@ -319,6 +319,11 @@ def td_pass(alert, label):
         field(d, c)
         rx = 30 + 12 * ease(t)
         caught = t > 0.6
+        if t < 0.55:  # the cornerback, a step behind, trying to keep up
+            art(d, rx - 17, 30, no_ball + LEGS[int(t * 14 + 1) % 2], other)
+        else:  # his feet go out from under him as the ball arrives
+            fall = min(1, (t - 0.55) / 0.12)
+            art(d, rx - 22 + 6 * fall, 30 + 20 * fall, DIVE, other)
         art(d, rx, 32, (FB_TOP if caught else no_ball) + LEGS[int(t * 14) % 2], c)
         if not caught:
             u = t / 0.6
