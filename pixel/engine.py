@@ -199,12 +199,15 @@ class Output:
                            simulation_config=SimulatorConfiguration(6))
         self.last_bytes = self.last_push = None
         self.brightness = self.screen_on = None
+        self.down_since = self.retry_at = None  # the Pixoo off the network: retry every 10 s, log once
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text and ticker drawn in. The Pixoo's own text is no use here: its
         smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
         ponytail: up to 4 pushes a second carries the scrolling; if the Pixoo ever chokes on that, send the motion
         as short looping animations (see play) instead."""
+        if self.retry_at and time.monotonic() < self.retry_at:
+            return
         try:
             if screen_on != self.screen_on:
                 self.pixoo.set_screen(screen_on)
@@ -218,8 +221,14 @@ class Output:
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
                 self._push(view)
                 self.last_bytes, self.last_push = raw, time.monotonic()
+            if self.down_since:
+                log.warning('pixoo back after %d min', (time.time() - self.down_since) / 60)
+                self.down_since = self.retry_at = None
         except requests.RequestException as e:
-            log.warning('pixoo push failed: %s', e)
+            if not self.down_since:
+                log.warning('pixoo unreachable, retrying every 10 s: %s', e)
+                self.down_since = time.time()
+            self.retry_at = time.monotonic() + 10
             self.screen_on = self.brightness = self.last_bytes = None  # resend all on reconnect
 
     def play(self, frames):
