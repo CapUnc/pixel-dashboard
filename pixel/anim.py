@@ -129,7 +129,7 @@ def seg(fn, n=SEG):
 
 # Hand-drawn in the style of the football references: black outline, shaded jersey, striped helmet and facemask.
 # O outline; J jersey, j its shadow, L its highlight (all from the team colour); W white, w light grey, g grey;
-# F skin, f skin shadow; K cleats, k their shine; B ball, M glove.
+# F skin, f skin shadow, h hair; K cleats, k their shine; B ball, M glove; Y, y keeper's gloves.
 INK = (18, 18, 26)
 
 
@@ -138,7 +138,7 @@ def art(d, x, y, rows, jersey, flip=False):
     pal = {'O': INK, 'J': jersey, 'j': tuple(int(v * 0.6) for v in jersey),
            'L': tuple(int(v + (255 - v) * 0.35) for v in jersey), 'W': (250, 250, 250), 'w': (190, 195, 205),
            'g': (120, 125, 135), 'F': (240, 185, 140), 'f': (200, 140, 100), 'K': (45, 45, 55), 'k': (150, 155, 165),
-           'B': (150, 80, 40), 'M': (130, 75, 35)}
+           'B': (150, 80, 40), 'M': (130, 75, 35), 'h': (110, 70, 40), 'Y': (250, 215, 40), 'y': (200, 160, 20)}
     x, y = round(x), round(y)
     for r, row in enumerate(rows):
         for col, ch in enumerate(row[::-1] if flip else row):
@@ -615,27 +615,104 @@ def soccer_ball(d, x, y, r):
         d.regular_polygon((x, y, max(1, r / 2.5)), 5, fill=(20, 20, 20))
 
 
+KEEPER_HEAD = [
+    '.......OOOOO........',
+    '......OhhhhhO.......',
+    '.....OhhhhhhhO......',
+    '.....OhFFFFFhO......',
+    '.....OFOFFFOFO......',
+    '.....OFFFFFFFO......',
+    '......OFFfFFO.......',
+    '.......OOFOO........',
+]
+KEEPER_BODY = [
+    '...OOOOJJJJJOOOO....',
+    '..OLJJJJJJJJJJjjO...',
+    '.OLJJJJJJJJJJJJjjO..',
+    '.OJJOJJJJJJJJOJjjO..',
+    '.OFFOJJJJJJJJOFFO...',
+    '.OFFOJJJJJJJJOFFO...',
+    'OYYYOJJJJJJJJOYYYO..',
+    'OYYYYOjJJJJJjOYYYYO.',
+    'OyYYYOjjjjjjjOYYYyO.',
+    '.OOOOjjjjjjjjjOOOO..',
+    '....OjjjjOjjjjO.....',
+    '....OjjjO.OjjjO.....',
+    '....OFFFO.OFFFO.....',
+    '....OFFFO.OFFFO.....',
+    '....OJJJO.OJJJO.....',
+    '....OJJJO.OJJJO.....',
+    '....OWJJO.OWJJO.....',
+    '...OKKKKO.OKKKKO....',
+    '...OOOOO...OOOOO....',
+]
+KEEPER = KEEPER_HEAD + KEEPER_BODY
+KEEPER_SAD = [  # head down, eyes shut
+    '....................',
+    '.......OOOOO........',
+    '......OhhhhhO.......',
+    '.....OhhhhhhhO......',
+    '.....OhhhhhhhO......',
+    '.....OhFFFFFhO......',
+    '.....OFOOFOOFO......',
+    '......OFFfFFO.......',
+] + KEEPER_BODY
+KEEPER_UP = [  # gloves up over his head
+    'OYYYO.........OYYYO.',
+    'OYYYYO.......OYYYYO.',
+    'OYYYYO.......OYYYYO.',
+    '.OFFO..OOOOO..OFFO..',
+    '.OFFO.OhhhhhO.OFFO..',
+    '.OFFOOhhhhhhhOOFFO..',
+    '.OFFOOhFFFFFhOOFFO..',
+    '..OFOOFOFFFOFOOFO...',
+    '..OFOOFFFFFFFOOFO...',
+    '...OO.OFFfFFO.OO....',
+    '...OOOOOFOOOOOO.....',
+    '..OLJJJJJJJJJJjjO...',
+    '.OLJJJJJJJJJJJJjjO..',
+    '.OJJJJJJJJJJJJJjjO..',
+    '..OJJJJJJJJJJJjO....',
+    '..OOjJJJJJJJJjOO....',
+    '....OjjjjjjjjjO.....',
+] + KEEPER_BODY[9:]
+
+
 def soccer_goal(alert, kind='goal'):
+    """Front-on, like the keeper reference: white posts, grey net, the keeper in his gloves. The shot comes from
+    the viewer; a goal bursts the net in the top corner and the keeper's head drops; a save, he goes up and
+    gloves it; a miss sails over the bar."""
     c, other = colors(alert)
+    beaten = kind in ('goal', 'pk_goal', 'own_goal')
 
     def shot(img, t):
         d = ImageDraw.Draw(img)
-        d.rectangle([12, 14, 52, 38], outline=WHITE)
-        for x in range(14, 52, 4):
-            d.line([(x, 15), (x, 37)], fill=(90, 90, 90))
-        keeper_sad = kind in ('goal', 'pk_goal', 'own_goal') and t > 0.8
-        goalie(d, 29, 24, other, sad=keeper_sad)
-        if kind == 'pk_save' and t > 0.7:
-            tx, ty = 33, 28  # caught
-        elif kind == 'pk_miss':
-            tx, ty = 58, 6  # over and wide
-        elif kind == 'own_goal':
-            tx, ty = (40, 40) if t < 0.5 else (20, 22)
+        d.rectangle([LO, LO, HI, HI], fill=(8, 8, 12))
+        d.rectangle([LO, 50, HI, HI], fill=GRASS)
+        hit = beaten and t > 0.72
+        tx, ty = {'pk_save': (38, 24), 'pk_miss': (58, 3), 'own_goal': (14, 30)}.get(kind, (49, 19))
+        for x in range(9, 56, 5):  # the net; it bulges back where the ball went in
+            dx = 1 if hit and abs(x - tx) < 7 else 0
+            d.line([(x + dx, 15), (x + dx, 49)], fill=(80, 80, 85))
+        for y in range(18, 50, 5):
+            d.line([(7, y), (56, y)], fill=(80, 80, 85))
+        d.rectangle([4, 12, 59, 14], fill=WHITE)  # crossbar
+        d.rectangle([4, 12, 6, 50], fill=WHITE)  # posts
+        d.rectangle([57, 12, 59, 50], fill=WHITE)
+        for x in range(LO, HI, 3):  # tufts
+            d.point((x, 49 - (x * 7) % 3 // 2), (60, 170, 70))
+        if kind == 'pk_save' and t > 0.45:
+            art(d, 22, 23, KEEPER_UP, other)
         else:
-            tx, ty = 47, 18  # top corner
-        sx, sy = 32, 58
-        x, y = sx + (tx - sx) * ease(t), sy + (ty - sy) * ease(t)
-        soccer_ball(d, x, y, 7 - 5 * ease(t))  # shrinks with depth
+            art(d, 22, 23, KEEPER_SAD if beaten and t > 0.8 else KEEPER, other)
+        u = ease(min(1, t / 0.72))
+        x, y = 32 + (tx - 32) * u, 62 + (ty - 62) * u
+        soccer_ball(d, x, y, max(2, round(7 - 5 * u)))  # shrinks with depth
+        if hit and t < 0.9:  # the net takes it: a burst of lines
+            for a in range(8):
+                ang = a * math.pi / 4
+                d.line([(tx + 4 * math.cos(ang), ty + 4 * math.sin(ang)),
+                        (tx + 7 * math.cos(ang), ty + 7 * math.sin(ang))], fill=(200, 200, 200))
     out = seg(shot, 30)
     if kind in ('goal', 'pk_goal'):
         def party(img, t):
