@@ -248,44 +248,84 @@ def field(d, color):
     d.line([(HI - 12, 26), (HI - 12, HI)], fill=WHITE)  # the goal line
 
 
-def td_run(alert, label):
-    """He breaks into the open; a defender chases and dives at his heels, too late; he crosses into the end zone."""
-    c, other = colors(alert)
+def football(d, x, y, t, scale=1.0):
+    """A brown football with white laces, turning over in a spiral."""
+    rx, ry = 3.5 * scale, 2 * scale
+    d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=BROWN, outline=INK)
+    lace = round(math.sin(t * 40) * rx * 0.4)  # the laces roll round as it spirals
+    d.line([(x + lace - 1, y), (x + lace + 1, y)], fill=WHITE)
 
-    def run(img, t):
+
+def td_run(alert, label):
+    """He takes it up the field, lowers his shoulder and runs straight over a defender, then into the end zone."""
+    c, other = colors(alert)
+    hit_x = 12  # where they meet
+
+    def approach(img, t):
         d = ImageDraw.Draw(img)
         field(d, c)
-        x = LO - 16 + 58 * ease(min(1, t * 1.1))
-        dx = x - 20 + 6 * min(1, t * 2)  # the chaser, never quite there
-        if t < 0.6:
-            fb_runner(d, dx, 32, other, t + 0.3)
-        else:  # the dive: flat out on the turf behind him
-            art(d, dx, 47, DIVE, other)
+        x = LO - 16 + (hit_x - LO + 16) * t
+        if t < 0.85:
+            art(d, x + 14, 32, FB_TOP[:12] + [r.replace('B', 'J').replace('F', 'J') for r in FB_TOP[12:]] + LEGS[1],
+                other, flip=True)  # squared up, waiting for him
+        else:  # contact: knocked flat on his back
+            art(d, x + 14, 52, DIVE, other)
+            for dx, dy in ((14, 34), (17, 30), (12, 30), (16, 38)):
+                d.point((x + dx, dy), YELLOW)
         fb_runner(d, x, 32, c, t)
-        if t > 0.75:
+
+    def finish(img, t):
+        d = ImageDraw.Draw(img)
+        field(d, c)
+        art(d, hit_x + 14 - 20 * t, 52, DIVE, other)  # left behind on the turf
+        fb_runner(d, hit_x + 34 * ease(t), 32, c, t)
+        if t > 0.7:
             big(img, 4, label, YELLOW, 2)
-    return seg(run, 28) + celebrate(alert, label)
+    return seg(approach, 30) + seg(finish, 26) + celebrate(alert, label)
 
 
 def td_pass(alert, label):
-    """The quarterback lets it fly; the receiver runs under it in the end zone and hauls it in."""
+    """The quarterback drops back and lets it fly; the view follows the ball down the field; the receiver runs
+    under it in the end zone and hauls it in."""
     c, _ = colors(alert)
+    no_ball = [r.replace('B', 'J') for r in FB_TOP]
 
-    def throw(img, t):
+    def drop(img, t):
         d = ImageDraw.Draw(img)
         field(d, c)
-        arm = 'O.OFF' if t < 0.15 else '.OFFO'  # cocked, then released
-        top = FB_TOP if t < 0.15 else [row.replace('B', 'J') for row in FB_TOP]  # the ball's gone
-        art(d, 2, 32, top[:11] + ['..OLJJJJJJ' + arm + '.'] + top[12:] + LEGS[1], c)
-        rx = 26 + 20 * ease(t)
-        fb_runner(d, rx, 32, c, t)
-        if t < 0.8:  # the spiral, high over the field and down into his hands
-            u = t / 0.8
-            bx, by = 15 + (rx + 10 - 15) * u, 40 - math.sin(u * math.pi) * 34
-            d.ellipse([bx - 2, by - 1, bx + 2, by + 1], fill=BROWN, outline=INK)
+        cocked = 0.35 < t < 0.8
+        top = FB_TOP if t < 0.8 else no_ball
+        arm = ['..OLJJJJJJO.OFF.', '..OLJJJJJJOFFO..', '..OJJJJJJJOOO...'] if cocked else top[11:14]
+        x = 24 - 6 * ease(min(1, t / 0.35))  # drops back
+        art(d, x, 32, top[:11] + arm + top[14:] + LEGS[1], c)
+        if cocked:
+            football(d, x + 14, 41, 0)  # up by his ear
+        if t >= 0.8:  # released
+            u = (t - 0.8) / 0.2
+            football(d, x + 16 + u * 30, 40 - u * 24, t)
+
+    def flight(img, t):
+        d = ImageDraw.Draw(img)
+        field(d, c)
+        shift = int(t * 90) % 9  # the field rushes by underneath
+        d.rectangle([LO, 26, HI, HI], fill=FIELD)
+        for x in range(LO - shift + 9, HI, 9):
+            d.line([(x, 26), (x, HI)], fill=(60, 160, 80))
+        y = 14 + math.sin(t * math.pi) * -6 + t * 6
+        football(d, 32, y, t, 1.3)
+
+    def catch(img, t):
+        d = ImageDraw.Draw(img)
+        field(d, c)
+        rx = 30 + 12 * ease(t)
+        caught = t > 0.6
+        art(d, rx, 32, (FB_TOP if caught else no_ball) + LEGS[int(t * 14) % 2], c)
+        if not caught:
+            u = t / 0.6
+            football(d, LO + (rx + 11 - LO) * u, 6 + (45 - 6) * u, t)
         else:
             big(img, 4, label, YELLOW, 2)
-    return seg(throw, 30) + celebrate(alert, label)
+    return seg(drop, 24) + seg(flight, 16) + seg(catch, 24) + celebrate(alert, label)
 
 
 def celebrate(alert, label):
@@ -315,13 +355,35 @@ def td_return(alert):
         for _ in range(16):
             y, x = rnd.randint(LO, HI), rnd.randint(LO, HI)
             d.line([(x, y), (x - rnd.randint(4, 12), y)], fill=(60, 160, 80))
-        for k in range(2):  # tacklers streaming past the other way
-            tx = HI + 10 - ((t * 140 + k * 45) % 110)
-            fb_runner(d, tx, 12 + k * 22, other, t + k * 0.3, flip=True)
-        fb_runner(d, 24, 20 + int(math.sin(t * 20)), c, t)
+        people = [(12 + k * 22, HI + 10 - ((t * 140 + k * 45) % 110), other, True) for k in range(2)]  # tacklers
+        people.append((20 + int(math.sin(t * 20)), 24, c, False))
+        for y, x, color, flip in sorted(people):  # further up the screen is further away: drawn first
+            fb_runner(d, x, y, color, t + y / 50, flip=flip)
         d.rectangle([LO, LO, LO + 29, LO + 7], fill=(10, 30, 15))
         draw_text(img, (LO + 1, LO + 1), f'{int(yards * ease(t)):>3} YDS', YELLOW)
-    return seg(burst, 30) + celebrate(alert, 'TOUCHDOWN')
+    return (pick(alert) if alert.get('sub') == 'PICK SIX' else []) + seg(burst, 30) + celebrate(alert, 'TOUCHDOWN')
+
+
+def pick(alert):
+    """The interception: the pass is headed for the receiver; the defender jumps the route and takes it."""
+    c, other = colors(alert)
+    no_ball = [r.replace('B', 'J') for r in FB_TOP]
+
+    def jump(img, t):
+        d = ImageDraw.Draw(img)
+        field(d, other)
+        art(d, 6 + 14 * t, 32, no_ball + LEGS[int(t * 14) % 2], other)  # the receiver, running his route
+        caught = t > 0.6
+        dx = 44 - 18 * ease(min(1, t / 0.6))  # the defender breaks on it from the other side
+        art(d, dx, 32 - (4 if 0.45 < t < 0.7 else 0), (FB_TOP if caught else no_ball) + LEGS[int(t * 14) % 2], c,
+            flip=True)
+        if not caught:
+            u = t / 0.6
+            football(d, LO + (dx + 4 - LO) * u, 8 + (41 - 8) * u, t)
+        else:
+            d.rectangle([LO, LO, HI, 13], fill=(8, 12, 40))
+            big(img, 3, 'PICKED OFF!', YELLOW if int(t * 16) % 2 else WHITE, 2)
+    return seg(jump, 30)
 
 
 def uprights(d, flash=False):
