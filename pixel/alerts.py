@@ -322,6 +322,7 @@ SAMPLES = {
     'Safety': _s('safety', 'football', 'SAFETY', '+2'),
     'Big play (your player)': dict(_s('big_play', 'football', 'BIG PLAY', '38 YARDS', player='J.JEFFERSON'), fantasy='mine'),
     'Turnover': _s('big_play', 'football', 'TURNOVER', 'INTERCEPTION', player='H.SMITH'),
+    'Fumble': _s('big_play', 'football', 'TURNOVER', 'FUMBLE', player='B.CASHMAN'),
     'Red zone': dict(_s('red_zone', 'football', 'RED ZONE', 'GB 14', player='J.ADDISON'), fantasy='mine'),
     'Hockey goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', player='K.KAPRIZOV'),
     'Empty-net goal': _s('empty_net', 'hockey', 'GOAL!', 'MIN SCORES', tag='EMPTY NET', player='J.ERIKSSON EK'),
