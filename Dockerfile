@@ -12,6 +12,7 @@ RUN uv sync --frozen --no-install-project
 COPY pixel ./pixel
 COPY console ./console
 COPY assets/style-refs ./assets/style-refs
+COPY assets/fonts ./assets/fonts
 
 EXPOSE 8064
 CMD ["uv", "run", "--no-sync", "python", "-m", "pixel"]

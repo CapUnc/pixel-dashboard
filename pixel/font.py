@@ -1,4 +1,6 @@
-"""3x5 variable-width pixel font. Caps only; scale by whole numbers."""
+"""3x5 variable-width pixel font. Caps only; scale by whole numbers (2x-4x use proper large fonts)."""
+from functools import lru_cache
+from pathlib import Path
 
 _GLYPHS = {
     'A': '.#. #.# ### #.# #.#', 'B': '##. #.# ##. #.# ##.', 'C': '.## #.. #.. #.. .##',
@@ -79,17 +81,47 @@ _BIG = {
 }
 BIG = {h: {c: [r for tok in g.split() for r in [tok.split('*')[0]] * int((tok.split('*') + ['1'])[1])]
            for c, g in font.items()} for h, font in _BIG.items()}
-BIG_GAP = {10: 1, 15: 2, 20: 2}  # pixels between large digits
+BIG_GAP = {10: 1, 15: 2, 20: 2}  # pixels between large characters
 
 
 def _glyph(c):
     return GLYPHS.get(c.upper(), GLYPHS[' '])  # unknown characters draw as a space
 
 
+# Large letters come from the Jersey pixel fonts (Soft Type Project, SIL Open Font License: assets/fonts/OFL.txt),
+# each drawn at the size where its capitals are exactly 10, 15 or 20 pixels tall, instead of blowing up the 3x5 font.
+FONTS = Path(__file__).resolve().parent.parent / 'assets' / 'fonts'
+JERSEY = {10: ('Jersey10-Regular.ttf', 19), 15: ('Jersey15-Regular.ttf', 27), 20: ('Jersey20-Regular.ttf', 34)}
+
+
+@lru_cache(maxsize=None)
+def _jersey(height, c):
+    """One capital (or digit, or mark) as rows of '#'/'.', cap height `height`, cropped to its ink."""
+    from PIL import Image, ImageDraw, ImageFont
+    name, size = JERSEY[height]
+    font = ImageFont.truetype(str(FONTS / name), size)
+    if c == ' ':
+        return ['.' * (height // 4)] * height
+    img = Image.new('1', (size * 2, size * 2), 0)
+    d = ImageDraw.Draw(img)
+    d.fontmode = '1'
+    top = d.textbbox((0, 0), 'H', font=font)[1]  # the capitals' top row
+    d.text((size // 2, 0), c.upper(), fill=1, font=font)
+    box = img.getbbox()
+    if not box:
+        return ['.' * (height // 4)] * height
+    return [''.join('#' if img.getpixel((x, y)) else '.' for x in range(box[0], box[2]))
+            for y in range(top, top + height)]
+
+
 def _big(text, scale):
-    """The hand-drawn font for this size, if it has every character in text."""
-    font = BIG.get(HEIGHT * scale) if scale > 1 else None
-    return font if font and all(c in font for c in text) else None
+    """The large font for this size: hand-drawn digits if they cover the text, else the Jersey letters."""
+    h = HEIGHT * scale
+    if scale > 1 and h in BIG and all(c in BIG[h] for c in text):
+        return BIG[h]
+    if scale > 1 and h in JERSEY and (FONTS / JERSEY[h][0]).exists():
+        return {c: _jersey(h, c) for c in set(text)}
+    return None
 
 
 def text_width(text, scale=1):
@@ -97,7 +129,7 @@ def text_width(text, scale=1):
         return 0
     font = _big(text, scale)
     if font:
-        return sum(len(font[c][0]) for c in text) + BIG_GAP[len(font['0'])] * (len(text) - 1)
+        return sum(len(font[c][0]) for c in text) + BIG_GAP[HEIGHT * scale] * (len(text) - 1)
     return (sum(len(_glyph(c)[0]) for c in text) + len(text) - 1) * scale
 
 
@@ -120,7 +152,7 @@ def draw_text(img, xy, text, color, scale=1):
     for c in text:
         if font:
             _blit(img, x, y, font[c], 1, color)
-            x += len(font[c][0]) + BIG_GAP[len(font['0'])]
+            x += len(font[c][0]) + BIG_GAP[HEIGHT * scale]
         else:
             rows = _glyph(c)
             _blit(img, x, y, rows, scale, color)
