@@ -125,6 +125,12 @@ def seg(fn, n=SEG):
     return [(fn, i / (n - 1)) for i in range(n)]
 
 
+def beat(fn, n=14, flash=False):
+    """Hold the end of a segment for about a second (14 frames) so the moment lands before the text: the puck in
+    the net, the ball in the seats, the catch. flash alternates the last two moments (a goal light blinking)."""
+    return seg(lambda img, t: fn(img, 0.96 if flash and int(t * 6) % 2 else 1.0), n)
+
+
 # ---------- Players (football and baseball) ----------
 
 # Hand-drawn in the style of the football references: black outline, shaded jersey, striped helmet and facemask.
@@ -133,17 +139,17 @@ def seg(fn, n=SEG):
 INK = (18, 18, 26)
 
 
-def art(d, x, y, rows, jersey, flip=False):
-    """Draw a hand-drawn sprite (it carries its own outline); flip mirrors it to face left."""
+def art(d, x, y, rows, jersey, flip=False, scale=1):
+    """Draw a hand-drawn sprite (it carries its own outline); flip mirrors it to face left; scale blows it up."""
     pal = {'O': INK, 'J': jersey, 'j': tuple(int(v * 0.6) for v in jersey),
            'L': tuple(int(v + (255 - v) * 0.35) for v in jersey), 'W': (250, 250, 250), 'w': (190, 195, 205),
            'g': (120, 125, 135), 'F': (240, 185, 140), 'f': (200, 140, 100), 'K': (45, 45, 55), 'k': (150, 155, 165),
            'B': (150, 80, 40), 'M': (130, 75, 35), 'h': (110, 70, 40), 'Y': (250, 215, 40), 'y': (200, 160, 20)}
-    x, y = round(x), round(y)
+    x, y, k = round(x), round(y), scale
     for r, row in enumerate(rows):
         for col, ch in enumerate(row[::-1] if flip else row):
             if ch != '.':
-                d.point((x + col, y + r), pal[ch])
+                d.rectangle([x + col * k, y + r * k, x + col * k + k - 1, y + r * k + k - 1], fill=pal[ch])
 
 
 FB_TOP = [  # running right, ball tucked
@@ -232,6 +238,28 @@ DIVE = [  # a tackler laid out, arms reaching for the heels in front of him
 ]
 
 
+FB_BLOCK = [  # facing us, both arms straight up: the shot-blocker
+    'OFFO...........OFFO',
+    'OFFO...........OFFO',
+    '.OJO...OOOOO...OJO.',
+    '.OJO..OJJWJJO..OJO.',
+    '.OJJOOJJJWJJJOOJJO.',
+    '..OJOJJJJWJJJJOJO..',
+    '..OJOJOOOOOOOJOJO..',
+    '..OJOOOwFwFwOOOJO..',
+    '..OLJOJwFFFwJOJjO..',
+    '..OLLJOOwwwOOJjjO..',
+    '..OLJJJJfFfJJJjjO..',
+    '..OLJJJJJJJJJJjjO..',
+    '..OLJJWWWJWWWJjjO..',
+    '..OJJJJJWJJJWJJjO..',
+    '..OJJJJJWJJJWJJjO..',
+    '...OJJJWJJJWJJjO...',
+    '...OjJJWJJJWJJjO...',
+    '....OOWWWWWWWOO....',
+] + FB_FRONT[18:]
+
+
 def fb_runner(d, x, y, color, t, flip=False):
     art(d, x, y, FB_TOP + LEGS[int(t * 14) % 2], color, flip)
 
@@ -283,7 +311,7 @@ def td_run(alert, label):
         fb_runner(d, hit_x + 34 * ease(t), 32, c, t)
         if t > 0.7:
             big(img, 4, label, YELLOW, 2)
-    return seg(approach, 30) + seg(finish, 26) + celebrate(alert, label)
+    return seg(approach, 30) + seg(finish, 26) + beat(finish) + celebrate(alert, label)
 
 
 def td_pass(alert, label):
@@ -332,7 +360,7 @@ def td_pass(alert, label):
             football(d, LO + (rx + 11 - LO) * u, 6 + (45 - 6) * u, t)
         else:
             big(img, 4, label, YELLOW, 2)
-    return seg(drop, 24) + seg(flight, 16) + seg(catch, 24) + celebrate(alert, label)
+    return seg(drop, 24) + seg(flight, 16) + seg(catch, 24) + beat(catch) + celebrate(alert, label)
 
 
 def celebrate(alert, label):
@@ -381,7 +409,7 @@ def td_return(alert):
         if t > 0.75:
             big(img, 4, 'TOUCHDOWN', YELLOW, 2)
 
-    return (pick(alert) if alert.get('sub') == 'PICK SIX' else []) + seg(burst, 30) + seg(score, 24) + \
+    return (pick(alert) if alert.get('sub') == 'PICK SIX' else []) + seg(burst, 30) + seg(score, 24) + beat(score) + \
         celebrate(alert, 'TOUCHDOWN')
 
 
@@ -404,7 +432,7 @@ def pick(alert):
         else:
             d.rectangle([LO, LO, HI, 13], fill=(8, 12, 40))
             big(img, 3, 'PICKED OFF!', YELLOW if int(t * 16) % 2 else WHITE, 2)
-    return seg(jump, 30)
+    return seg(jump, 30) + beat(jump, 10)
 
 
 def uprights(d, flash=False):
@@ -450,7 +478,52 @@ def kick(alert, label, outcome):
             small(img, 48, outcome, WHITE)
         elif alert.get('sub') and label != alert.get('sub'):
             small(img, 48, alert['sub'], WHITE)
-    return seg(fly, 32) + seg(say, 30)
+    return seg(fly, 32) + beat(fly) + seg(say, 30)
+
+
+def blocked_kick(alert, label):
+    """The kick goes up in slow motion... and an enormous defender rises out of nowhere and swats it away."""
+    c, other = colors(alert)
+    no_ball = [r.replace('B', 'J') for r in FB_TOP]
+
+    def block(img, t):
+        d = ImageDraw.Draw(img)
+        field(d, c, end_zone=0)
+        d.rectangle([24, 57, 26, 59], fill=(250, 140, 30))  # the tee
+        kx = LO - 12 + 16 * min(1, t / 0.15)
+        art(d, kx, 32, no_ball + LEGS[0 if t < 0.15 else 1], c)  # the kicker, then his follow-through
+        slow = 0.15 <= t < 0.6
+        if slow:
+            draw_text(img, (LO + 1, LO + 1), 'SLOW-MO', GRAY)
+        # the giant: up from below the right edge, both arms up, peaking as the ball gets there
+        rise = math.sin(min(1, max(0, (t - 0.25) / 0.35)) * math.pi / 2)  # up, and he hangs there after the swat
+        gx, gy = 26, HI + 2 - 58 * rise
+        if t > 0.25:
+            art(d, gx, gy, FB_BLOCK, other, scale=2)
+        hand = (gx + 4, gy + 2)
+        if t < 0.15:
+            bx, by = 25, 56
+        elif t < 0.6:  # floating up, slowly, laces turning lazily
+            u = (t - 0.15) / 0.45
+            bx, by = 25 + (hand[0] - 25) * u, 56 + (hand[1] + 2 - 56) * u
+        else:  # SMACK: back the way it came, fast
+            u = min(1, (t - 0.6) / 0.25)
+            bx, by = hand[0] - 30 * u, hand[1] + 2 + 40 * u * u
+        football(d, bx, by, t * (0.3 if slow else 1))
+        if 0.6 <= t < 0.7:  # the smack
+            for dx, dy in ((-4, -3), (-5, 1), (-2, -5), (1, -5), (-4, 4)):
+                d.point((hand[0] + dx, hand[1] + dy), YELLOW)
+        if t > 0.72:
+            d.rectangle([LO, LO, HI, 13], fill=(8, 12, 40))
+            big(img, 3, 'BLOCKED!', RED if int(t * 16) % 2 else WHITE, 2)
+
+    def say(img, t):
+        if t > 0.25 or int(t * 16) % 2:
+            big(img, 14, 'BLOCKED!', RED, 3)
+        big(img, 34, label, colors(alert)[1], 2)
+        if alert.get('player'):
+            small(img, 48, alert['player'], WHITE)
+    return seg(block, 40) + beat(block) + seg(say, 30)
 
 
 def safety(alert):
@@ -634,7 +707,7 @@ def hockey_goal(alert, with_goalie=True):
             d.rectangle([43, 21, 45, 23], fill=PUCK)  # in the top corner
     lines = [alert['sub'], tag, alert.get('player', '')]
     # hold on the beaten goalie, head down, puck in the net, the light still flashing
-    freeze = seg(lambda img, t: shot(img, 0.96 if int(t * 6) % 2 else 1.0), 20) if with_goalie else []
+    freeze = beat(shot, 20, flash=True) if with_goalie else beat(shot, flash=True)
     return seg(shot, 32) + freeze + banner(dict(alert, label='GOAL!'), c, lines)
 
 
@@ -689,7 +762,7 @@ def penalty_shot(alert, scored):
         d.rectangle([px, py, px + 1, py], fill=PUCK)
         if t > 0.8 and scored and int(t * 20) % 2:
             d.rectangle([nx + 4, ny - 6, nx + 7, ny - 3], fill=c)  # goal light
-    return seg(play, 34) + banner(alert, c if scored else other, [alert.get('sub'), alert.get('player', '')])
+    return seg(play, 34) + beat(play, 20, flash=True) + banner(alert, c if scored else other, [alert.get('sub'), alert.get('player', '')])
 
 
 # ---------- Soccer ----------
@@ -798,7 +871,7 @@ def soccer_goal(alert, kind='goal'):
                 ang = a * math.pi / 4
                 d.line([(tx + 4 * math.cos(ang), ty + 4 * math.sin(ang)),
                         (tx + 7 * math.cos(ang), ty + 7 * math.sin(ang))], fill=(200, 200, 200))
-    out = seg(shot, 30) + (seg(lambda img, t: shot(img, 1.0), 20) if beaten else [])  # hold on the keeper, head down
+    out = seg(shot, 30) + beat(shot, 20 if beaten else 14)  # hold on the keeper: head down, or the ball in his gloves
     if kind in ('goal', 'pk_goal'):
         def party(img, t):
             fireworks(img, t, [c, YELLOW, WHITE])
@@ -1069,7 +1142,7 @@ def home_run(alert):
             small(img, 48, f"{round(int(feet[1]) * min(1, t * 2.5))} FT", WHITE)  # counts up
         if 'left' in alert:
             small(img, 56, score_text(alert), GRAY)
-    return seg(swing, 30) + seg(carry, 32) + seg(party)
+    return seg(swing, 30) + seg(carry, 32) + beat(carry) + seg(party)
 
 
 def plate_scene(d):
@@ -1120,7 +1193,7 @@ def run_scored(alert):
         big(img, 32, f"{alert['team']['abbr']} +{n}", c, 2)
         if 'left' in alert:
             small(img, 50, score_text(alert), WHITE)
-    return seg(slide, 34) + seg(score, 24)
+    return seg(slide, 34) + beat(slide) + seg(score, 24)
 
 
 def mob(img, t, c, seed=5):
@@ -1154,7 +1227,7 @@ def walk_off(alert):
         big(img, 26, 'WIN!', c, 3)
         if 'left' in alert:
             small(img, 50, score_text(alert), WHITE)
-    return run_scored(alert)[:34] + seg(pile) + seg(win_)
+    return run_scored(alert)[:48] + seg(pile) + seg(win_)  # the slide and its beat, then the pile
 
 
 def swish(alert):
@@ -1171,7 +1244,7 @@ def swish(alert):
         if t > 0.75:
             y = 20 + (t - 0.75) * 60
         d.ellipse([x, y, x + 4, y + 4], fill=(240, 120, 30))
-    return seg(shot, 28)
+    return seg(shot, 28) + beat(shot)
 
 
 def win(alert):
@@ -1220,7 +1293,7 @@ def frames_for(alert):
     if k == 'fg_miss':  # no reason listed: a plain NO GOOD with a generic miss
         return kick(alert, 'FIELD GOAL', alert.get('reason') or 'MISS')
     if k == 'blocked':
-        return kick(alert, alert.get('sub') or 'KICK', 'blocked')
+        return blocked_kick(alert, alert.get('sub') or 'KICK')
     if k == 'safety':
         return safety(alert)
     if k == 'red_zone':

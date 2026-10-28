@@ -183,8 +183,7 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
-DEVICE_FRAME_MS = 100  # frame time sent to the Pixoo for alert animations
-DEVICE_SPEED = 0.6  # measured: it plays each frame in about 0.6 of the time it's given
+DEVICE_SPEED = 0.6  # measured: the Pixoo plays each frame in about 0.6 of the time it's given, so it's asked for more
 TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
 
@@ -231,6 +230,7 @@ class Output:
             return
         step = 2 if len(frames) > 60 else 1
         frames = frames[::step]
+        real_ms = anim.FRAME_MS * step  # how long each uploaded frame should really stay up
         try:
             post = lambda body: requests.post(f'http://{self.pixoo.ip_address}/post', json=body, timeout=5)
             # The Pixoo only replaces what it shows with a picture whose id is newer, so the animation takes the
@@ -243,13 +243,13 @@ class Output:
             self.pixoo._Pixoo__counter = pid
             for i, f in enumerate(frames):
                 post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
-                      'PicID': pid, 'PicSpeed': DEVICE_FRAME_MS,
+                      'PicID': pid, 'PicSpeed': round(real_ms / DEVICE_SPEED),  # it plays faster than asked
                       'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
             # The Pixoo plays from the end of the upload at about 0.6 of the frame time it's given, then loops
             # (timing test: 19 "one-second" frames in ~11 s after the upload; every loop report fits 0.6). Take the
             # screen back just before that ends; the engine then shows the last frame as a still for TEXT_HOLD, so
             # an early hand-back only trims the end of the closing text, never replays the start.
-            done = time.monotonic() + len(frames) * DEVICE_FRAME_MS / 1000 * DEVICE_SPEED - 0.2
+            done = time.monotonic() + len(frames) * real_ms / 1000 - 0.2
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
             return done  # the engine holds the last frame (pushed as a still) from here
         except requests.RequestException as e:
