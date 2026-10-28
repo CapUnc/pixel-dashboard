@@ -4,11 +4,12 @@ ponytail: players are simple code-drawn figures until the Gemini athletes are ap
 place that would change when they arrive."""
 import math
 import random
+import re
 
 from PIL import Image, ImageDraw, ImageEnhance
 
 from .font import draw_centered, draw_text, fit_scale, text_width
-from .slides import team_color
+from .slides import team_color, team_colors
 
 FRAME_MS = 75
 SEG = 40
@@ -19,9 +20,10 @@ LO, HI = 2, 61  # drawable area inside the 2-pixel border
 
 
 def colors(alert):
-    """(our colour, other colour). Matt's fantasy players are teal, his opponent's coral."""
-    c = TEAL if alert.get('fantasy') == 'mine' else CORAL if alert.get('fantasy') == 'opp' else team_color(alert['team']['colors'])
-    return c, team_color(alert['other']['colors'])
+    """(our colour, other colour), split when the two teams look alike. Matt's fantasy players are teal, his
+    opponent's coral."""
+    c, other = team_colors(alert['team'], alert['other'])
+    return TEAL if alert.get('fantasy') == 'mine' else CORAL if alert.get('fantasy') == 'opp' else c, other
 
 
 def dim(base):
@@ -350,22 +352,27 @@ GOALIE_SIDE = [  # facing left, crouched
 ]
 STICK, PUCK, NET_RED, MESH = (150, 95, 45), (10, 10, 10), (230, 30, 30), (170, 170, 170)
 RINK_ICE, RINK_RED, CREASE, BOARDS = (235, 240, 245), (220, 30, 30), (120, 170, 230), (110, 110, 110)
+MITT, BAT, DIRT, GRASS, GRASS2 = (130, 75, 35), (215, 165, 95), (170, 115, 65), (30, 120, 50), (40, 140, 60)
 OUTLINE = (25, 30, 60)  # sprites are outlined so white pads and masks stand out on white ice
 
 
-def sprite(d, x, y, rows, jersey, sad=False):
-    """Draw a letter map at x, y with a dark outline. A sad sprite's head (the rows above the shoulders) drops
-    a pixel."""
+def sprite(d, x, y, rows, jersey, sad=False, scale=1):
+    """Draw a letter map at x, y with a dark outline, each letter scale x scale pixels. A sad sprite's head (the
+    rows above the shoulders) drops a pixel."""
     dark = tuple(v // 2 for v in jersey)
     pal = {'W': WHITE, 'w': (120, 130, 150), 'K': (20, 20, 30), 'J': jersey, 'S': WHITE, 'P': dark, 'H': dark,
-           'G': WHITE, 'F': SKIN}
-    dots = [(x + col, y + r + (sad and r < 5), pal[ch]) for r, row in enumerate(rows) for col, ch in enumerate(row)
-            if ch != '.']
+           'G': WHITE, 'F': SKIN, 'M': MITT}
+    k, x, y = scale, round(x), round(y)
+    dots = [(x + col * k, y + (r + (sad and r < 5)) * k, pal[ch]) for r, row in enumerate(rows)
+            for col, ch in enumerate(row) if ch != '.']
     for px, py, _ in dots:
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            d.point((px + dx, py + dy), OUTLINE)
+        if k == 1:
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                d.point((px + dx, py + dy), OUTLINE)
+        else:
+            d.rectangle([px - 1, py - 1, px + k, py + k], fill=OUTLINE)
     for px, py, c in dots:
-        d.point((px, py), c)
+        d.rectangle([px, py, px + k - 1, py + k - 1], fill=c)
 
 
 def rink_back(d, ice_y, crowd_to=15, boards=0):
@@ -456,18 +463,19 @@ def penalty_shot(alert, scored):
         sprite(d, 36, 43, GOALIE_SIDE, other, sad=scored and t > 0.8)
         d.line([(38, 52), (36, 57)], fill=STICK)
         d.line([(33, 57), (36, 57)], fill=STICK)
-        sx = LO + 18 * ease(min(1, t / 0.7))
-        sy = 40 + int(math.sin(t * 18) * 1.5)  # dekes
-        sprite(d, sx, sy, SKATER + SKATER_LEGS[int(t * 12) % 2], c)
+        sx = LO - 12 + 18 * ease(min(1, t / 0.6))  # skates in and shoots from the hash marks, well short of the goalie
+        sy = 40 + (int(math.sin(t * 18) * 1.5) if t < 0.6 else 0)  # dekes
+        sprite(d, sx, sy, SKATER + SKATER_LEGS[int(t * 12) % 2 if t < 0.6 else 0], c)
         d.line([(sx + 11, sy + 9), (sx + 15, sy + 16)], fill=STICK)
         d.line([(sx + 15, sy + 16), (sx + 18, sy + 16)], fill=STICK)
-        if t < 0.7:
-            px, py = sx + 19, sy + 16 + (int(t * 18) % 2)  # puck on the blade, side to side
+        bx, by = sx + 19, sy + 16  # the blade
+        u = ease(min(1, max(0, t - 0.62) / 0.14))  # same shot either way; only where it ends differs
+        if t < 0.62:
+            px, py = bx, by + (int(t * 18) % 2)  # puck on the blade, side to side
         elif scored:
-            u = ease(min(1, (t - 0.7) / 0.2))
-            px, py = sx + 19 + (nx + 4 - sx - 19) * u, sy + 16 - 9 * u  # up over the pad, under the bar
+            px, py = bx + (nx + 4 - bx) * u, by - 9 * u  # up over the pad, under the bar
         else:
-            px, py = 37, 49  # caught in the glove
+            px, py = bx + (37 - bx) * u, by + (49 - by) * u  # into the glove
         d.rectangle([px, py, px + 1, py], fill=PUCK)
         if t > 0.8 and scored and int(t * 20) % 2:
             d.rectangle([nx + 4, ny - 6, nx + 7, ny - 3], fill=c)  # goal light
@@ -530,40 +538,230 @@ def card(alert, red, second=False):
 
 # ---------- Baseball, basketball ----------
 
-def home_run(alert):
-    c, _ = colors(alert)
+# Baseball sprites, side-on like the hockey ones and drawn at double size. J jersey (and helmet, so it shows against
+# the night sky), W white pants, K shoes, M mitt.
+BATTER = [  # facing right, hands out front at (8, 6); the bat is drawn as a line so it can swing
+    '...JJJJ....',
+    '..JJJJJJ...',
+    '..JJJJFF...',
+    '...JJFFF...',
+    '....FF.....',
+    '..JJJJJJ...',
+    '.JJJJJJJF..',
+    '.JJJJJJJF..',
+    '..JJJJJJ...',
+    '..JJJJJJ...',
+    '..WWWWWW...',
+    '..WWW.WWW..',
+    '.WWW...WW..',
+    '.WW.....WW.',
+    '.KK.....KK.',
+]
+RUNNER = [  # facing right; two leg frames
+    '....JJJ....',
+    '...JJJJJ...',
+    '....JFFF...',
+    '....FFF....',
+    '...JJJJ....',
+    '..JJJJJJF..',
+    '.FJJJJJJ...',
+    '...JJJJ....',
+    '...WWWW....',
+]
+RUNNER_LEGS = [['..WW..WW...', '.WW....WW..', '.KK.....KK.'], ['...WWWW....', '...WW.W....', '...KK.KK...']]
+SLIDER = [  # feet first into the plate
+    '.JJJ............',
+    'JJFF............',
+    '.FJJJJ..........',
+    '..JJJJJJWWWW....',
+    '...JJJJWWWWWWWKK',
+]
+CATCHER = [  # crouched facing left, mitt out
+    '....KKK.',
+    '...KKFK.',
+    '..JJJJJ.',
+    'MMJJJJJJ',
+    'MM.JJJJ.',
+    '..WWWWW.',
+    '.WW..WW.',
+    'KK...KK.',
+]
+FIELDER_BACK = [  # an outfielder from behind, back to the wall; glove on his left hand (our right)
+    '...JJJJJ...',
+    '..JJJJJJJ..',
+    '...FFFFF...',
+    '..JJJJJJJ..',
+    '.JJJJJJJJJ.',
+    'FJJJWWWJJJM',
+    'FJJJJWJJJJM',
+    '.JJJJWJJJJ.',
+    '..JJJJJJJ..',
+    '..WWWWWWW..',
+    '..WWW.WWW..',
+    '..WW...WW..',
+    '..KK...KK..',
+]
+FIELDER_LEAP = ['.........MM', '.........MM', '........FF.'] + FIELDER_BACK[:5] + \
+    ['FJJJWWWJJJ.', 'FJJJJWJJJJ.'] + FIELDER_BACK[7:]  # glove up over the wall
 
-    def fly(img, t):
+
+def ballpark(d, ground_y, crowd_to=None):
+    """Night ballpark: dark stands with crowd lights, then grass from ground_y down."""
+    rink_back(d, ground_y, crowd_to or ground_y - 2)
+    for x in range(LO, HI + 1):
+        d.line([(x, ground_y), (x, HI)], fill=GRASS if (x // 4) % 2 else GRASS2)  # mowing stripes
+
+
+def bat(d, hx, hy, angle, length=16):
+    """The bat from the hands out at an angle (0 points at the pitcher, -90 straight up)."""
+    a = math.radians(angle)
+    d.line([(hx, hy), (hx + length * math.cos(a), hy + length * math.sin(a))], fill=BAT, width=3)
+
+
+def home_run(alert):
+    """At the plate: the pitch comes in, a full swing, and the ball is gone. Then the outfield: it carries over
+    the fielder's leap and into the seats. Then fireworks and the distance counting up."""
+    c, other = colors(alert)
+
+    def swing(img, t):
         d = ImageDraw.Draw(img)
-        d.rectangle([LO, 42, HI, HI], fill=FIELD)
-        d.rectangle([LO, 32, HI, 41], fill=(0, 70, 120))  # outfield wall, blue so it stands out from the grass
-        d.line([(LO, 32), (HI, 32)], fill=YELLOW)  # home run line
-        x, y = LO + 4 + 55 * t, 54 - math.sin(t * math.pi * 0.8) * 50
-        d.ellipse([x, y, x + 2, y + 2], fill=WHITE)
+        ballpark(d, 22, 18)
+        d.rectangle([LO, 52, HI, HI], fill=DIRT)
+        d.rectangle([30, 54, 42, 55], fill=WHITE)  # the plate, edge-on
+        bx, by = 2, 24
+        sprite(d, bx, by, BATTER, c, scale=2)
+        hx, hy = bx + 17, by + 13
+        if t < 0.4:  # waiting, bat up and back, a little waggle
+            bat(d, hx, hy, -120 + 6 * math.sin(t * 25))
+        elif t < 0.46:  # down behind the shoulders
+            bat(d, hx, hy, -120 - 60 * (t - 0.4) / 0.06)
+        elif t < 0.52:  # round the body: foreshortened, then level at the pitcher
+            u = (t - 0.46) / 0.06
+            d.line([(hx, hy + 2), (hx + 16 * math.cos(math.pi * (1 - u)), hy + 2)], fill=BAT, width=3)
+        else:  # follow-through up and over
+            bat(d, hx, hy, -70 * min(1, (t - 0.52) / 0.06) - 80 * min(1, max(0, t - 0.58) / 0.08))
+        if t < 0.5:
+            u = t / 0.5
+            x, y = HI - u * (HI - hx - 14), 36 + 3 * u
+        else:
+            u = (t - 0.5) / 0.2  # gone, up and out to right field
+            x, y = hx + 16 + u * 50, 38 - u * 55
+        if LO <= x <= HI - 1 and LO <= y <= HI - 1:
+            d.rectangle([x, y, x + 1, y + 1], fill=WHITE)
+        if 0.5 <= t < 0.58:  # crack of the bat
+            for dx, dy in ((18, -4), (21, 0), (18, 5), (14, -6)):
+                d.point((hx + dx, hy + 2 + dy), YELLOW)
+
+    def carry(img, t):
+        d = ImageDraw.Draw(img)
+        ballpark(d, 30, 12)
+        d.rectangle([LO, 15, HI, 25], fill=(20, 60, 40))  # the wall
+        d.line([(LO, 15), (HI, 15)], fill=YELLOW)
+        if alert.get('sub'):
+            draw_centered(img, 18, alert['sub'], WHITE)  # the distance, on the wall
+        d.rectangle([LO, 26, HI, 31], fill=DIRT)  # warning track
+        back = ease(min(1, t / 0.45))  # he backs up to the wall, then leaps
+        leap = math.sin(min(1, max(0, t - 0.45) / 0.3) * math.pi) * 9
+        fx, fy = 12, 36 - 10 * back - leap
+        if 0.45 < t < 0.75:
+            sprite(d, fx, fy - 6, FIELDER_LEAP, other, scale=2)
+        else:
+            sprite(d, fx, fy, FIELDER_BACK, other, sad=t > 0.8, scale=2)
+        u = min(1, t / 0.72)  # from behind the camera: big and low, then small as it carries out
+        x, y = 30 + 16 * u, 66 - 60 * ease(u)
+        r = 3 - 2.3 * u
+        if t < 0.74:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=WHITE, outline=OUTLINE)
+        else:  # in the seats: the crowd there lights up
+            for k in range(14):
+                d.point((38 + (k * 7) % 20, 2 + (k * 5) % 11), YELLOW if int(t * 20 + k) % 2 else c)
+
     def party(img, t):
         fireworks(img, t, [c, YELLOW, WHITE])
-        big(img, 30, 'HOME RUN', YELLOW, 2)
-        small(img, 44, alert.get('player', ''), c)
-        small(img, 51, alert.get('sub', ''), WHITE)
-    return seg(fly, 28) + seg(party)
+        big(img, 26, 'HOME RUN', YELLOW, 2)
+        small(img, 40, alert.get('player', ''), c)
+        feet = re.match(r'(\d+)', alert.get('sub', ''))
+        if feet:
+            small(img, 48, f"{round(int(feet[1]) * min(1, t * 2.5))} FT", WHITE)  # counts up
+        if 'left' in alert:
+            small(img, 56, score_text(alert), GRAY)
+    return seg(swing, 30) + seg(carry, 32) + seg(party)
+
+
+def plate_scene(d):
+    """Home plate from the first-base side: stands, grass, dirt, the plate edge-on."""
+    ballpark(d, 24, 20)
+    d.rectangle([LO, 38, HI, HI], fill=DIRT)
+    d.rectangle([36, 57, 48, 58], fill=WHITE)
 
 
 def run_scored(alert):
-    c, _ = colors(alert)
+    """The runner comes round third and slides in under the tag; the throw is late. SAFE!, then the run."""
+    c, other = colors(alert)
 
     def slide(img, t):
         d = ImageDraw.Draw(img)
-        d.rectangle([LO, 40, HI, HI], fill=(150, 100, 60))
-        d.polygon([(44, 46), (50, 46), (50, 50), (47, 53), (44, 50)], fill=WHITE)  # home plate
-        x = LO + 36 * ease(t)
-        runner(d, x, 38 + int(t > 0.7) * 6, c, t)
-        if t > 0.7:
-            rnd = random.Random(3)
-            for _ in range(12):
-                d.point((x + rnd.randint(-4, 9), 50 + rnd.randint(-3, 2)), (200, 170, 120))
-        big(img, 8, 'RUN SCORES', YELLOW, 1)
-        small(img, 18, f"{alert['team']['abbr']} {alert.get('sub', '+1')}", c)
-    return seg(slide)
+        plate_scene(d)
+        sprite(d, 46, 42, CATCHER, other, scale=2)
+        if t < 0.5:
+            x = LO - 22 + 30 * t / 0.5
+            sprite(d, x, 34, RUNNER + RUNNER_LEGS[int(t * 14) % 2], c, scale=2)
+        else:
+            u = ease(min(1, (t - 0.5) / 0.18))
+            x = 2 + 12 * u
+            sprite(d, x, 48, SLIDER, c, scale=2)
+            rnd = random.Random(int(t * 12))
+            for _ in range(int(30 * (1 - min(1, (t - 0.5) / 0.45)))):  # dust
+                d.rectangle([px := x + rnd.randint(0, 30), py := 46 + rnd.randint(-6, 12), px, py], fill=(225, 190, 145))
+        if 0.4 < t < 0.72:  # the throw, from the outfield, into the mitt just too late
+            u = (t - 0.4) / 0.32
+            bx, by = HI - u * (HI - 47), 26 + 22 * u
+            d.rectangle([bx, by, bx + 1, by + 1], fill=WHITE)
+        if t > 0.74:
+            d.rectangle([LO, LO, HI, 19], fill=(8, 12, 40))  # clear the crowd lights behind the call
+            big(img, 3, 'SAFE!', YELLOW if int(t * 16) % 2 else WHITE, 3)
+
+    def score(img, t):
+        band(img, 8, 18, c, 'RUN SCORES')
+        n = alert.get('runs') or 1
+        big(img, 32, f"{alert['team']['abbr']} +{n}", c, 2)
+        if 'left' in alert:
+            small(img, 50, score_text(alert), WHITE)
+    return seg(slide, 34) + seg(score, 24)
+
+
+def mob(img, t, c, seed=5):
+    """The team pours onto the field and jumps around home plate; helmets fly."""
+    d = ImageDraw.Draw(img)
+    plate_scene(d)
+    rnd = random.Random(seed)
+    for k in range(4):
+        home = -2 + k * 14 + rnd.randint(-1, 1)
+        x = home - 40 * max(0, 1 - t * 3) * (1 if k % 2 else -1)  # run in from both dugouts
+        hop = abs(math.sin(t * 9 + k * 1.3)) * 8 if t > 0.3 else 0
+        sprite(d, x, 34 - hop, RUNNER + RUNNER_LEGS[(k + int(t * 10)) % 2], c, scale=2)
+        if k in (1, 2) and t > 0.4:  # helmets in the air
+            u = (t - 0.4 + k * 0.2) % 0.5 / 0.5
+            hy = 30 - math.sin(u * math.pi) * 16
+            d.rectangle([x + 8, hy, x + 12, hy + 2], fill=c, outline=OUTLINE)
+
+
+def walk_off(alert):
+    """The winning run slides in, the team mobs the plate, then WALK-OFF WIN with confetti."""
+    c, _ = colors(alert)
+
+    def pile(img, t):
+        mob(img, t, c)
+        ImageDraw.Draw(img).rectangle([LO, LO, HI, 14], fill=(8, 12, 40))
+        big(img, 3, 'WALK-OFF', YELLOW if int(t * 12) % 2 else WHITE, 2)
+
+    def win_(img, t):
+        confetti(img, t, [c, YELLOW, WHITE], seed=3)
+        big(img, 10, 'WALK-OFF', YELLOW, 2)
+        big(img, 26, 'WIN!', c, 3)
+        if 'left' in alert:
+            small(img, 50, score_text(alert), WHITE)
+    return run_scored(alert)[:34] + seg(pile) + seg(win_)
 
 
 def swish(alert):
@@ -605,16 +803,6 @@ def heartbeat(alert):
             pts.append((x, y))
         d.line(pts, fill=RED)
         small(img, 54, alert.get('sub', ''), WHITE)
-    return seg(show)
-
-
-def walk_off(alert):
-    c, _ = colors(alert)
-
-    def show(img, t):
-        confetti(img, t, [c, YELLOW, WHITE], seed=3)
-        big(img, 12, 'WALK-OFF', YELLOW, 2)
-        big(img, 30, 'WIN!', c, 3)
     return seg(show)
 
 
