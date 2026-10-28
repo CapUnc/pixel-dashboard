@@ -81,8 +81,8 @@ class Scheduler:
         self.names = [n for n in slides if n not in live and n != 'photo']
         self.live = [n for n in slides if n in live]
         games = {}
-        for n in self.live:  # one game's slides (scoreboard, pitch tracker, line score, final) share its turn
-            games.setdefault(n.removesuffix('_final_live').removesuffix('_pitches').removesuffix('_linescore'), []).append(n)
+        for n in self.live:  # one game's slides (scoreboard, pitch tracker, line score, stats, final) share its turn
+            games.setdefault(re.sub(r'_(final_live|pitches|linescore|stats)$', '', n), []).append(n)
         self.live_games = list(games.values())
         self.live_g, self.live_in, self.live_slot, self.live_name = -1, {}, None, None
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()

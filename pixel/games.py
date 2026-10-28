@@ -396,14 +396,17 @@ def hockey_situation(nhl, left, right):
 
 
 def hockey_stats(summary, left, right):
-    """Shots and power plays (goals/chances) per side from ESPN's box score: [(label, left, right)]."""
+    """Shots, power plays (goals/chances) and the rest of the box score per side from ESPN's box score: [(label, left, right)]."""
     teams = {t['team'].get('abbreviation'): {x['name']: x.get('displayValue', '') for x in t.get('statistics', [])}
              for t in ((summary or {}).get('boxscore') or {}).get('teams', [])}
     a, b = teams.get(left['abbr']), teams.get(right['abbr'])
     if not (a and b and a.get('shotsTotal')):
         return []
     pp = lambda t: f"{t.get('powerPlayGoals', 0)}/{t.get('powerPlayOpportunities', 0)}"
-    return [('SHOTS', a['shotsTotal'], b['shotsTotal']), ('PP', pp(a), pp(b))]  # two rows is all that fits
+    rows = [('SHOTS', a['shotsTotal'], b['shotsTotal']), ('PP', pp(a), pp(b))]
+    return rows + [(label, a.get(key, '0'), b.get(key, '0')) for label, key in (
+        ('FACEOFFS', 'faceoffsWon'), ('HITS', 'hits'), ('BLOCKS', 'blockedShots'), ('GIVEAWAYS', 'giveaways'),
+        ('PIM', 'penaltyMinutes'))]
 
 
 def parse_game(raw, ours, sport):
@@ -692,7 +695,8 @@ SAMPLE_GAMES = {
     'wild': _sample('hockey', 'nhl', 'P3 8:51', _team('MIN', 3, ['154734', 'a6192e'], False, '30', 'nhl'),
                     _team('UTA', 2, ['71afe5', '090909'], True, '129764', 'nhl'),
                     power_play={'side': 'left', 'time': '1:23'}, ticker=['TOR 4 CGY 2 P3'],
-                    stats=[('SHOTS', '27', '19'), ('PP', '1/3', '0/2')]),
+                    stats=[('SHOTS', '27', '19'), ('PP', '1/3', '0/2'), ('FACEOFFS', '28', '22'),
+                           ('HITS', '18', '15'), ('BLOCKS', '12', '19'), ('GIVEAWAYS', '13', '15'), ('PIM', '4', '6')]),
     'mnufc': _sample('soccer', 'mls', "81'", _team('MIN', 2, ['585958', '9bcee3'], True, '17362', 'mls'),
                      _team('SEA', 1, ['2dc84d', '0033a0'], False, '9726', 'mls'),
                      last_goal={'name': 'K.ROSALES', 'minute': "61'", 'side': 'left'}, period=2, clock="81'"),

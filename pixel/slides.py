@@ -393,7 +393,7 @@ def live_game(feed_name):
             marquee(img, ctx, (6, row + 5), W - 6, game.get('pitcher', ''), pitch)
             row += 11
         elif game['sport'] == 'hockey':
-            stats = game.get('stats') or []
+            stats = (game.get('stats') or [])[:2]  # the rest are on the stats slide
             if game.get('power_play'):  # the band takes the first stat row; shots stay below it
                 pp = game['power_play']
                 c = lc if pp['side'] == 'left' else rc
@@ -451,6 +451,31 @@ def linescore(feed_name):
     return slide
 
 
+# ---------- Stats (hockey) ----------
+
+def hockey_box(feed_name):
+    """The box score side by side under the logos: shots, power plays, faceoffs, hits, blocks, giveaways, PIM."""
+    def slide(ctx):
+        game = ctx.feeds[feed_name].data
+        if (not game or game['state'] != 'in' or game.get('over') or game['sport'] != 'hockey'
+                or not shows_live(ctx, feed_name, game) or not game.get('stats')):
+            return None
+        left, right = game['left'], game['right']
+        lc, rc = team_colors(left, right)
+        img = new()
+        team_mark(img, left, game.get('league', 'team'), 16, 0, 0, lc)
+        team_mark(img, right, game.get('league', 'team'), 16, W - 16, 0, rc)
+        draw_centered(img, 2, game['label'], YELLOW)
+        draw_centered(img, 9, f"{left['score']}-{right['score']}", WHITE)
+        for n, (label, a, b) in enumerate(game['stats']):
+            y = 18 + n * 6
+            draw_text(img, (0, y), a, lc)
+            draw_right(img, W - 1, y, b, rc)
+            draw_centered(img, y, label, GRAY)
+        return img
+    return slide
+
+
 # ---------- Pitch tracker (baseball) ----------
 
 PITCH_COLOR = {'ball': GREEN, 'strike': RED, 'play': WHITE}
@@ -486,12 +511,7 @@ def pitch_tracker(feed_name):
             d.rectangle([x - 1, y - 1, x + 1, y + 1] if newest else [x, y, x + 1, y + 1], fill=PITCH_COLOR[kind])
 
         draw_right(img, W - 1, 16, f"{game.get('balls', 0)}-{game.get('strikes', 0)}", WHITE, 2)
-        for i in range(3):
-            d.rectangle([35 + i * 9, 29, 37 + i * 9, 31], fill=RED if i < game.get('outs', 0) else DIM)
-        first, second, third = game.get('bases') or [False] * 3
-        diamond(d, 46, 35, second, YELLOW)
-        diamond(d, 51, 40, first, YELLOW)
-        diamond(d, 41, 40, third, YELLOW)
+        bases_outs(d, 48, 29, game)  # same diamond and outs as the scoreboard, centered under the count
         speed = f" {last['speed']:.0f}" if last.get('speed') else ''
         draw_right(img, W - 1, 45, f"{last['type']}{speed}", GRAY)
 
@@ -1572,9 +1592,11 @@ for _t in TEAMS:
 for _k in [t.key for t in TEAMS if t.sport == 'baseball'] + ['champ_mlb']:
     SLIDES[f'{_k}_pitches'] = (pitch_tracker(_k), (_k,))
     SLIDES[f'{_k}_linescore'] = (linescore(_k), (_k,))
+for _k in [t.key for t in TEAMS if t.sport == 'hockey'] + ['champ_nhl']:
+    SLIDES[f'{_k}_stats'] = (hockey_box(_k), (_k,))
 # slides that share the screen with the ticker, and which game feed's scoreboard fills it
 TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
-LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith(('_pitches', '_linescore'))} | \
+LIVE = set(TICKER) | {f'{_k}_final_live' for _k in GAME_FEEDS} | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_stats'))} | \
     {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 
 
