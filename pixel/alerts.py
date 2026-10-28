@@ -17,7 +17,8 @@ def _side(game, team_id):
 def _alert(kind, game, team, label, sub='', **extra):
     side, other = _side(game, team) if not isinstance(team, dict) else (team, game['right'] if team is game['left'] else game['left'])
     return {'kind': kind, 'sport': game['sport'], 'label': label, 'sub': sub, 'game_id': game['id'],
-            'team': {k: side[k] for k in ('abbr', 'colors', 'score')},
+            'league': game.get('league', 'team'),
+            'team': {k: side.get(k) for k in ('abbr', 'colors', 'score', 'logo')},
             'other': {k: other[k] for k in ('abbr', 'colors', 'score')},
             'left': {k: game['left'][k] for k in ('abbr', 'colors', 'score')},
             'right': {k: game['right'][k] for k in ('abbr', 'colors', 'score')}, **extra}
@@ -288,8 +289,12 @@ def detect(prev, game, raw, state):
 # ---------- Test mode: one sample per row of the spec's alert table ----------
 
 def _sample_game(sport, left=('MIN', ['4f2683', 'ffc62f'], 21), right=('GB', ['204e32', 'ffb612'], 17)):
-    side = lambda abbr, colors, score, tid, home: {'abbr': abbr, 'colors': colors, 'score': score, 'id': tid, 'home': home}
-    return {'id': 'sample', 'sport': sport, 'left': side(*left, '1', True), 'right': side(*right, '2', False)}
+    league = {'football': 'nfl', 'hockey': 'nhl', 'baseball': 'mlb', 'basketball': 'nba'}.get(sport, 'team')
+    side = lambda abbr, colors, score, tid, home: {
+        'abbr': abbr, 'colors': colors, 'score': score, 'id': tid, 'home': home,
+        'logo': f'https://a.espncdn.com/i/teamlogos/{league}/500/scoreboard/{abbr.lower()}.png' if league != 'team' else None}
+    return {'id': 'sample', 'sport': sport, 'league': league, 'left': side(*left, '1', True),
+            'right': side(*right, '2', False)}
 
 
 def _s(kind, sport, label, sub='', team='left', **extra):

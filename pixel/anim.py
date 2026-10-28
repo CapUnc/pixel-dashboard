@@ -8,7 +8,8 @@ import re
 from PIL import Image, ImageDraw, ImageEnhance
 
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
-from .slides import team_color, team_colors
+from .logos import logo
+from .slides import paste as paste_art, team_color, team_colors
 
 FRAME_MS = 75
 SEG = 40
@@ -1399,11 +1400,19 @@ def big_run(alert):
 def win(alert):
     c, other = colors(alert)
 
+    mark = logo(alert['team'], alert.get('league', 'team'), 30) if alert['team'].get('logo') else None
+
     def show(img, t):
         confetti(img, t, [c, team_color(alert['team']['colors'][1:] or alert['team']['colors']), WHITE, YELLOW])
-        band(img, 10, 21, c, 'WIN!', max_scale=3)  # white on a band in the team colour: readable at a glance
-        small(img, 36, f"{alert['team']['abbr']} WINS", c)
-        scoreline(img, 46, alert)
+        if mark:  # the team's logo, big, with WIN! under it
+            bob = int(abs(math.sin(t * 6)) * 2)
+            paste_art(img, mark, (17, 2 - bob))
+            big(img, 34, 'WIN!', c, 2)
+            scoreline(img, 50, alert)
+        else:
+            band(img, 10, 21, c, 'WIN!', max_scale=3)  # white on a band in the team colour: readable at a glance
+            small(img, 36, f"{alert['team']['abbr']} WINS", c)
+            scoreline(img, 46, alert)
     return seg(show) + seg(show)
 
 
