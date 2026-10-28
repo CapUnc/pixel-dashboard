@@ -461,9 +461,10 @@ def linescore(feed_name):
                 draw_text(img, (0, y + 6), line, WHITE)
             return img
         innings = game.get('innings') or []
-        first = max(0, len(innings) - 9)  # ponytail: extra innings show the last nine; 10+ crowd their column
+        extras = len(innings) > 9  # two-digit innings need wider columns: show the last six
+        first = max(0, len(innings) - (6 if extras else 9))
         for c, runs in enumerate(innings[first:]):
-            cx = 4 + c * 6
+            cx = 5 + c * 10 if extras else 4 + c * 6
             num = str(first + c + 1)
             draw_text(img, (cx - text_width(num) // 2, 33), num, YELLOW if first + c == len(innings) - 1 else GRAY)
             for y, r in zip((40, 47), runs):

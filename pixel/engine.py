@@ -229,16 +229,15 @@ class Output:
         frames = frames[::step]
         try:
             post = lambda body: requests.post(f'http://{self.pixoo.ip_address}/post', json=body, timeout=5)
-            start = time.monotonic()
             post({'Command': 'Draw/ResetHttpGifId'})
             for i, f in enumerate(frames):
                 post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
                       'PicID': 1, 'PicSpeed': 75 * step,
                       'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
-            # The upload takes about as long as the animation (~0.17 s a frame) and the Pixoo plays frames as they
-            # arrive, then loops: take the screen back one animation-length after the upload started, so it plays
-            # once. (Measured on the real Pixoo: 43 frames upload in 7.6 s.)
-            done = max(time.monotonic(), start + len(frames) * 0.075 * step)
+            # The Pixoo starts playing once the last frame is in (seen on the real one: the upload, ~0.17 s a frame,
+            # shows nothing) and then loops, so take the screen back one animation-length after the upload ends,
+            # a little early so the loop never shows its first frame again.
+            done = time.monotonic() + len(frames) * 0.075 * step - 0.3
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
         except requests.RequestException as e:
             log.warning('pixoo animation failed: %s', e)
