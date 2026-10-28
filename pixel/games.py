@@ -536,6 +536,7 @@ class GameFeed(Feed):
 
     def parse(self, raw):
         game = parse_game(raw, self.ours, self.sport)
+        prev = self._prev
         try:
             found = alerts.detect(self._prev, game, raw, self._memory)
             for a in found:
@@ -545,11 +546,29 @@ class GameFeed(Feed):
             log.exception('alert detection failed for %s', self.name)
         self._prev = game
         if game.get('over'):
-            game['ended_at'] = self._ended.setdefault(game['id'], time.time())
+            if game['id'] not in self._ended:
+                self._ended[game['id']] = time.time() if (prev or {}).get('state') == 'in' else estimated_end(game)
+            game['ended_at'] = self._ended[game['id']]
             if game['leaders']:
                 self._ended[game['id'], 'leaders'] = game['leaders']
             game['leaders'] = game['leaders'] or self._ended.get((game['id'], 'leaders'))  # keep them if ESPN drops them
         return game
+
+
+GAME_HOURS = {'football': 3.25, 'basketball': 2.25, 'hockey': 2.5, 'baseball': 3, 'soccer': 1.9}
+
+
+def estimated_end(game):
+    """A game that was already over when we first saw it (after a restart, say) ended about a game's length after
+    it started, not now: otherwise every restart would make an old final look brand new."""
+    try:
+        start = datetime.fromisoformat(game['start'].replace('Z', '+00:00')).timestamp()
+    except (AttributeError, KeyError, ValueError):
+        return time.time() - FINAL_UNKNOWN_AGE
+    return min(time.time(), start + GAME_HOURS.get(game['sport'], 3) * 3600)
+
+
+FINAL_UNKNOWN_AGE = 3600  # no start time: treat it as an hour old, past the just-ended takeover
 
 
 def championship_pick(pattern, exclude):

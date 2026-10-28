@@ -353,4 +353,10 @@ motion = {'event': 'Tornado Warning', 'description': '', 'ends': '2026-05-01T17:
           'parameters': {'eventMotionDescription': ['...storm...235DEG...25KT...44.7,-93.6']}}
 assert [H.is_major(a) for a in H.SAMPLE_ALERTS] == [True, True, False]  # frost advisory: just a page
 assert H.alert_details(motion, datetime.fromisoformat('2026-05-01T17:20:00-05:00')) == ['ENDS IN 25 MIN', 'MOVING NE 29 MPH']
+
+# A final first seen after a restart is as old as the game, not brand new (it would take over the screen again)
+import time as _t
+from pixel.games import estimated_end
+assert _t.time() - estimated_end({'start': '2026-10-25T17:00Z', 'sport': 'football'}) > 4 * 3600
+assert estimated_end({'start': '2099-01-01T00:00Z', 'sport': 'hockey'}) <= _t.time()
 print('ok')
