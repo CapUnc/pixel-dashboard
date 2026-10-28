@@ -349,18 +349,23 @@ GOALIE_SIDE = [  # facing left, crouched
     'WWWWWW.WWWWW.',
 ]
 STICK, PUCK, NET_RED, MESH = (150, 95, 45), (10, 10, 10), (230, 30, 30), (170, 170, 170)
-RINK_ICE = (120, 160, 205)  # bluer than real ice so the white pads stand out on the LEDs
+RINK_ICE, RINK_RED, RINK_BLUE, CREASE = (235, 240, 245), (220, 30, 30), (30, 80, 220), (120, 170, 230)
+OUTLINE = (25, 30, 60)  # sprites are outlined so white pads and masks stand out on white ice
 
 
 def sprite(d, x, y, rows, jersey, sad=False):
-    """Draw a letter map at x, y. A sad sprite's head (the rows above the shoulders) drops a pixel."""
+    """Draw a letter map at x, y with a dark outline. A sad sprite's head (the rows above the shoulders) drops
+    a pixel."""
     dark = tuple(v // 2 for v in jersey)
     pal = {'W': WHITE, 'w': (120, 130, 150), 'K': (20, 20, 30), 'J': jersey, 'S': WHITE, 'P': dark, 'H': dark,
            'G': WHITE, 'F': SKIN}
-    for r, row in enumerate(rows):
-        for col, ch in enumerate(row):
-            if ch != '.':
-                d.point((x + col, y + r + (sad and r < 5)), pal[ch])
+    dots = [(x + col, y + r + (sad and r < 5), pal[ch]) for r, row in enumerate(rows) for col, ch in enumerate(row)
+            if ch != '.']
+    for px, py, _ in dots:
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            d.point((px + dx, py + dy), OUTLINE)
+    for px, py, c in dots:
+        d.point((px, py), c)
 
 
 def rink_back(d, ice_y, crowd_to=15):
@@ -382,6 +387,10 @@ def hockey_goal(alert, with_goalie=True):
     def shot(img, t):
         d = ImageDraw.Draw(img)
         rink_back(d, 42, 12)
+        d.ellipse([16, 40, 47, 56], fill=CREASE)  # blue crease in front of the net
+        d.rectangle([LO, 45, HI, 46], fill=RINK_RED)  # goal line
+        d.arc([LO - 12, 50, 18, 76], 270, 360, fill=RINK_RED)  # faceoff circles in the corners
+        d.arc([45, 50, HI + 12, 76], 180, 270, fill=RINK_RED)
         x0, x1, y0, y1 = 14, 49, 19, 45  # the net
         hit = t > 0.62
         for x in range(x0 + 2, x1 - 1, 2):
@@ -434,6 +443,9 @@ def penalty_shot(alert, scored):
         d.rectangle([LO, 15, HI, 27], fill=(110, 110, 110))  # boards
         d.line([(LO, 28), (HI, 28)], fill=YELLOW)  # kick plate
         nx, ny = 49, 42  # net: post on the left, frame sloping to the back
+        d.rectangle([12, 29, 13, HI], fill=RINK_BLUE)  # blue line
+        d.chord([nx - 14, ny + 12, nx + 2, HI + 6], 90, 270, fill=CREASE)  # crease
+        d.line([(nx, ny + 15), (nx - 1, HI)], fill=RINK_RED)  # goal line, running out from the post
         for y in range(ny + 2, ny + 16, 2):
             for x in range(nx + 2, nx + 2 + (y - ny) // 3 + 4, 2):
                 d.point((x, y), MESH)

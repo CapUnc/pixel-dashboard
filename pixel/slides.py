@@ -777,12 +777,12 @@ def list_slide(ctx, title, subtitle, rows):
         draw_centered(img, 6, subtitle, DIM)
     top = 13
     total = sum(h for h, _ in rows)
-    sheet = Image.new('RGB', (W, max(total, 1)))
+    sheet = Image.new('RGB', (W, max(total + ROW, 1)))
     y = 0
     for h, draw in rows:
         draw(sheet, y)
         y += h
-    extra = total - (FULL_H - top)
+    extra = -(-(total - (FULL_H - top)) // ROW) * ROW  # whole rows, so the top row is never cut
     offset = 0
     if extra > 0:
         speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
@@ -900,14 +900,28 @@ def beat_arrow(d, x, y, beat):
         arrow(d, x, y, color)
 
 
+def _hoops(ctx, i):
+    data = ctx.feeds['hoops'].data
+    return data['leagues'][i] if data and i < len(data['leagues']) else None
+
+
+def _hoops_value(r):
+    """What a player row shows: OUT before the game, the projection (dim) before tip-off, then points."""
+    if r['out'] and r['state'] == 'pre':
+        return 'OUT', RED
+    if r['pts'] is None:
+        return f"{r['proj']:.0f}", DIM
+    return f"{r['pts']:.0f}", None
+
+
 def hoops_matchup(i):
-    """Matt's players with games today: points in blue (locked) or yellow (open), an arrow against projection,
-    and games left this week. Before tip-off the projection shows dimmed. The weekly totals sit on top."""
+    """Matt's players with games today, taking turns by rotation pass between two layouts:
+    the compact list (points in blue when locked or yellow when open, an arrow against projection, games left),
+    and the same players in two lists, LOCKED then OPEN, scrolling down. The weekly totals sit on top of both."""
     def slide(ctx):
-        data = ctx.feeds['hoops'].data
-        if not data or i >= len(data['leagues']) or not data['leagues'][i]['players']:
+        lg = _hoops(ctx, i)
+        if not lg or not lg['players']:
             return None
-        lg = data['leagues'][i]
         pct = ctx.settings['big_beat'] / 100
 
         def totals(img, y):
@@ -916,44 +930,123 @@ def hoops_matchup(i):
             draw_right(img, W - 1, y, f"{lg['opp_pts']:.0f}", CORAL)
 
         rows = []
-        for r in lg['players']:
-            def draw(img, y, r=r):
-                d = ImageDraw.Draw(img)
-                draw_right(img, W - 1, y, str(r['left']), GRAY)
-                if r['out'] and r['state'] == 'pre':
-                    value, color = 'OUT', RED
-                elif r['pts'] is None:
-                    value, color = f"{r['proj']:.0f}", DIM
-                else:
-                    value, color = f"{r['pts']:.0f}", BLUE if r['locked'] else YELLOW
-                    beat_arrow(d, W - 16, y, big_beat(r, pct))
-                draw_right(img, W - 18, y, value, color)
-                draw_text(img, (0, y), _fit(r['name'], W - 21 - text_width(value)), WHITE if r['state'] != 'pre' else GRAY)
-            rows.append((ROW, draw))
+        if getattr(ctx, 'cycle', 0) % 2 == 0:
+            for r in lg['players']:
+                def draw(img, y, r=r):
+                    d = ImageDraw.Draw(img)
+                    draw_right(img, W - 1, y, str(r['left']), GRAY)
+                    value, color = _hoops_value(r)
+                    if color is None:
+                        color = BLUE if r['locked'] else YELLOW
+                        beat_arrow(d, W - 16, y, big_beat(r, pct))
+                    draw_right(img, W - 18, y, value, color)
+                    draw_text(img, (0, y), _fit(r['name'], W - 21 - text_width(value)),
+                              WHITE if r['state'] != 'pre' else GRAY)
+                rows.append((ROW, draw))
+        else:
+            for title, color, group in (('LOCKED', BLUE, [r for r in lg['players'] if r['locked']]),
+                                        ('OPEN', YELLOW, [r for r in lg['players'] if not r['locked']])):
+                if not group:
+                    continue
+
+                def band(img, y, title=title, color=color):  # one row high so the scroll stays on whole rows
+                    ImageDraw.Draw(img).rectangle([0, y, W - 1, y + 4], fill=tuple(v // 4 for v in color))
+                    draw_text(img, (1, y), title, color)
+                rows.append((ROW, band))
+                for r in group:
+                    def draw(img, y, r=r):
+                        d = ImageDraw.Draw(img)
+                        value, color = _hoops_value(r)
+                        b = big_beat(r, pct)
+                        if color is None and b:
+                            (up_arrow if b > 0 else down_arrow)(d, W - 6, y, GREEN if b > 0 else RED)
+                        draw_right(img, W - 8, y, value, color or WHITE)
+                        draw_text(img, (0, y), _fit(r['name'], W - 12 - text_width(value)),
+                                  WHITE if r['state'] != 'pre' else GRAY)
+                    rows.append((ROW, draw))
         return list_slide(ctx, _league_title(lg), totals, rows)
     return slide
 
 
-def hoops_lock(ctx):
-    """A finished game well over projection on a player Matt hasn't locked: suggest locking it in."""
+def hoops_header(img, lg):
+    """Nicknames, big weekly scores, and a bar split by who has more."""
+    d = ImageDraw.Draw(img)
+    draw_text(img, (0, 0), _fit(lg['nick'].get(lg['me'], 'ME'), W // 2 - 1), TEAL)
+    draw_right(img, W - 1, 0, _fit(lg['nick'].get(lg['opp'], 'OPP'), W // 2 - 1), CORAL)
+    draw_text(img, (0, 7), f"{lg['my_pts']:.0f}", WHITE, 2)
+    draw_right(img, W - 1, 7, f"{lg['opp_pts']:.0f}", WHITE, 2)
+    total = lg['my_pts'] + lg['opp_pts']
+    split = round(W * lg['my_pts'] / total) if total else W // 2
+    if split > 0:
+        d.line([(0, 19), (split - 1, 19)], fill=TEAL)
+    if split < W:
+        d.line([(split, 19), (W - 1, 19)], fill=CORAL)
+
+
+def hoops_versus(i):
+    """The week's matchup: both scores, games left and players playing today (more is green), and the margin.
+    No projected final: the opponent's locks aren't known, so it would be a guess."""
+    def slide(ctx):
+        lg = _hoops(ctx, i)
+        if not lg or 'my_left' not in lg:
+            return None
+        img = new()
+        hoops_header(img, lg)
+        for y, label, a, b in ((24, 'GAMES LEFT', lg['my_left'], lg['opp_left']),
+                               (32, 'TODAY', lg['my_today'], lg['opp_today'])):
+            draw_text(img, (0, y), str(a), GREEN if a > b else WHITE)
+            draw_centered(img, y, label, GRAY)
+            draw_right(img, W - 1, y, str(b), GREEN if b > a else WHITE)
+        ImageDraw.Draw(img).line([(0, 40), (W - 1, 40)], fill=(40, 40, 40))
+        margin = lg['my_pts'] - lg['opp_pts']
+        draw_centered(img, 44, f"{'UP' if margin >= 0 else 'DOWN'} {abs(margin):.0f}", TEAL if margin >= 0 else CORAL, 2)
+        return img
+    return slide
+
+
+def _hoops_spotlight(ctx, title, title_color, fill, r, lines):
+    """One player, big: a coloured title bar, the name, points at 3x with a double arrow, then detail lines."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, W - 1, 12], fill=fill)
+    if ctx.now.second % 2 == 0:  # the title blinks for attention
+        draw_centered(img, 2, title, title_color, 2)
+    draw_centered(img, 15, _fit(r['name']), WHITE)
+    draw_centered(img, 22, f"{r['pts']:.0f}", YELLOW, 3)
+    beat_arrow(d, W - 12, 28, 2)
+    for y, (left, right, lc, rc) in zip((41, 48), lines):
+        draw_text(img, (0, y), left, lc)
+        draw_right(img, W - 1, y, right, rc)
+    draw_centered(img, 55, f"{r['left']} GAME{'S' if r['left'] != 1 else ''} LEFT", DIM)
+    return img
+
+
+def _hoops_picks(ctx, state):
     data = ctx.feeds['hoops'].data
     pct = ctx.settings['big_beat'] / 100
-    picks = [r for lg in (data or {}).get('leagues', []) for r in lg['players']
-             if r['state'] == 'post' and not r['locked'] and big_beat(r, pct) == 2]
+    return [r for lg in (data or {}).get('leagues', []) for r in lg['players']
+            if r['state'] == state and not r['locked'] and big_beat(r, pct) == 2]
+
+
+def hoops_hot(ctx):
+    """An open player well ahead of his projected pace mid-game; several take turns."""
+    picks = _hoops_picks(ctx, 'in')
     if not picks:
         return None
-    img = new()
-    if ctx.now.second % 2 == 0:  # blinks for attention
-        draw_centered(img, 1, 'LOCK?', BLUE, 2)
-    y = 16
-    for r in picks[:3]:
-        draw_text(img, (0, y), _fit(r['name']), WHITE)
-        draw_text(img, (0, y + 7), f"{r['pts']:.1f}", YELLOW)
-        d = ImageDraw.Draw(img)
-        beat_arrow(d, text_width(f"{r['pts']:.1f}") + 2, y + 7, 2)
-        draw_right(img, W - 1, y + 7, f"P {r['proj']:.1f}", GRAY)
-        y += 15
-    return img
+    r = picks[_page(ctx, len(picks))]
+    return _hoops_spotlight(ctx, 'HOT', YELLOW, (90, 50, 0), r, [
+        (f"PACE {r['pts'] / max(r['played'], 0.05):.0f}", f"PROJ {r['proj']:.0f}", WHITE, GRAY),
+        ('OPEN', r.get('clock', ''), YELLOW, GRAY)])
+
+
+def hoops_lock(ctx):
+    """A finished game well over projection on a player Matt hasn't locked: suggest locking it in."""
+    picks = _hoops_picks(ctx, 'post')
+    if not picks:
+        return None
+    r = picks[_page(ctx, len(picks))]
+    return _hoops_spotlight(ctx, 'LOCK?', BLUE, (0, 30, 90), r, [
+        ('FINAL', f"PROJ {r['proj']:.0f}", WHITE, GRAY), (f"+{r['pts'] - r['proj']:.0f} OVER", '', GREEN, GRAY)])
 
 
 # ---------- Household (phase 5) ----------
@@ -1385,6 +1478,7 @@ SLIDES = {
     'forecast': (forecast, ('weather',)),
     'lineup': (lineup_warnings, ('fantasy', 'hoops')),
     'hoops_lock': (hoops_lock, ('hoops',)),
+    'hoops_hot': (hoops_hot, ('hoops',)),
     'severe': (severe_weather, ('nws_alerts',)),
     'advisory': (weather_advisory, ('nws_alerts',)),
     'radar': (radar, ('radar',)),
@@ -1409,6 +1503,7 @@ for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'standings{_i}'] = (fantasy_standings(_i), ('fantasy',))
     SLIDES[f'recap{_i}'] = (fantasy_recap(_i), ('fantasy',))
 SLIDES['hoops0'] = (hoops_matchup(0), ('hoops',))  # the spec's one basketball league
+SLIDES['hoops_vs0'] = (hoops_versus(0), ('hoops',))
 GAME_FEEDS = [t.key for t in TEAMS] + [f'champ_{c[0]}' for c in CHAMPIONSHIPS]
 for _k in GAME_FEEDS:
     SLIDES[_k] = (live_game(_k), (_k,))
