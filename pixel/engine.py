@@ -199,15 +199,12 @@ class Output:
                            simulation_config=SimulatorConfiguration(6))
         self.last_bytes = self.last_push = None
         self.brightness = self.screen_on = None
-        self.down_since = self.retry_at = None  # the Pixoo off the network: retry every 10 s, log once
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text and ticker drawn in. The Pixoo's own text is no use here: its
         smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
         ponytail: up to 4 pushes a second carries the scrolling; if the Pixoo ever chokes on that, send the motion
         as short looping animations (see play) instead."""
-        if self.retry_at and time.monotonic() < self.retry_at:
-            return
         try:
             if screen_on != self.screen_on:
                 self.pixoo.set_screen(screen_on)
@@ -221,14 +218,8 @@ class Output:
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
                 self._push(view)
                 self.last_bytes, self.last_push = raw, time.monotonic()
-            if self.down_since:
-                log.warning('pixoo back after %d min', (time.time() - self.down_since) / 60)
-                self.down_since = self.retry_at = None
         except requests.RequestException as e:
-            if not self.down_since:
-                log.warning('pixoo unreachable, retrying every 10 s: %s', e)
-                self.down_since = time.time()
-            self.retry_at = time.monotonic() + 10
+            log.warning('pixoo push failed: %s', e)
             self.screen_on = self.brightness = self.last_bytes = None  # resend all on reconnect
 
     def play(self, frames):
@@ -375,7 +366,8 @@ class Engine:
 
     def take_alerts(self):
         """Collect new alerts from the game feeds and sort them by the spec's priorities:
-        2 Matt's fantasy players and Minnesota games, 3 his opponent's players, 4 everything else (ticker)."""
+        2 Matt's fantasy players and Minnesota games (animations), 4 everything else, his opponent's players
+        included (ticker)."""
         now = time.time()
         for f in self.feeds.values():
             if not isinstance(f, GameFeed) or not f.alerts:
@@ -383,9 +375,9 @@ class Engine:
             found, f.alerts = f.alerts, []
             for a in found:
                 a['fantasy'] = self.fantasy_tag(a)
-                if a['kind'] == 'red_zone' and not a['fantasy']:
-                    continue  # red zone alerts are for games with Matt's or his opponent's players
-                priority = 2 if a.get('mn') or a['fantasy'] == 'mine' else 3 if a['fantasy'] == 'opp' else 4
+                if a['kind'] == 'red_zone' and a['fantasy'] != 'mine':
+                    continue  # red zone alerts are for Matt's players
+                priority = 2 if a.get('mn') or a['fantasy'] == 'mine' else 4
                 if priority == 4:
                     words = [a['team']['abbr'], a['label'], a.get('sub', ''), a.get('player', '')]
                     self.ticker_alerts.append((now + 120, ' '.join(w for w in words if w)))
