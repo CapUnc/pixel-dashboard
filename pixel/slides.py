@@ -1331,13 +1331,15 @@ def radar_watch(ctx):
 
 
 def _radar(ctx):
-    """The last hour of radar, looping; Shakopee is the blinking white dot in the middle."""
+    """The last hour of radar up to NOW, then the next hour of the HRRR model's forecast (times in orange, FCST),
+    looping; Shakopee is the blinking white dot in the middle."""
     data = ctx.feeds['radar'].data
     if not data or not data['frames']:
         return None
     frames = data['frames']
-    step = int(getattr(ctx, 'elapsed', 0) * 2) % (len(frames) + 3)  # half a second a frame, hold the newest
-    k = min(step, len(frames) - 1)
+    now_k = data.get('future_from', len(frames)) - 1  # the newest real frame
+    order = list(range(now_k + 1)) + [now_k] * 3 + list(range(now_k + 1, len(frames))) + [len(frames) - 1] * 2
+    k = order[int(getattr(ctx, 'elapsed', 0) * 2) % len(order)]  # half a second a frame; hold on NOW and the end
     img = new()
     img.paste(frames[k].resize((W, FULL_H)), (0, 0))
     d = ImageDraw.Draw(img)
@@ -1349,14 +1351,16 @@ def _radar(ctx):
     if k < len(times):  # each frame's time, bottom left, and NOW on the newest; dots show where in the loop
         t = datetime.fromisoformat(times[k].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
         stamp = f"{t.hour % 12 or 12}:{t.minute:02d}{'A' if t.hour < 12 else 'P'}"
+        future = k > now_k
         d.rectangle([0, FULL_H - 7, text_width(stamp) + 1, FULL_H - 1], fill=(0, 0, 0))
-        draw_text(img, (0, FULL_H - 6), stamp, WHITE)
-        if k == len(frames) - 1:
-            d.rectangle([W - 18, FULL_H - 7, W - 1, FULL_H - 1], fill=(0, 0, 0))
-            draw_right(img, W - 1, FULL_H - 6, 'NOW', YELLOW)
+        draw_text(img, (0, FULL_H - 6), stamp, ORANGE if future else WHITE)
+        tag = 'FCST' if future else 'NOW' if k == now_k else ''
+        if tag:  # NOW on the newest real frame; FCST on the model's forecast after it
+            d.rectangle([W - text_width(tag) - 2, FULL_H - 7, W - 1, FULL_H - 1], fill=(0, 0, 0))
+            draw_right(img, W - 1, FULL_H - 6, tag, ORANGE if future else YELLOW)
         for n in range(len(frames)):
             x = W - 2 - (len(frames) - n) * 3
-            d.point((x, 1), WHITE if n == k else DIM)
+            d.point((x, 1), WHITE if n == k else ORANGE if n > now_k else DIM)
     return img
 
 

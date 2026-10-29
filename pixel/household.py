@@ -122,29 +122,49 @@ def fetch_nws_alerts():
     return sorted(out, key=lambda a: order.get(a['severity'], 3))
 
 
-RADAR_WMS = ('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&version=1.1.1'
-             '&request=GetMap&layers=conus_bref_qcd&styles=&srs=EPSG:4326&width=60&height=60&format=image/png'
-             '&transparent=true&bbox={bbox}&time={time}')
+IEM = 'https://mesonet.agron.iastate.edu'
+RADAR_WMS = (IEM + '/cgi-bin/wms/{path}?service=WMS&version=1.1.1&request=GetMap&layers={layer}&styles=&srs=EPSG:4326'
+             '&width=60&height=60&format=image/png&transparent=true&bbox={bbox}')
 RADAR_SPAN = 1.6  # degrees of longitude across the 60 pixels: about 80 miles, Shakopee in the middle
 
 
-def fetch_radar(frames=6):
-    """The last hour of radar around Shakopee: radar echoes only (no map), on black, oldest first."""
-    caps = requests.get('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS'
-                        '&version=1.3.0&request=GetCapabilities', timeout=30).text
-    times = re.search(r'<Dimension name="time"[^>]*>([^<]+)', caps)[1].split(',')
-    picks = times[-1::-5][:frames][::-1]  # about every 10 minutes
+def _radar_frame(path, layer, bbox, drop_gray=False):
+    r = requests.get(RADAR_WMS.format(path=path, layer=layer, bbox=bbox), timeout=30)
+    r.raise_for_status()
+    if 'image' not in r.headers.get('content-type', ''):
+        raise ValueError(f'radar: no image for {layer}')
+    img = Image.open(io.BytesIO(r.content)).convert('RGBA')
+    frame = Image.new('RGB', img.size)
+    frame.paste(img, mask=img.split()[3].point(lambda a: 255 if a > 60 else 0))
+    if drop_gray:  # the model paints drizzle-level echoes grey; real radar hardly shows them, so leave them out
+        frame.putdata([(0, 0, 0) if max(c) - min(c) < 40 else c for c in frame.getdata()])
+    return frame
+
+
+def fetch_radar(past_minutes=(50, 40, 30, 20, 10, 0), ahead=(15, 30, 45, 60)):
+    """The last hour of radar and the next hour of the HRRR model's simulated radar, from one source (Iowa State's
+    Mesonet): echoes only, no map, on black, oldest first. 'future_from' is where the forecast starts."""
     half_w, half_h = RADAR_SPAN / 2, RADAR_SPAN / 2 * 0.71  # a degree of longitude is shorter up here
     bbox = f'{LON - half_w},{LAT - half_h},{LON + half_w},{LAT + half_h}'
-    out = []
-    for t in picks:
-        r = requests.get(RADAR_WMS.format(bbox=bbox, time=t), timeout=30)
-        r.raise_for_status()
-        img = Image.open(io.BytesIO(r.content)).convert('RGBA')
-        frame = Image.new('RGB', img.size)
-        frame.paste(img, mask=img.split()[3].point(lambda a: 255 if a > 60 else 0))
-        out.append(frame)
-    return {'frames': out, 'times': picks, 'time': picks[-1] if picks else None}  # times: UTC, one per frame
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    now -= timedelta(minutes=now.minute % 5)  # the mosaic updates every 5 minutes
+    frames, times = [], []
+    for m in past_minutes:
+        frames.append(_radar_frame('nexrad/n0q.cgi', 'nexrad-n0q-900913' + (f'-m{m:02d}m' if m else ''), bbox))
+        times.append((now - timedelta(minutes=m)).isoformat())
+    future_from = len(frames)
+    try:  # the latest HRRR run started hours ago: pick the frames whose valid time is in the next hour
+        init = datetime.fromisoformat(requests.get(f'{IEM}/data/gis/images/4326/hrrr/refd_0000.json', timeout=15)
+                                      .json()['model_init_utc'].replace('Z', '+00:00'))
+        for a in ahead:
+            t = now + timedelta(minutes=a)
+            minute = round((t - init).total_seconds() / 60 / 15) * 15
+            if 0 < minute <= 1080:
+                frames.append(_radar_frame('hrrr/refd.cgi', f'refd_{minute:04d}', bbox, drop_gray=True))
+                times.append((init + timedelta(minutes=minute)).isoformat())
+    except (requests.RequestException, ValueError, KeyError) as e:
+        log.warning('radar forecast skipped: %s', e)  # the past still shows
+    return {'frames': frames, 'times': times, 'future_from': future_from, 'time': times[future_from - 1]}
 
 
 # ---------- Countdowns and holidays ----------
@@ -344,5 +364,5 @@ def sample_radar():
                     px[x, y] = (40, 200, 60) if dist > 5 else (240, 220, 40) if dist > 2 else (230, 40, 40)
         frames.append(img)
     now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-    times = [(now - timedelta(minutes=10 * (5 - k))).isoformat() for k in range(6)]
-    return {'frames': frames, 'times': times, 'time': 'sample'}
+    times = [(now + timedelta(minutes=10 * (k - 4))).isoformat() for k in range(6)]  # four past, two forecast
+    return {'frames': frames, 'times': times, 'future_from': 4, 'time': 'sample'}
