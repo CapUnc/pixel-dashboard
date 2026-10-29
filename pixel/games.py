@@ -34,6 +34,7 @@ class Team:
 
 TEAMS = [
     Team('vikings', 'Vikings', 'football/nfl', 'MIN', 'football', 'live', '16', short='VIKINGS'),
+    Team('packers', 'Packers', 'football/nfl', 'GB', 'football', 'live', '9', short='PACKERS'),  # same tier as the Vikings
     Team('twins', 'Twins', 'baseball/mlb', 'MIN', 'baseball', 'live', '9', short='TWINS'),
     Team('wolves', 'Timberwolves', 'basketball/nba', 'MIN', 'basketball', 'live', '16', short='WOLVES'),
     Team('mnufc', 'Minnesota United', 'soccer/usa.1', 'MIN', 'soccer', 'digest', '17362', short='MNUFC'),
@@ -648,8 +649,16 @@ def championship_pick(pattern, exclude):
     return pick
 
 
+def _plays_first(team):
+    """This team's game, unless a team listed before it in the same league plays in it: Vikings-Packers is the
+    Vikings feed's, so the game (and its alerts) only shows once."""
+    earlier = {t.abbr for t in TEAMS[:TEAMS.index(team)] if t.league == team.league}
+    return lambda e: _plays(team.abbr)(e) and not any(_plays(a)(e) for a in earlier)
+
+
 def game_feeds():
-    feeds = {t.key: GameFeed(f'{t.name} (ESPN)', t.league, t.sport, ours=t.abbr, query=t.query) for t in TEAMS}
+    feeds = {t.key: GameFeed(f'{t.name} (ESPN)', t.league, t.sport, ours=t.abbr, pick=_plays_first(t), query=t.query)
+             for t in TEAMS}
     ours = {t.league: t.abbr for t in TEAMS}
     for key, league, sport, pattern, query in CHAMPIONSHIPS:
         label = re.sub(r'(CONF|TITLE)$', lambda m: ' conference' if m[1] == 'CONF' else ' title', key.upper())
