@@ -73,12 +73,27 @@ def in_quiet_hours(now, settings):
 
 
 PHOTO_GAP = (3, 6)  # a photo after every 3 to 6 other slides
+COOLDOWN = 4  # a slide (or group) shown in the last 4 waits for the end of the next shuffled pass
+
+
+def together(name):
+    """Slides that read as one go out back to back: stocks day and month, weather and forecast, a fantasy league's
+    matchup, standings and recap, fantasy basketball's two."""
+    if name in ('weather', 'forecast'):
+        return 'weather'
+    m = re.fullmatch(r'(stocks|hoops)(?:_month|_vs)?\d?|(?:fantasy|standings|recap)(\d)', name)
+    return (m.group(1) or 'fantasy' + m.group(2)) if m else name
 
 
 class Scheduler:
     def __init__(self, slides=SLIDES, live=LIVE):
         self.slides = slides
-        self.names = [n for n in slides if n not in live and n != 'photo']
+        self.units = {}  # the rotation is shuffled each pass, groups kept together (see together())
+        for n in slides:
+            if n not in live and n != 'photo':
+                self.units.setdefault(together(n), []).append(n)
+        self.recent = []  # groups shown lately, newest last
+        self.names = self._shuffled()
         self.live = [n for n in slides if n in live]
         games = {}
         for n in self.live:  # one game's slides (scoreboard, pitch tracker, line score, stats, final) share its turn
@@ -102,9 +117,22 @@ class Scheduler:
         self.photo_turn = False
         self._advance()
 
+    def _shuffled(self):
+        """A fresh random order; whatever was on in the last COOLDOWN goes last, the most recent at the very end."""
+        cool = list(dict.fromkeys(reversed(self.recent[-COOLDOWN:])))[::-1]
+        rest = [k for k in self.units if k not in cool]
+        random.shuffle(rest)
+        return [n for k in rest + cool for n in self.units[k]]
+
     def _advance(self):
         self.i = (self.i + 1) % len(self.names)
-        self.cycle += self.i == 0  # a full pass through the rotation (digests show every other one)
+        if self.i == 0:  # a full pass through the rotation (digests show every other one)
+            self.cycle += 1
+            self.names = self._shuffled()
+
+    def _shown(self, name):
+        if not self.recent or self.recent[-1] != together(name):
+            self.recent = self.recent[-COOLDOWN:] + [together(name)]
 
     def render(self, name, ctx):
         fn, feeds = self.slides[name]
@@ -166,8 +194,9 @@ class Scheduler:
         for _ in self.names:
             img = self.render(self.names[self.i], ctx)
             if img:
+                self._shown(self.names[self.i])
                 return self.names[self.i], img
-            self.i = (self.i + 1) % len(self.names)
+            self._advance()
         return None, None
 
 

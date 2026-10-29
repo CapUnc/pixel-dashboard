@@ -68,12 +68,31 @@ assert 'photo' not in shown and all(x != y for x, y in zip(shown, shown[1:])), s
 feeds = {'w': SimpleNamespace(stale=False)}
 sched = Scheduler({'a': (lambda c: new(), ()), 'empty': (lambda c: None, ('w',)), 'b': (lambda c: new(), ())}, live=set())
 ctx = SimpleNamespace(feeds=feeds, settings={'seconds_per_slide': 12, 'live_share': 90})
-assert sched.frame(ctx)[0] == 'a'
+first = sched.frame(ctx)[0]
 sched.skip()
-assert sched.frame(ctx)[0] == 'b'
+second = sched.frame(ctx)[0]
+assert {first, second} == {'a', 'b'}
 sched.pinned = True
 sched.since -= 60
-assert sched.frame(ctx)[0] == 'b'
+assert sched.frame(ctx)[0] == second
+
+on = lambda c: new()
+
+# Shuffled rotation: groups stay back to back, and nothing comes back within the cooldown
+from pixel.engine import COOLDOWN, together
+assert together('stocks_month') == together('stocks') and together('recap1') == together('fantasy1') != together('recap2')
+names = ['stocks', 'stocks_month', 'weather', 'forecast'] + [f'x{i}' for i in range(8)]
+sched = Scheduler({n: (on, ()) for n in names}, live=set())
+shown = []
+for _ in range(300):
+    shown.append(sched.frame(ctx)[0])
+    sched.skip()
+for i, n in enumerate(shown[:-1]):
+    if n in ('stocks', 'weather'):
+        assert shown[i + 1] == {'stocks': 'stocks_month', 'weather': 'forecast'}[n], shown
+units = [together(n) for i, n in enumerate(shown) if i == 0 or together(n) != together(shown[i - 1])]
+assert all(u not in units[i + 1:i + 1 + COOLDOWN] for i, u in enumerate(units)), units
+assert len(set(tuple(shown[i:i + 14]) for i in range(0, 280, 14))) > 1  # not the same order every pass
 
 # Live share: with a game on, 9 of every 10 slots are live at 90%; with no game, rotation is normal
 game = {'on': True}
