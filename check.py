@@ -421,4 +421,8 @@ assert _S.now_playing(_sc) is None
 # Every alert fits the Pixoo at every other frame at most (it keeps ~60 frames; past that it loses the ending)
 for _n, _a in SAMPLES.items():
     assert len(anim.frames_for(_a)) <= 120, (_n, len(anim.frames_for(_a)))
+# HOT: not off one early basket
+from pixel.fantasy import big_beat as _bb
+_row = {'pts': 2.0, 'proj': 40.0, 'played': 0.05, 'state': 'in'}
+assert _bb(_row, 0.25) == 0 and _bb(dict(_row, pts=25.0, played=0.4), 0.25) == 2
 print('ok')

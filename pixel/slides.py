@@ -1126,7 +1126,11 @@ def _hoops_picks(ctx, state):
     data = ctx.feeds['hoops'].data
     pct = ctx.settings['big_beat'] / 100
     return [r for lg in (data or {}).get('leagues', []) for r in lg['players']
-            if r['state'] == state and not r['locked'] and big_beat(r, pct) == 2]
+            if r['state'] == state and not r['locked'] and big_beat(r, pct) == 2
+            and (state != 'in' or (r['pts'] or 0) >= HOT_MIN)]
+
+
+HOT_MIN = 15  # fantasy points a player needs before he can be HOT, however good his pace
 
 
 def _hoops_live(ctx):

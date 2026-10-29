@@ -474,6 +474,8 @@ def big_beat(row, pct):
     """Beat (+1, +2 when big) or miss (-1, -2) against projection; for a live game, against its pace so far."""
     if row['pts'] is None or not row['proj']:
         return 0
+    if row['state'] == 'in' and row['played'] < 0.25:
+        return 0  # one early basket isn't a pace: no verdict until a quarter of the game is gone
     expect = row['proj'] * (row['played'] if row['state'] == 'in' else 1)
     if not expect:
         return 0
