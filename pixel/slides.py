@@ -1013,10 +1013,10 @@ def fantasy_recap(i):
 
 
 def hoops_warnings(ctx):
-    """Basketball: open (not locked) starters ruled out of today's game."""
+    """Basketball: starters ruled out of today's game."""
     data = ctx.feeds['hoops'].data
     return [{'name': lg['name'], 'warnings': [f"{r['name']} OUT" for r in lg['players']
-                                              if r['out'] and not r['locked'] and r['state'] == 'pre']}
+                                              if r['out'] and r['state'] == 'pre']}
             for lg in (data or {}).get('leagues', [])]
 
 
@@ -1162,7 +1162,7 @@ def _hoops_picks(ctx, state):
     data = ctx.feeds['hoops'].data
     pct = ctx.settings['big_beat'] / 100
     return [r for lg in (data or {}).get('leagues', []) for r in lg['players']
-            if r['state'] == state and r.get('starter', True) and not r['locked'] and big_beat(r, pct) == 2
+            if r['state'] == state and r.get('starter', True) and big_beat(r, pct) == 2
             and (state != 'in' or (r['pts'] or 0) >= HOT_MIN)]
 
 
@@ -1209,8 +1209,9 @@ def hoops_hot(ctx):
 
 
 def hoops_lock(ctx):
-    """A finished game well over projection on a player Matt hasn't locked: suggest locking it in."""
-    picks = _hoops_picks(ctx, 'post')
+    """A finished game well over projection: suggest locking it in."""
+    picks = _hot_now([dict(r, id=f"lock:{r['id']}") for r in _hoops_picks(ctx, 'post')])  # same few-minutes-then-rest
+    # rhythm as HOT: Sleeper doesn't say whether he's already locked, so don't keep asking
     if not picks:
         return None
     r = picks[_page(ctx, len(picks))]

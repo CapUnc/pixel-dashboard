@@ -425,25 +425,6 @@ def fetch_hoops(settings, today=None):
             continue
         opp = next((m for m in matchups if m.get('matchup_id') and m['matchup_id'] == mine.get('matchup_id')
                     and m['roster_id'] != me), None)
-        locks = fs.get('locks', {}).get(lid, {})
-        locked = set(locks.get('players', [])) if locks.get('week') == week else set()  # locks reset each week
-
-        def banked(side):
-            """The side's total without tonight's provisional points. In Sleeper's Lock-In mode one game per starter
-            counts; a starter not locked yet counts his latest game, so a player on the floor tonight shows tonight's
-            points even though that may not be the game that counts. When Sleeper's number for him matches tonight's
-            box score (within a little lag) it's tonight's game and is left out; when it doesn't, it's a game he was
-            locked into earlier, and it stays."""
-            total = 0.0
-            for pid, pts in zip(side.get('starters') or [], side.get('starters_points') or []):
-                p = people.get(pid) or {}
-                g = games.get(SLEEPER_TO_ESPN_NBA.get(p.get('team'), p.get('team')))
-                if g and g['state'] in ('in', 'post'):
-                    stats = g['box'].get(_key(f"{p.get('first_name', '')} {p.get('last_name', '')}"))
-                    if stats and abs(pts - hoops_points(stats, scoring)) <= 3:
-                        continue
-                total += pts or 0.0
-            return total
 
         def record(roster_id):
             """(W-L record, average points a week) from the league's rosters."""
@@ -455,15 +436,13 @@ def fetch_hoops(settings, today=None):
             return wl, pts / games_played if games_played else 0.0
 
         rosters = _get(f'{SLEEPER}/league/{lid}/rosters') or []
-        rows, roster = [], []
+        rows = []
         starters = set(mine.get('starters') or [])
         for pid in list(mine.get('starters') or []) + [x for x in mine.get('players') or [] if x not in starters]:
             p = people.get(pid)
             if not p:
                 continue
             last = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', _key_upper(p.get('last_name') or '?'))
-            if pid in starters:
-                roster.append({'id': pid, 'name': last, 'locked': pid in locked})  # the console's lock switches
             dates = sorted(x['date'] for x in projections if x['player_id'] == pid)
             proj = next((hoops_points(x['stats'], scoring) for x in projections
                          if x['player_id'] == pid and x['date'] == today), None)
@@ -475,12 +454,12 @@ def fetch_hoops(settings, today=None):
             left = sum(d >= today for d in dates) - (g['state'] == 'post')
             rows.append({'id': pid, 'name': last, 'state': g['state'], 'clock': g.get('clock', ''),
                          'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
-                         'proj': proj or 0.0, 'left': max(0, left), 'locked': pid in locked, 'starter': pid in starters,
+                         'proj': proj or 0.0, 'left': max(0, left), 'starter': pid in starters,
                          'out': p.get('injury_status') in OUT})
         nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
         (my_wl, my_avg), (opp_wl, opp_avg) = record(me), record((opp or {}).get('roster_id'))
         out['leagues'].append({'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'players': rows,
-                               'roster': roster, 'my_pts': banked(mine), 'opp_pts': banked(opp or {}),
+                               'my_pts': mine.get('points') or 0.0, 'opp_pts': (opp or {}).get('points') or 0.0,
                                'my_record': my_wl, 'opp_record': opp_wl, 'my_avg': my_avg, 'opp_avg': opp_avg,
                                'opp': (opp or {}).get('roster_id')})
     return out
@@ -508,19 +487,10 @@ HOOPS_SAMPLE = {'week': 2, 'live': True, 'leagues': [{
     'id': 'h1', 'name': 'Luther basketball 2', 'me': 10, 'nick': {10: 'MATT', 4: 'HOOPS'}, 'opp': 4,
     'my_pts': 425.4, 'opp_pts': 398.1, 'my_record': '1-0', 'opp_record': '0-1', 'my_avg': 512.3, 'opp_avg': 470.8,
     'players': [
-        {'id': '1', 'name': 'EDWARDS', 'state': 'post', 'played': 1.0, 'pts': 58.2, 'proj': 41.0, 'left': 2,
-         'locked': False, 'out': False},
-        {'id': '2', 'name': 'FLAGG', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.6, 'pts': 38.4, 'proj': 36.0, 'left': 3,
-         'locked': False, 'out': False},
-        {'id': '3', 'name': 'GOBERT', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.5, 'pts': 14.0, 'proj': 30.2, 'left': 2,
-         'locked': True, 'out': False},
-        {'id': '4', 'name': 'MORANT', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 38.4, 'left': 3,
-         'locked': False, 'out': True},
-        {'id': '5', 'name': 'BRUNSON', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 40.7, 'left': 3,
-         'locked': False, 'out': False},
-        {'id': '6', 'name': 'JOKIC', 'state': 'post', 'played': 1.0, 'pts': 61.0, 'proj': 63.0, 'left': 1,
-         'locked': True, 'out': False},
-        {'id': '7', 'name': 'MOBLEY', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 33.0, 'left': 2,
-         'locked': False, 'out': False}]}]}
-HOOPS_SAMPLE['leagues'][0]['roster'] = [{k: r[k] for k in ('id', 'name', 'locked')}
-                                        for r in HOOPS_SAMPLE['leagues'][0]['players']]
+        {'id': '1', 'name': 'EDWARDS', 'state': 'post', 'played': 1.0, 'pts': 58.2, 'proj': 41.0, 'left': 2, 'out': False},
+        {'id': '2', 'name': 'FLAGG', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.6, 'pts': 38.4, 'proj': 36.0, 'left': 3, 'out': False},
+        {'id': '3', 'name': 'GOBERT', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.5, 'pts': 14.0, 'proj': 30.2, 'left': 2, 'out': False},
+        {'id': '4', 'name': 'MORANT', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 38.4, 'left': 3, 'out': True},
+        {'id': '5', 'name': 'BRUNSON', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 40.7, 'left': 3, 'out': False},
+        {'id': '6', 'name': 'JOKIC', 'state': 'post', 'played': 1.0, 'pts': 61.0, 'proj': 63.0, 'left': 1, 'out': False},
+        {'id': '7', 'name': 'MOBLEY', 'state': 'pre', 'played': 0.0, 'pts': None, 'proj': 33.0, 'left': 2, 'out': False}]}]}

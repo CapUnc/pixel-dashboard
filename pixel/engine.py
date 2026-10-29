@@ -456,8 +456,7 @@ class Engine:
             'samples': any(f.test_data is not None for f in self.feeds.values()),
             'spotify': {'configured': spotify.configured(), 'connected': spotify.connected()},
             'fantasy': self.fantasy_state(),
-            'hoops': [{'id': lg['id'], 'name': lg['name'], 'roster': lg['roster']}
-                      for lg in (self.feeds['hoops'].data or {}).get('leagues', [])],
+            'hoops': [{'id': lg['id'], 'name': lg['name']} for lg in (self.feeds['hoops'].data or {}).get('leagues', [])],
             'teams': [{'key': t.key, 'name': t.name, 'sport': t.sport,
                        'tier': self.settings['tiers'].get(t.key, t.tier),
                        'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
@@ -540,23 +539,6 @@ class Engine:
                 league['roster'] = int(body['roster'])
                 self.settings.save_fantasy(fs)
                 self.feeds['fantasy'].refresh()
-            elif do == 'hoops_lock':
-                data = self.feeds['hoops'].data or {}
-                lg = next((lg for lg in data.get('leagues', []) if lg['id'] == body.get('league')), None)
-                if not lg or body.get('player') not in {r['id'] for r in lg['roster']}:
-                    raise ValueError('no such player')
-                fs = self.settings['fantasy']
-                locks = fs.setdefault('locks', {}).get(lg['id'], {})
-                held = set(locks.get('players', [])) if locks.get('week') == data['week'] else set()
-                (held.add if body.get('locked') else held.discard)(body['player'])
-                fs['locks'][lg['id']] = {'week': data['week'], 'players': sorted(held)}
-                self.settings.save_fantasy(fs)
-                if self.feeds['hoops'].test_data is None:
-                    self.feeds['hoops'].refresh()
-                else:  # test mode: flip the sample directly
-                    for r in lg['players'] + lg['roster']:
-                        if r['id'] == body['player']:
-                            r['locked'] = bool(body.get('locked'))
             elif do == 'nickname':
                 fs = self.settings['fantasy']
                 league = next(lg for lg in fs['leagues'] if lg['id'] == body.get('league'))
