@@ -429,6 +429,8 @@ def live_game(feed_name):
             marquee(img, ctx, (0, row), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
+            if game['sport'] == 'basketball':
+                row = H - 6  # nothing else under the scores: the win bar sits at the bottom, not tight under them
             win_row(img, d, row, left_win, lc, rc, game.get('win_current', True))
         return img
     return slide
