@@ -80,7 +80,9 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="btns"><button type="button" class="btn snooze" data-minutes="30">Snooze 30 min</button><button type="button" class="btn snooze" data-minutes="60">1 hour</button></div>
       <div class="btns"><button type="button" class="btn snooze" data-minutes="until8">Until 8 AM</button><button type="button" class="btn snooze" data-minutes="0">Alerts on</button></div>
     </section>
-    <section><h2>Data feeds</h2><div id="feeds"></div></section>
+    <section><details id="feedBox"><summary style="cursor:pointer;display:flex;align-items:center;gap:10px;min-height:32px">
+      <h2 style="margin:0">Data feeds</h2><span id="feedSummary" class="muted" style="flex:1;text-align:right"></span></summary>
+      <div id="feeds"></div></details></section>
   </div>
 
   <!-- Teams -->
@@ -284,6 +286,10 @@ function render() {
   $('#seconds_per_slideVal').textContent = cfg.seconds_per_slide + ' sec';
   $('#big_beatVal').textContent = cfg.big_beat + '%';
   document.querySelectorAll('[data-setting]').forEach(b => b.setAttribute('aria-pressed', String(!!cfg[b.dataset.setting])));
+  const trouble = s.feeds.filter(f => f.stale || (!f.last_ok && f.error));  // collapsed: one line, all good or what isn't
+  $('#feedSummary').textContent = trouble.length ? `${trouble.length} need attention: ${trouble.map(f => f.name).join(', ')}`
+    : `All ${s.feeds.length} OK`;
+  $('#feedSummary').classList.toggle('amber', trouble.length > 0);
   $('#feeds').innerHTML = s.feeds.map(f => {
     const bad = f.stale || (!f.last_ok && f.error);
     const status = !f.last_ok ? (f.error ? 'Not connected yet' : 'Starting') : f.stale ? `No update in ${ago(f.last_ok)}` : `Updated ${ago(f.last_ok)} ago`;
