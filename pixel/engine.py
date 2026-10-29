@@ -323,11 +323,9 @@ class Engine:
         game = self.feeds[feed_key].data
         now = time.time()
         self.ticker_alerts = [(t, text) for t, text in self.ticker_alerts if t > now]
-        news = [n['title'].upper() for n in (self.feeds['news'].data or [])[:3]] \
-            if 'news' in self.feeds and self.settings['news'] else []  # more headlines in the ticker
         event = [' - '.join(x for x in ((game or {}).get('note'), (game or {}).get('series')) if x)]  # WORLD SERIES G7 - TIED 3-3
         return '  |  '.join([x for x in event if x] + [text for _, text in self.ticker_alerts]
-                            + ((game or {}).get('ticker') or []) + news)
+                            + ((game or {}).get('ticker') or []))
 
     def severe_active(self):
         return [a for a in self.feeds['nws_alerts'].data or [] if household.is_major(a) and a['id'] not in self.muted] \
