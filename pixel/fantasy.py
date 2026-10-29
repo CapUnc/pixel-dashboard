@@ -436,29 +436,38 @@ def fetch_hoops(settings, today=None):
             return wl, pts / games_played if games_played else 0.0
 
         rosters = _get(f'{SLEEPER}/league/{lid}/rosters') or []
-        rows = []
         starters = set(mine.get('starters') or [])
-        for pid in list(mine.get('starters') or []) + [x for x in mine.get('players') or [] if x not in starters]:
-            p = people.get(pid)
-            if not p:
-                continue
-            last = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', _key_upper(p.get('last_name') or '?'))
-            dates = sorted(x['date'] for x in projections if x['player_id'] == pid)
-            proj = next((hoops_points(x['stats'], scoring) for x in projections
-                         if x['player_id'] == pid and x['date'] == today), None)
-            g = games.get(SLEEPER_TO_ESPN_NBA.get(p.get('team'), p.get('team')))
-            if proj is None and not g:
-                continue  # no game today: the slide shows only today's players
-            g = g or {'state': 'pre', 'played': 0.0, 'box': {}}
-            stats = g['box'].get(_key(f"{p.get('first_name', '')} {p.get('last_name', '')}"))
-            left = sum(d >= today for d in dates) - (g['state'] == 'post')
-            rows.append({'id': pid, 'name': last, 'state': g['state'], 'clock': g.get('clock', ''),
-                         'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
-                         'proj': proj or 0.0, 'left': max(0, left), 'starter': pid in starters,
-                         'out': p.get('injury_status') in OUT})
+        def today_rows(pids, starters):
+            """Today's line for each of these players who has a game today."""
+            out_rows = []
+            for pid in pids:
+                p = people.get(pid)
+                if not p:
+                    continue
+                last = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', _key_upper(p.get('last_name') or '?'))
+                dates = sorted(x['date'] for x in projections if x['player_id'] == pid)
+                proj = next((hoops_points(x['stats'], scoring) for x in projections
+                             if x['player_id'] == pid and x['date'] == today), None)
+                g = games.get(SLEEPER_TO_ESPN_NBA.get(p.get('team'), p.get('team')))
+                if proj is None and not g:
+                    continue  # no game today
+                g = g or {'state': 'pre', 'played': 0.0, 'box': {}}
+                stats = g['box'].get(_key(f"{p.get('first_name', '')} {p.get('last_name', '')}"))
+                left = sum(d >= today for d in dates) - (g['state'] == 'post')
+                out_rows.append({'id': pid, 'name': last, 'state': g['state'], 'clock': g.get('clock', ''),
+                                 'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
+                                 'proj': proj or 0.0, 'left': max(0, left), 'starter': pid in starters,
+                                 'out': p.get('injury_status') in OUT})
+            return out_rows
+
+        rows = today_rows(list(mine.get('starters') or []) +
+                          [x for x in mine.get('players') or [] if x not in starters], starters)
+        opp_rows = today_rows((opp or {}).get('starters') or [], set((opp or {}).get('starters') or []))
+        tonight = lambda rs: sum(r['pts'] or 0 for r in rs if r.get('starter', True) and r['state'] in ('in', 'post'))
         nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
         (my_wl, my_avg), (opp_wl, opp_avg) = record(me), record((opp or {}).get('roster_id'))
         out['leagues'].append({'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'players': rows,
+                               'opp_players': opp_rows, 'my_tonight': tonight(rows), 'opp_tonight': tonight(opp_rows),
                                'my_pts': mine.get('points') or 0.0, 'opp_pts': (opp or {}).get('points') or 0.0,
                                'my_record': my_wl, 'opp_record': opp_wl, 'my_avg': my_avg, 'opp_avg': opp_avg,
                                'opp': (opp or {}).get('roster_id')})
@@ -486,6 +495,11 @@ def hoops_feed(settings):
 HOOPS_SAMPLE = {'week': 2, 'live': True, 'leagues': [{
     'id': 'h1', 'name': 'Luther basketball 2', 'me': 10, 'nick': {10: 'MATT', 4: 'HOOPS'}, 'opp': 4,
     'my_pts': 425.4, 'opp_pts': 398.1, 'my_record': '1-0', 'opp_record': '0-1', 'my_avg': 512.3, 'opp_avg': 470.8,
+    'my_tonight': 96.6, 'opp_tonight': 71.0,
+    'opp_players': [{'id': '9', 'name': 'TATUM', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.6, 'pts': 41.0, 'proj': 44.0,
+                     'left': 2, 'starter': True, 'out': False},
+                    {'id': '10', 'name': 'LARSSON', 'state': 'post', 'clock': '', 'played': 1.0, 'pts': 30.0, 'proj': 25.0,
+                     'left': 1, 'starter': True, 'out': False}],
     'players': [
         {'id': '1', 'name': 'EDWARDS', 'state': 'post', 'played': 1.0, 'pts': 58.2, 'proj': 41.0, 'left': 2, 'out': False},
         {'id': '2', 'name': 'FLAGG', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.6, 'pts': 38.4, 'proj': 36.0, 'left': 3, 'out': False},

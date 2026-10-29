@@ -1070,73 +1070,57 @@ def _hoops_value(r):
 
 
 def hoops_matchup(i):
-    """Everyone on Matt's roster who has played or is playing today (bench included, dimmed), most points first,
-    with an arrow against projection. Before tip-off, everyone with a game today.
-    The weekly totals sit on top. (Sleeper doesn't say who's locked, so nothing here depends on it.)"""
+    """Tonight, head to head: both teams' starters who've played or are playing tonight in one list, most points
+    first, Matt's in teal and his opponent's in coral, under each side's total for tonight. Before tip-off, both
+    sides' starters with a game today and their projections."""
     def slide(ctx):
         lg = _hoops(ctx, i)
-        if not lg or not lg['players']:
+        if not lg or not (lg['players'] or lg.get('opp_players')):
             return None
-        pct = ctx.settings['big_beat'] / 100
+        both = [(r, TEAL) for r in lg['players'] if r.get('starter', True)] + [(r, CORAL) for r in lg.get('opp_players', [])]
+        played = [(r, c) for r, c in both if r['state'] in ('in', 'post')]
 
         def totals(img, y):
-            draw_text(img, (0, y), f"{lg['my_pts']:.0f}", TEAL)
+            draw_text(img, (0, y), f"{lg.get('my_tonight', 0):.0f}", TEAL)
             draw_centered(img, y, '-', DIM)
-            draw_right(img, W - 1, y, f"{lg['opp_pts']:.0f}", CORAL)
+            draw_right(img, W - 1, y, f"{lg.get('opp_tonight', 0):.0f}", CORAL)
 
-        played = [r for r in lg['players'] if r['state'] in ('in', 'post')]  # on the floor now or done tonight
-        shown = sorted(played, key=lambda r: -(r['pts'] or 0)) if played else lg['players']
         rows = []
-        for r in shown:
-            def draw(img, y, r=r):
-                d = ImageDraw.Draw(img)
+        for r, c in sorted(played, key=lambda rc: -(rc[0]['pts'] or 0)) if played else both:
+            def draw(img, y, r=r, c=c):
                 value, color = _hoops_value(r)
-                if color is None:
-                    color = YELLOW
-                    beat_arrow(d, W - 11, y, big_beat(r, pct))
-                draw_right(img, W - 13, y, value, color)
-                starter = r.get('starter', True)
-                draw_text(img, (0, y), _fit(r["name"], W - 16 - text_width(value)),
-                          (WHITE if starter else GRAY) if r['state'] != 'pre' else DIM)
+                draw_right(img, W - 1, y, value, color or WHITE)
+                draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c if played else tuple(v // 2 + 40 for v in c))
             rows.append((ROW, draw))
-        return list_slide(ctx, _league_title(lg), totals, rows)
+        return list_slide(ctx, 'TONIGHT', totals, rows)
     return slide
 
 
-def hoops_header(img, lg):
-    """Nicknames, big weekly scores, and a bar split by who has more."""
-    d = ImageDraw.Draw(img)
-    draw_text(img, (0, 0), _fit(lg['nick'].get(lg['me'], 'ME'), W // 2 - 1), TEAL)
-    draw_right(img, W - 1, 0, _fit(lg['nick'].get(lg['opp'], 'OPP'), W // 2 - 1), CORAL)
-    draw_text(img, (0, 7), f"{lg['my_pts']:.0f}", WHITE, 2)
-    draw_right(img, W - 1, 7, f"{lg['opp_pts']:.0f}", WHITE, 2)
-    total = lg['my_pts'] + lg['opp_pts']
-    split = round(W * lg['my_pts'] / total) if total else W // 2
-    if split > 0:
-        d.line([(0, 19), (split - 1, 19)], fill=TEAL)
-    if split < W:
-        d.line([(split, 19), (W - 1, 19)], fill=CORAL)
-
-
 def hoops_versus(i):
-    """The week's matchup: both totals (without tonight's not-yet-counted points), each team's record and average
-    points a week (the better one green), and the margin. Nothing that depends on locks Sleeper doesn't share."""
+    """The week's matchup: Sleeper's running totals so far (it counts unlocked players' latest games, and it can't
+    tell anyone which are locked), each team's record and average a week, tonight's points, and the margin."""
     def slide(ctx):
         lg = _hoops(ctx, i)
         if not lg or 'my_record' not in lg:
             return None
         img = new()
-        hoops_header(img, lg)
-        draw_text(img, (0, 24), lg['my_record'], WHITE)
-        draw_centered(img, 24, 'RECORD', GRAY)
-        draw_right(img, W - 1, 24, lg['opp_record'], WHITE)
+        draw_text(img, (0, 0), lg['nick'][lg['me']], TEAL)
+        draw_right(img, W - 1, 0, lg['nick'].get(lg['opp'], 'OPP'), CORAL)
+        draw_text(img, (0, 7), f"{lg['my_pts']:.0f}", WHITE, 2)
+        draw_right(img, W - 1, 7, f"{lg['opp_pts']:.0f}", WHITE, 2)
+        draw_centered(img, 20, 'SO FAR', DIM)
+        draw_text(img, (0, 28), lg['my_record'], WHITE)
+        draw_centered(img, 28, 'RECORD', GRAY)
+        draw_right(img, W - 1, 28, lg['opp_record'], WHITE)
         a, b = round(lg['my_avg']), round(lg['opp_avg'])
-        draw_text(img, (0, 32), str(a), GREEN if a > b else WHITE)
-        draw_centered(img, 32, 'AVG', GRAY)
-        draw_right(img, W - 1, 32, str(b), GREEN if b > a else WHITE)
-        ImageDraw.Draw(img).line([(0, 40), (W - 1, 40)], fill=(40, 40, 40))
+        draw_text(img, (0, 35), str(a), GREEN if a > b else WHITE)
+        draw_centered(img, 35, 'AVG', GRAY)
+        draw_right(img, W - 1, 35, str(b), GREEN if b > a else WHITE)
+        draw_text(img, (0, 42), f"{lg.get('my_tonight', 0):.0f}", TEAL)
+        draw_centered(img, 42, 'TONIGHT', GRAY)
+        draw_right(img, W - 1, 42, f"{lg.get('opp_tonight', 0):.0f}", CORAL)
         margin = lg['my_pts'] - lg['opp_pts']
-        draw_centered(img, 44, f"{'UP' if margin >= 0 else 'DOWN'} {abs(margin):.0f}", TEAL if margin >= 0 else CORAL, 2)
+        draw_centered(img, 50, f"{'UP' if margin >= 0 else 'DOWN'} {abs(margin):.0f}", TEAL if margin >= 0 else CORAL, 2)
         return img
     return slide
 
