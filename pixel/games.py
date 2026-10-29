@@ -153,6 +153,14 @@ def final_label(sport, period, detail):
 
 # ---------- Win probability (basketball; football reads its own from the play) ----------
 
+def latest_win_prob(summary):
+    """The home side's win chance after the newest play in ESPN's summary, or None."""
+    plays = {p['id']: p for p in (summary or {}).get('plays') or []}
+    points = [(int(plays[w['playId']].get('sequenceNumber') or 0), w['homeWinPercentage'])
+              for w in (summary or {}).get('winprobability') or [] if w.get('playId') in plays]
+    return max(points)[1] if points else None
+
+
 def current_win_prob(summary, period, clock, home_score, away_score):
     """(home win chance for the newest play, whether it reflects the current score), or None.
     ESPN's list isn't always in play order. Its play feed often trails the scoreboard by a few points late in
@@ -503,6 +511,8 @@ def parse_game(raw, ours, sport):
         game.update(football_situation(sit, left, right))
     elif sport == 'baseball':
         game['home_win'] = ((sit.get('lastPlay') or {}).get('probability') or {}).get('homeWinPercentage')
+        if game['home_win'] is None:  # the scoreboard only sometimes has it (46 of ~1000 polls one night); the
+            game['home_win'] = latest_win_prob(raw.get('summary'))  # summary keeps one per play
         game.update(baseball_situation(sit, raw.get('mlb'), left, right, game['detail'].upper().startswith('TOP')))
     elif sport == 'soccer':
         game.update(soccer_situation(comp, left, right))
