@@ -423,10 +423,23 @@ def live_game(feed_name):
                 g = game['last_goal']
                 draw_right(img, W - 1, y, g['minute'], GRAY)
                 marquee(img, ctx, (0, y), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
-        elif game['sport'] == 'soccer' and game.get('last_goal'):
-            g = game['last_goal']
-            draw_right(img, W - 1, row, g['minute'], GRAY)
-            marquee(img, ctx, (0, row), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
+        elif game['sport'] == 'soccer':  # like hockey: shots between the scores, then possession, on target, last goal
+            stats = {label: (a, b) for label, a, b in game.get('stats') or []}
+            if 'SHOTS' in stats:
+                draw_centered(img, top + 2, 'SHOTS', GRAY)
+                draw_centered(img, top + 8, '-'.join(stats['SHOTS']), WHITE)
+            y = row - 1
+            for label in ('POSS', 'ON TARGET'):
+                if label in stats:
+                    a, b = stats[label]
+                    draw_text(img, (0, y), a + ('%' if label == 'POSS' else ''), lc)
+                    draw_right(img, W - 1, y, b + ('%' if label == 'POSS' else ''), rc)
+                    draw_centered(img, y, label, GRAY)
+                    y += 6
+            if game.get('last_goal'):
+                g = game['last_goal']
+                draw_right(img, W - 1, y, g['minute'], GRAY)
+                marquee(img, ctx, (0, y), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
             if game['sport'] == 'basketball':
