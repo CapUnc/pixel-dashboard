@@ -428,17 +428,33 @@ def fetch_hoops(settings, today=None):
         locks = fs.get('locks', {}).get(lid, {})
         locked = set(locks.get('players', [])) if locks.get('week') == week else set()  # locks reset each week
 
-        def games_for(starters, locked):
-            """(games left this week, games today) for a lineup. A locked player's games no longer count; Sleeper
-            doesn't share locks, so the opponent's count includes players they may have locked."""
-            left = today_n = 0
-            for pid in starters or []:
+        def banked(side):
+            """The side's total without tonight's provisional points. In Sleeper's Lock-In mode one game per starter
+            counts; a starter not locked yet counts his latest game, so a player on the floor tonight shows tonight's
+            points even though that may not be the game that counts. When Sleeper's number for him matches tonight's
+            box score (within a little lag) it's tonight's game and is left out; when it doesn't, it's a game he was
+            locked into earlier, and it stays."""
+            total = 0.0
+            for pid, pts in zip(side.get('starters') or [], side.get('starters_points') or []):
                 p = people.get(pid) or {}
                 g = games.get(SLEEPER_TO_ESPN_NBA.get(p.get('team'), p.get('team')))
-                today_n += bool(g)
-                if pid not in locked:
-                    left += sum(x['date'] >= today for x in projections if x['player_id'] == pid) - bool(g and g['state'] == 'post')
-            return max(0, left), today_n
+                if g and g['state'] in ('in', 'post'):
+                    stats = g['box'].get(_key(f"{p.get('first_name', '')} {p.get('last_name', '')}"))
+                    if stats and abs(pts - hoops_points(stats, scoring)) <= 3:
+                        continue
+                total += pts or 0.0
+            return total
+
+        def record(roster_id):
+            """(W-L record, average points a week) from the league's rosters."""
+            r = next((x for x in rosters if x['roster_id'] == roster_id), None)
+            st = (r or {}).get('settings') or {}
+            games_played = (st.get('wins') or 0) + (st.get('losses') or 0) + (st.get('ties') or 0)
+            pts = (st.get('fpts') or 0) + (st.get('fpts_decimal') or 0) / 100
+            wl = f"{st.get('wins') or 0}-{st.get('losses') or 0}" + (f"-{st['ties']}" if st.get('ties') else '')
+            return wl, pts / games_played if games_played else 0.0
+
+        rosters = _get(f'{SLEEPER}/league/{lid}/rosters') or []
         rows, roster = [], []
         starters = set(mine.get('starters') or [])
         for pid in list(mine.get('starters') or []) + [x for x in mine.get('players') or [] if x not in starters]:
@@ -462,12 +478,10 @@ def fetch_hoops(settings, today=None):
                          'proj': proj or 0.0, 'left': max(0, left), 'locked': pid in locked, 'starter': pid in starters,
                          'out': p.get('injury_status') in OUT})
         nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
-        my_left, my_today = games_for(mine.get('starters'), locked)
-        opp_left, opp_today = games_for((opp or {}).get('starters'), set())
+        (my_wl, my_avg), (opp_wl, opp_avg) = record(me), record((opp or {}).get('roster_id'))
         out['leagues'].append({'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'players': rows,
-                               'roster': roster, 'my_left': my_left, 'my_today': my_today,
-                               'opp_left': opp_left, 'opp_today': opp_today,
-                               'my_pts': mine.get('points') or 0.0, 'opp_pts': (opp or {}).get('points') or 0.0,
+                               'roster': roster, 'my_pts': banked(mine), 'opp_pts': banked(opp or {}),
+                               'my_record': my_wl, 'opp_record': opp_wl, 'my_avg': my_avg, 'opp_avg': opp_avg,
                                'opp': (opp or {}).get('roster_id')})
     return out
 
@@ -492,7 +506,8 @@ def hoops_feed(settings):
 
 HOOPS_SAMPLE = {'week': 2, 'live': True, 'leagues': [{
     'id': 'h1', 'name': 'Luther basketball 2', 'me': 10, 'nick': {10: 'MATT', 4: 'HOOPS'}, 'opp': 4,
-    'my_pts': 425.4, 'opp_pts': 398.1, 'my_left': 14, 'my_today': 7, 'opp_left': 16, 'opp_today': 5, 'players': [
+    'my_pts': 425.4, 'opp_pts': 398.1, 'my_record': '1-0', 'opp_record': '0-1', 'my_avg': 512.3, 'opp_avg': 470.8,
+    'players': [
         {'id': '1', 'name': 'EDWARDS', 'state': 'post', 'played': 1.0, 'pts': 58.2, 'proj': 41.0, 'left': 2,
          'locked': False, 'out': False},
         {'id': '2', 'name': 'FLAGG', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.6, 'pts': 38.4, 'proj': 36.0, 'left': 3,

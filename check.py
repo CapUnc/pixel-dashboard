@@ -425,4 +425,9 @@ for _n, _a in SAMPLES.items():
 from pixel.fantasy import big_beat as _bb
 _row = {'pts': 2.0, 'proj': 40.0, 'played': 0.05, 'state': 'in'}
 assert _bb(_row, 0.25) == 0 and _bb(dict(_row, pts=25.0, played=0.4), 0.25) == 2
+# HOT: a few minutes up, then a rest, even if he stays hot
+_S._hot.clear()
+_r = [{'id': 'curry'}]
+assert _S._hot_now(_r, 0) == _r and _S._hot_now(_r, 100) == _r and _S._hot_now(_r, 400) == []
+assert _S._hot_now(_r, 181 + 1800 + 1) == _r
 print('ok')

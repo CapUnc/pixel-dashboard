@@ -1057,8 +1057,8 @@ def _hoops_value(r):
 
 
 def hoops_matchup(i):
-    """Everyone on Matt's roster whose game is on right now (bench included, dimmed), most points first: points
-    against projection with an arrow, and games left this week. When nobody is playing, everyone with a game today.
+    """Everyone on Matt's roster who has played or is playing today (bench included, dimmed), most points first,
+    with an arrow against projection. Before tip-off, everyone with a game today.
     The weekly totals sit on top. (Sleeper doesn't say who's locked, so nothing here depends on it.)"""
     def slide(ctx):
         lg = _hoops(ctx, i)
@@ -1071,20 +1071,19 @@ def hoops_matchup(i):
             draw_centered(img, y, '-', DIM)
             draw_right(img, W - 1, y, f"{lg['opp_pts']:.0f}", CORAL)
 
-        live = [r for r in lg['players'] if r['state'] == 'in']
-        shown = sorted(live, key=lambda r: -(r['pts'] or 0)) if live else lg['players']
+        played = [r for r in lg['players'] if r['state'] in ('in', 'post')]  # on the floor now or done tonight
+        shown = sorted(played, key=lambda r: -(r['pts'] or 0)) if played else lg['players']
         rows = []
         for r in shown:
             def draw(img, y, r=r):
                 d = ImageDraw.Draw(img)
-                draw_right(img, W - 1, y, str(r['left']), GRAY)
                 value, color = _hoops_value(r)
                 if color is None:
                     color = YELLOW
-                    beat_arrow(d, W - 16, y, big_beat(r, pct))
-                draw_right(img, W - 18, y, value, color)
+                    beat_arrow(d, W - 11, y, big_beat(r, pct))
+                draw_right(img, W - 13, y, value, color)
                 starter = r.get('starter', True)
-                draw_text(img, (0, y), _fit(r['name'], W - 21 - text_width(value)),
+                draw_text(img, (0, y), _fit(r["name"], W - 16 - text_width(value)),
                           (WHITE if starter else GRAY) if r['state'] != 'pre' else DIM)
             rows.append((ROW, draw))
         return list_slide(ctx, _league_title(lg), totals, rows)
@@ -1107,19 +1106,21 @@ def hoops_header(img, lg):
 
 
 def hoops_versus(i):
-    """The week's matchup: both scores, games left and players playing today (more is green), and the margin.
-    No projected final: the opponent's locks aren't known, so it would be a guess."""
+    """The week's matchup: both totals (without tonight's not-yet-counted points), each team's record and average
+    points a week (the better one green), and the margin. Nothing that depends on locks Sleeper doesn't share."""
     def slide(ctx):
         lg = _hoops(ctx, i)
-        if not lg or 'my_left' not in lg:
+        if not lg or 'my_record' not in lg:
             return None
         img = new()
         hoops_header(img, lg)
-        for y, label, a, b in ((24, 'GAMES LEFT', lg['my_left'], lg['opp_left']),
-                               (32, 'TODAY', lg['my_today'], lg['opp_today'])):
-            draw_text(img, (0, y), str(a), GREEN if a > b else WHITE)
-            draw_centered(img, y, label, GRAY)
-            draw_right(img, W - 1, y, str(b), GREEN if b > a else WHITE)
+        draw_text(img, (0, 24), lg['my_record'], WHITE)
+        draw_centered(img, 24, 'RECORD', GRAY)
+        draw_right(img, W - 1, 24, lg['opp_record'], WHITE)
+        a, b = round(lg['my_avg']), round(lg['opp_avg'])
+        draw_text(img, (0, 32), str(a), GREEN if a > b else WHITE)
+        draw_centered(img, 32, 'AVG', GRAY)
+        draw_right(img, W - 1, 32, str(b), GREEN if b > a else WHITE)
         ImageDraw.Draw(img).line([(0, 40), (W - 1, 40)], fill=(40, 40, 40))
         margin = lg['my_pts'] - lg['opp_pts']
         draw_centered(img, 44, f"{'UP' if margin >= 0 else 'DOWN'} {abs(margin):.0f}", TEAL if margin >= 0 else CORAL, 2)
@@ -1166,9 +1167,26 @@ def hoops_when(fn, live):
     return lambda ctx: fn(ctx) if _hoops_live(ctx) == live else None
 
 
+HOT_SHOW, HOT_REST = 180, 1800  # seconds a player stays up as HOT once he qualifies, then before he can again
+_hot = {}  # player id -> when he last started showing as HOT
+
+
+def _hot_now(picks, now=None):
+    """The HOT players to show right now: each gets a few minutes, then rests half an hour even if he stays hot."""
+    now = now if now is not None else time.time()
+    out = []
+    for r in picks:
+        since = _hot.get(r['id'])
+        if since is None or now - since > HOT_SHOW + HOT_REST:
+            _hot[r['id']] = since = now
+        if now - since <= HOT_SHOW:
+            out.append(r)
+    return out
+
+
 def hoops_hot(ctx):
     """An open player well ahead of his projected pace mid-game; several take turns."""
-    picks = _hoops_picks(ctx, 'in')
+    picks = _hot_now(_hoops_picks(ctx, 'in'))
     if not picks:
         return None
     r = picks[_page(ctx, len(picks))]
