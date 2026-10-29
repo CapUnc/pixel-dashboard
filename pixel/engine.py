@@ -256,7 +256,7 @@ class Output:
             # (timing test: 19 "one-second" frames in ~11 s after the upload; every loop report fits 0.6). Take the
             # screen back just before that ends; the engine then shows the last frame as a still for TEXT_HOLD, so
             # an early hand-back only trims the end of the closing text, never replays the start.
-            done = time.monotonic() + len(frames) * real_ms / 1000 - 0.2
+            done = time.monotonic() + len(frames) * real_ms / 1000 - 0.6  # a little early: the still covers it
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
             return done  # the engine holds the last frame (pushed as a still) from here
         except requests.RequestException as e:

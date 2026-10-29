@@ -1481,7 +1481,7 @@ def swish(alert):
         inside = 18 <= by <= 50
         for k in range(9):  # the net, pushed out while the ball's in it and snapping after
             top = 14 + k * 4.5
-            bulge = (k - 4) * (0.6 if inside else 0) + (math.sin(t * 40 + k) if 0.6 < t < 0.85 else 0)
+            bulge = (k - 4) * (0.6 if inside else 0) + (math.sin(t * 40 + k) if 0.55 < t else 0)
             bottom = 21 + k * 2.75 + bulge
             d.line([(top, 21), (bottom, 46)], fill=(225, 225, 230))
         for y in (28, 35, 42):  # the mesh across
@@ -1495,7 +1495,8 @@ def swish(alert):
                     d.line([(top, 21), (21 + k * 2.75, 46)], fill=(225, 225, 230))
         d.arc([12, 16, 52, 24], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
 
-    return seg(jumper, 22) + seg(drop, 26) + seg(lambda img, t: drop(img, 0.66), 10)
+    # the drop ends with the ball in the net as it snaps, then holds there (it never falls out and comes back)
+    return seg(jumper, 22) + seg(lambda img, t: drop(img, 0.7 * t), 22) + beat(lambda img, t: drop(img, 0.7 * t), 12)
 
 
 def milestone(alert):
