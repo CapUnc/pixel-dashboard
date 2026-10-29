@@ -5,7 +5,7 @@ import math
 import random
 import re
 
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 from .logos import logo
@@ -432,6 +432,11 @@ def td_return(alert):
     """Close-up: the returner flies past would-be tacklers, speed lines streaming, yards counting up."""
     c, other = colors(alert)
     yards = alert.get('yards') or 0
+    back = alert.get('sub') in ('PICK SIX', 'FUMBLE RETURN')  # the defense scores at the other end: run it leftward
+
+    def facing(img):
+        if back:
+            img.paste(ImageOps.mirror(img))
 
     def burst(img, t):
         d = ImageDraw.Draw(img)
@@ -444,6 +449,7 @@ def td_return(alert):
         people.append((20 + int(math.sin(t * 20)), 24, c, False))
         for y, x, color, flip in sorted(people):  # further up the screen is further away: drawn first
             fb_runner(d, x, y, color, t + y / 50, flip=flip)
+        facing(img)
         d.rectangle([LO, LO, LO + 29, LO + 7], fill=(10, 30, 15))
         draw_text(img, (LO + 1, LO + 1), f'{int(yards * ease(t)):>3} YDS', YELLOW)
     def score(img, t):  # out of the close-up: he crosses the goal line, the last man diving at his heels
@@ -456,6 +462,7 @@ def td_return(alert):
         else:
             art(d, dx + 2, 50, DIVE, other)
         fb_runner(d, x, 32, c, t)
+        facing(img)
         if t > 0.75:
             big(img, 4, 'TOUCHDOWN', YELLOW, 2)
 
