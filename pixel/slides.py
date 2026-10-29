@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from . import household, icons
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
-from .games import CHAMPIONSHIPS, TEAMS, close_late, team_active
+from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
 from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
@@ -845,6 +845,43 @@ def fantasy_result(ctx, lg, me, opp):
     return img
 
 
+def _matchup_preview(lg, me, opp):
+    """Before the week's first kickoff: each team's record and place, projected points, average per week, and the
+    win chance. Nothing about players left to play: they all are."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    table = {t['roster']: (n, t) for n, t in enumerate(lg['standings'], 1)}
+
+    def record(roster):
+        n, t = table.get(roster, (0, {'wins': 0, 'losses': 0, 'ties': 0, 'pf': 0}))
+        games = t['wins'] + t['losses'] + t['ties']
+        wl = f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else '')
+        return wl, ordinal(n) if n else '', t['pf'] / games if games else 0
+
+    (mwl, mrank, mavg), (owl, orank, oavg) = record(me['roster']), record(opp['roster'])
+    draw_centered(img, 1, _league_title(lg), GRAY)
+    draw_text(img, (0, 9), lg['nick'][me['roster']], TEAL)
+    draw_right(img, W - 1, 9, lg['nick'][opp['roster']], CORAL)
+    draw_text(img, (0, 17), f'{mwl} {mrank}', WHITE)
+    draw_right(img, W - 1, 17, f'{owl} {orank}', WHITE)
+    draw_centered(img, 28, 'PROJ', GRAY)
+    draw_text(img, (0, 25), f"{me['proj']:.0f}", TEAL, 2)
+    draw_right(img, W - 1, 25, f"{opp['proj']:.0f}", CORAL, 2)
+    draw_centered(img, 39, 'AVG', GRAY)
+    draw_text(img, (0, 39), f'{mavg:.0f}', TEAL)
+    draw_right(img, W - 1, 39, f'{oavg:.0f}', CORAL)
+    pct = round(me['win'] * 100)
+    draw_text(img, (0, 47), f'{pct}%', TEAL)
+    draw_centered(img, 47, 'WIN', GRAY)
+    draw_right(img, W - 1, 47, f'{100 - pct}%', CORAL)
+    split = round(W * me['win'])
+    if split > 0:
+        d.rectangle([0, 55, split - 1, 56], fill=TEAL)
+    if split < W:
+        d.rectangle([split, 55, W - 1, 56], fill=CORAL)
+    return img
+
+
 def fantasy_matchup(i, live):
     """Matt's matchup in one league: both scores, projected finals, players left, win chance.
     The live copy joins the live share while NFL games are on; once the win chance hits 100% either way the
@@ -858,6 +895,8 @@ def fantasy_matchup(i, live):
             return None if live else fantasy_result(ctx, lg, me, opp)
         if data['nfl_live'] != live:
             return None
+        if not live and not data['week_started']:
+            return _matchup_preview(lg, me, opp)
         # live: shares the screen with the ticker; otherwise spread over the full height
         name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = \
             (0, 7, 14, 27, 34, 41, 48) if live else (1, 9, 18, 32, 40, 48, 56)
