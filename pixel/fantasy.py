@@ -440,12 +440,14 @@ def fetch_hoops(settings, today=None):
                     left += sum(x['date'] >= today for x in projections if x['player_id'] == pid) - bool(g and g['state'] == 'post')
             return max(0, left), today_n
         rows, roster = [], []
-        for pid in mine.get('starters') or []:
+        starters = set(mine.get('starters') or [])
+        for pid in list(mine.get('starters') or []) + [x for x in mine.get('players') or [] if x not in starters]:
             p = people.get(pid)
             if not p:
                 continue
             last = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', _key_upper(p.get('last_name') or '?'))
-            roster.append({'id': pid, 'name': last, 'locked': pid in locked})  # the console's lock switches
+            if pid in starters:
+                roster.append({'id': pid, 'name': last, 'locked': pid in locked})  # the console's lock switches
             dates = sorted(x['date'] for x in projections if x['player_id'] == pid)
             proj = next((hoops_points(x['stats'], scoring) for x in projections
                          if x['player_id'] == pid and x['date'] == today), None)
@@ -457,7 +459,7 @@ def fetch_hoops(settings, today=None):
             left = sum(d >= today for d in dates) - (g['state'] == 'post')
             rows.append({'id': pid, 'name': last, 'state': g['state'], 'clock': g.get('clock', ''),
                          'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
-                         'proj': proj or 0.0, 'left': max(0, left), 'locked': pid in locked,
+                         'proj': proj or 0.0, 'left': max(0, left), 'locked': pid in locked, 'starter': pid in starters,
                          'out': p.get('injury_status') in OUT})
         nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
         my_left, my_today = games_for(mine.get('starters'), locked)

@@ -1018,9 +1018,9 @@ def _hoops_value(r):
 
 
 def hoops_matchup(i):
-    """Matt's players with games today, taking turns by rotation pass between two layouts:
-    the compact list (points in blue when locked or yellow when open, an arrow against projection, games left),
-    and the same players in two lists, LOCKED then OPEN, scrolling down. The weekly totals sit on top of both."""
+    """Everyone on Matt's roster whose game is on right now (bench included, dimmed), most points first: points
+    against projection with an arrow, and games left this week. When nobody is playing, everyone with a game today.
+    The weekly totals sit on top. (Sleeper doesn't say who's locked, so nothing here depends on it.)"""
     def slide(ctx):
         lg = _hoops(ctx, i)
         if not lg or not lg['players']:
@@ -1032,41 +1032,22 @@ def hoops_matchup(i):
             draw_centered(img, y, '-', DIM)
             draw_right(img, W - 1, y, f"{lg['opp_pts']:.0f}", CORAL)
 
+        live = [r for r in lg['players'] if r['state'] == 'in']
+        shown = sorted(live, key=lambda r: -(r['pts'] or 0)) if live else lg['players']
         rows = []
-        if getattr(ctx, 'cycle', 0) % 2 == 0:
-            for r in lg['players']:
-                def draw(img, y, r=r):
-                    d = ImageDraw.Draw(img)
-                    draw_right(img, W - 1, y, str(r['left']), GRAY)
-                    value, color = _hoops_value(r)
-                    if color is None:
-                        color = BLUE if r['locked'] else YELLOW
-                        beat_arrow(d, W - 16, y, big_beat(r, pct))
-                    draw_right(img, W - 18, y, value, color)
-                    draw_text(img, (0, y), _fit(r['name'], W - 21 - text_width(value)),
-                              WHITE if r['state'] != 'pre' else GRAY)
-                rows.append((ROW, draw))
-        else:
-            for title, color, group in (('LOCKED', BLUE, [r for r in lg['players'] if r['locked']]),
-                                        ('OPEN', YELLOW, [r for r in lg['players'] if not r['locked']])):
-                if not group:
-                    continue
-
-                def band(img, y, title=title, color=color):  # one row high so the scroll stays on whole rows
-                    ImageDraw.Draw(img).rectangle([0, y, W - 1, y + 4], fill=tuple(v // 4 for v in color))
-                    draw_text(img, (1, y), title, color)
-                rows.append((ROW, band))
-                for r in group:
-                    def draw(img, y, r=r):
-                        d = ImageDraw.Draw(img)
-                        value, color = _hoops_value(r)
-                        b = big_beat(r, pct)
-                        if color is None and b:
-                            (up_arrow if b > 0 else down_arrow)(d, W - 6, y, GREEN if b > 0 else RED)
-                        draw_right(img, W - 8, y, value, color or WHITE)
-                        draw_text(img, (0, y), _fit(r['name'], W - 12 - text_width(value)),
-                                  WHITE if r['state'] != 'pre' else GRAY)
-                    rows.append((ROW, draw))
+        for r in shown:
+            def draw(img, y, r=r):
+                d = ImageDraw.Draw(img)
+                draw_right(img, W - 1, y, str(r['left']), GRAY)
+                value, color = _hoops_value(r)
+                if color is None:
+                    color = YELLOW
+                    beat_arrow(d, W - 16, y, big_beat(r, pct))
+                draw_right(img, W - 18, y, value, color)
+                starter = r.get('starter', True)
+                draw_text(img, (0, y), _fit(r['name'], W - 21 - text_width(value)),
+                          (WHITE if starter else GRAY) if r['state'] != 'pre' else DIM)
+            rows.append((ROW, draw))
         return list_slide(ctx, _league_title(lg), totals, rows)
     return slide
 
@@ -1128,7 +1109,7 @@ def _hoops_picks(ctx, state):
     data = ctx.feeds['hoops'].data
     pct = ctx.settings['big_beat'] / 100
     return [r for lg in (data or {}).get('leagues', []) for r in lg['players']
-            if r['state'] == state and not r['locked'] and big_beat(r, pct) == 2
+            if r['state'] == state and r.get('starter', True) and not r['locked'] and big_beat(r, pct) == 2
             and (state != 'in' or (r['pts'] or 0) >= HOT_MIN)]
 
 
