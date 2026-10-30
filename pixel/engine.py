@@ -219,7 +219,8 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
-DEVICE_MAX_FRAMES = 60  # the most frames the Pixoo keeps of one animation
+DEVICE_MAX_FRAMES = 30  # frames sent per alert: the Pixoo keeps up to ~60, but every frame adds ~0.14 s of its
+# loading screen. ponytail: 30 is the knob, raise it for smoother alerts, lower it for less loading
 DEVICE_SPEED = 0.6  # measured: the Pixoo plays each frame in about 0.6 of the time it's given, so it's asked for more
 TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
@@ -266,7 +267,7 @@ class Output:
     def play(self, frames):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
         as one animation, so Wi-Fi speed can't make it stutter.
-        Long alerts go out thinned (every other frame, or every third) to stay within DEVICE_MAX_FRAMES."""
+        Long alerts go out thinned (every few frames) to stay within DEVICE_MAX_FRAMES."""
         if self.simulated or not frames:
             return
         step = -(-len(frames) // DEVICE_MAX_FRAMES)  # thin long alerts so they fit: past ~60 frames the Pixoo
@@ -283,10 +284,13 @@ class Output:
                 post({'Command': 'Draw/ResetHttpGifId'})
                 pid = 1
             self.pixoo._Pixoo__counter = pid
-            for i, f in enumerate(frames):
-                post({'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
-                      'PicID': pid, 'PicSpeed': round(real_ms / DEVICE_SPEED),  # it plays faster than asked
-                      'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()})
+            # all frames in one request: about 0.14 s a frame against 0.23 s one request each (measured), so the
+            # Pixoo's loading screen is up for less time
+            requests.post(f'http://{self.pixoo.ip_address}/post', timeout=30, json={
+                'Command': 'Draw/CommandList', 'CommandList': [
+                    {'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
+                     'PicID': pid, 'PicSpeed': round(real_ms / DEVICE_SPEED),  # it plays faster than asked
+                     'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()} for i, f in enumerate(frames)]})
             # The Pixoo plays from the end of the upload at about 0.6 of the frame time it's given, then loops
             # (timing test: 19 "one-second" frames in ~11 s after the upload; every loop report fits 0.6). Take the
             # screen back just before that ends; the engine then shows the last frame as a still for TEXT_HOLD, so
