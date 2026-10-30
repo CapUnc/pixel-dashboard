@@ -93,6 +93,11 @@ for i, n in enumerate(shown[:-1]):
 units = [together(n) for i, n in enumerate(shown) if i == 0 or together(n) != together(shown[i - 1])]
 assert all(u not in units[i + 1:i + 1 + COOLDOWN] for i, u in enumerate(units)), units
 assert len(set(tuple(shown[i:i + 14]) for i in range(0, 280, 14))) > 1  # not the same order every pass
+sched = Scheduler({n: (on, ()) for n in ['message', 'message1', 'message2'] + [f'x{i}' for i in range(12)]}, live=set())
+for _ in range(20):
+    order = sched._shuffled()
+    at = [i for i, n in enumerate(order) if n.startswith('message')]
+    assert len(at) == 3 and min(b - a for a, b in zip(at, at[1:])) >= 2, order  # messages never back to back
 
 # Live share: with a game on, 9 of every 10 slots are live at 90%; with no game, rotation is normal
 game = {'on': True}
@@ -410,13 +415,13 @@ for _w in (0.45, 0.50, 0.47, 0.53):
     _fz2.data = _lg(_w)
     _e.fantasy_flips()
 assert [q[2]['label'] for q in _e.queue] == ['AHEAD!'], _e.queue
-# Plays from NFL games watched only for fantasy: Matt's player gets through, anyone else is dropped (no ticker)
+# Plays from NFL games watched only for fantasy: Matt's player gets through, anyone else is dropped
 _ff = SimpleNamespace(data={'leagues': [{'id': 'L', 'mine': ({'starters': [{'name': 'J.CHASE', 'team': 'CIN'}]}, {'starters': []})}]})
 _src = SimpleNamespace(alerts=[{'kind': 'td_pass', 'sport': 'football', 'player': 'J.CHASE', 'text': '', 'team': {'abbr': 'CIN'}, 'fantasy_only': True},
                                {'kind': 'td_rush', 'sport': 'football', 'player': 'N.HARRIS', 'text': '', 'team': {'abbr': 'PIT'}, 'fantasy_only': True}])
 _e2 = _E({'fantasy': _ff, 'fantasy_games': _src}, SimpleNamespace(__getitem__=lambda s, k: None))
 _e2.take_alerts()
-assert [q[2]['player'] for q in _e2.queue] == ['J.CHASE'] and not _e2.ticker_alerts
+assert [q[2]['player'] for q in _e2.queue] == ['J.CHASE']
 # A tornado watch (NWS calls it Extreme) is a calm page with the radar in the rotation; a warning takes over
 from pixel import household as _H
 _watch = {'id': 'w1', 'event': 'Tornado Watch', 'severity': 'Extreme', 'ends': None, 'details': []}

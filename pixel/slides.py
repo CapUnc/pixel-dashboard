@@ -1,7 +1,6 @@
 """Slides. Each takes the render context and returns an image, or None when its data isn't there yet.
 Slides draw on an inner canvas that sits 2 pixels in from the display edges (see place()), so nothing
-touches the border. Live game slides use W x H and leave the bottom 10 rows to the ticker; every other slide
-gets the full W x FULL_H."""
+touches the border: W x FULL_H, 60 x 60."""
 import math
 import random
 import time
@@ -19,10 +18,8 @@ from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
 from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
-SIZE, CONTENT_H = 64, 54
-MARGIN = 2
-W, H = SIZE - 2 * MARGIN, CONTENT_H - 2 * MARGIN  # 60 x 50: live slides, above the ticker
-FULL_H = SIZE - 2 * MARGIN  # 60 x 60: everything else
+SIZE, MARGIN = 64, 2
+W = FULL_H = SIZE - 2 * MARGIN  # 60 x 60
 WHITE, GRAY, DIM = (255, 255, 255), (160, 160, 160), (110, 110, 110)
 TEAL, CORAL, BLUE = (47, 211, 176), (255, 122, 89), (90, 160, 255)
 YELLOW, GREEN, RED = (255, 210, 74), (61, 190, 106), (255, 50, 50)
@@ -31,7 +28,7 @@ ASSETS = Path(__file__).resolve().parent.parent / 'assets' / 'approved'
 
 
 def new(height=FULL_H):
-    """A slide's inner canvas: full height, or H for live slides that share the screen with the ticker."""
+    """A slide's inner canvas, 60 x 60 unless a slide asks for less."""
     return Image.new('RGB', (W, height))
 
 
@@ -291,7 +288,7 @@ def possession_arrow(d, x, y, color, pointing_left):
         d.line([(col, y + 2 - i), (col, y + 2 + i)], color)
 
 
-LOGO_SIZE = {'football': 14, 'basketball': 20, 'hockey': 16, 'soccer': 16, 'baseball': 16}  # leaves room for details
+LOGO_SIZE = {'football': 18, 'basketball': 20, 'hockey': 20, 'soccer': 20, 'baseball': 18}  # leaves room for details
 
 
 def team_mark(img, team, league, size, x, y, color):
@@ -356,7 +353,7 @@ def live_game(feed_name):
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
         size = LOGO_SIZE.get(game['sport'], 16)
-        img = new(H)
+        img = new()
         d = ImageDraw.Draw(img)
         team_mark(img, left, game.get('league', 'team'), size, 0, 0, lc)
         team_mark(img, right, game.get('league', 'team'), size, W - size, 0, rc)
@@ -379,10 +376,7 @@ def live_game(feed_name):
             down = f"{ORDINAL.get(game['down'], '')} {'GOAL' if game['goal'] else game['distance']}"
             draw_text(img, (0, row), down, WHITE)
             draw_right(img, W - 1, row, game['spot'], GRAY)
-            field_strip(img, d, game, lc, rc, row + 6, flash=ctx.now.second % 2 == 0)
-            row += 13
-        elif game['sport'] == 'football':
-            row += 13  # keep the win row in the same place between plays
+            field_strip(img, d, game, lc, rc, row + 8, flash=ctx.now.second % 2 == 0)
         elif game['sport'] == 'baseball' and game['label'].startswith(('MID', 'END')) and game.get('due_up'):
             # between innings: who's due up for the team coming to bat (the home team after MID, away after END)
             home = 'left' if left['home'] else 'right'
@@ -399,26 +393,25 @@ def live_game(feed_name):
             draw_right(img, W - 1, row - 1, count, WHITE)
             marquee(img, ctx, (0, row - 1), W - text_width(count) - 3, game.get('batter', ''), bat)
             draw_text(img, (0, row + 5), 'P', GRAY)
-            marquee(img, ctx, (6, row + 5), W - 6, game.get('pitcher', ''), pitch)
-            row += 11
+            marquee(img, ctx, (6, row + 7), W - 6, game.get('pitcher', ''), pitch)
         elif game['sport'] == 'hockey':
             stats = {label: (a, b) for label, a, b in game.get('stats') or []}
             if 'SHOTS' in stats:  # shots between the big scores
                 draw_centered(img, top + 2, 'SHOTS', GRAY)
                 draw_centered(img, top + 8, '-'.join(stats['SHOTS']), WHITE)
-            y, rows = row - 1, [k for k in ('PP', 'FACEOFFS') if k in stats]  # the rest are on the stats slide
+            y, rows = row, [k for k in ('PP', 'FACEOFFS') if k in stats]  # the rest are on the stats slide
             if game.get('power_play'):  # the band takes the stat rows; the last goal stays below it
                 pp = game['power_play']
                 c = lc if pp['side'] == 'left' else rc
                 team = left if pp['side'] == 'left' else right
                 d.rectangle([0, y, W - 1, y + 6], fill=tuple(v // 2 for v in c))
                 draw_centered(img, y + 1, f"{team['abbr']} PP {pp['time']}".strip(), WHITE)
-                y, rows = y + 8, []
+                y, rows = y + 9, rows[:1]
             for label in rows:
                 draw_text(img, (0, y), stats[label][0], lc)
                 draw_right(img, W - 1, y, stats[label][1], rc)
                 draw_centered(img, y, label, GRAY)
-                y += 6
+                y += 7
             if game.get('last_goal'):  # who scored last, in his team's colour, and in which period
                 g = game['last_goal']
                 draw_right(img, W - 1, y, g['minute'], GRAY)
@@ -428,23 +421,29 @@ def live_game(feed_name):
             if 'SHOTS' in stats:
                 draw_centered(img, top + 2, 'SHOTS', GRAY)
                 draw_centered(img, top + 8, '-'.join(stats['SHOTS']), WHITE)
-            y = row - 1
+            y = row
             for label in ('POSS', 'ON TARGET'):
                 if label in stats:
                     a, b = stats[label]
                     draw_text(img, (0, y), a + ('%' if label == 'POSS' else ''), lc)
                     draw_right(img, W - 1, y, b + ('%' if label == 'POSS' else ''), rc)
                     draw_centered(img, y, label, GRAY)
-                    y += 6
+                    y += 7
             if game.get('last_goal'):
                 g = game['last_goal']
                 draw_right(img, W - 1, y, g['minute'], GRAY)
                 marquee(img, ctx, (0, y), W - text_width(g['minute']) - 3, g['name'], lc if g['side'] == 'left' else rc)
+        elif game['sport'] == 'basketball' and game.get('leaders'):  # each team's leader: points, rebounds, assists
+            cat = game['leaders'][_page(ctx, len(game['leaders']))]
+            draw_centered(img, top + 5, cat['label'], GRAY)  # between the big scores, like hockey's SHOTS
+            for y, side, c in ((row, left, lc), (row + 7, right, rc)):
+                name, number = cat['teams'].get(side['abbr'], ('', ''))
+                if name:
+                    draw_right(img, W - 1, y, number, WHITE)
+                    marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)
         if game['home_win'] is not None:
             left_win = game['home_win'] if left['home'] else 1 - game['home_win']
-            if game['sport'] == 'basketball':
-                row = H - 6  # nothing else under the scores: the win bar sits at the bottom, not tight under them
-            win_row(img, d, row, left_win, lc, rc, game.get('win_current', True))
+            win_row(img, d, FULL_H - 5, left_win, lc, rc, game.get('win_current', True))  # always the bottom row
         return img
     return slide
 
@@ -910,10 +909,8 @@ def fantasy_matchup(i, live):
             return None
         if not live and not data['week_started']:
             return _matchup_preview(lg, me, opp)
-        # live: shares the screen with the ticker; otherwise spread over the full height
-        name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = \
-            (0, 7, 14, 27, 34, 41, 48) if live else (1, 9, 18, 32, 40, 48, 56)
-        img = new(H if live else FULL_H)
+        name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = 1, 9, 18, 32, 40, 48, 56
+        img = new()
         d = ImageDraw.Draw(img)
         draw_centered(img, name_y, _league_title(lg), GRAY)
         draw_text(img, (0, nick_y), lg['nick'][me['roster']], TEAL)
@@ -1387,10 +1384,18 @@ def grocery(ctx):
     return list_slide(ctx, 'GROCERY LIST', f'{len(items)} ITEMS', rows)
 
 
-def message(ctx):
-    """Messages Matt sent from the console, until each expires (no timer shown). Several take turns."""
+MESSAGE_SLOTS = 5
+
+
+def message(slot):
+    """Messages Matt sent from the console, until each expires (no timer shown). Each has its own slot in the
+    rotation, so several are shuffled in apart from each other; past MESSAGE_SLOTS, a slot's messages take turns."""
+    return lambda ctx: _message(ctx, slot)
+
+
+def _message(ctx, slot):
     store = _store(ctx)
-    msgs = household.live_messages(store, ctx.now) if store else []
+    msgs = (household.live_messages(store, ctx.now) if store else [])[slot::MESSAGE_SLOTS]
     if not msgs:
         return None
     m = msgs[int(getattr(ctx, 'elapsed', 0) // 10) % len(msgs)]
@@ -1681,21 +1686,6 @@ def daily_scene(ctx):
     return img
 
 
-TICKER_Y = CONTENT_H  # divider row; text sits 2 rows below
-
-
-def draw_ticker(frame, text, offset):
-    """Bottom strip: gray divider, then scrolling text, all inside the 2-pixel border.
-    On the real Pixoo the text comes from its built-in scrolling text instead (see Output)."""
-    d = ImageDraw.Draw(frame)
-    d.line([(MARGIN, TICKER_Y), (SIZE - 1 - MARGIN, TICKER_Y)], fill=(90, 90, 90))
-    if text:
-        strip = Image.new('RGB', (W, 5))
-        draw_text(strip, (W - offset, 0), text, WHITE)
-        frame.paste(strip, (MARGIN, TICKER_Y + 2))
-    return frame
-
-
 SLIDES = {
     'clock': (big_clock, ()),
     'weather': (weather_now, ('weather',)),
@@ -1711,7 +1701,7 @@ SLIDES = {
     'nye': (new_years_eve, ()),
     'trash': (trash, ()),
     'grocery': (grocery, ()),
-    'message': (message, ()),
+    'message': (message(0), ()),
     'countdown': (countdown, ()),
     'holiday': (holiday, ()),
     'agenda': (agenda, ('calendar',)),
@@ -1723,6 +1713,8 @@ SLIDES = {
     'mn_history': (mn_history, ('history',)),
     'scene': (daily_scene, ('scene',)),
 }
+for _i in range(1, MESSAGE_SLOTS):
+    SLIDES[f'message{_i}'] = (message(_i), ())
 for _i in range(3):  # up to three fantasy football leagues
     SLIDES[f'fantasy{_i}'] = (fantasy_matchup(_i, live=False), ('fantasy',))
     SLIDES[f'fantasy{_i}_live'] = (fantasy_matchup(_i, live=True), ('fantasy',))
@@ -1744,15 +1736,13 @@ for _t in TEAMS:
 for _k in [t.key for t in TEAMS if t.sport == 'baseball'] + ['champ_mlb']:
     SLIDES[f'{_k}_pitches'] = (pitch_tracker(_k), (_k,))
     SLIDES[f'{_k}_linescore'] = (linescore(_k), (_k,))
-# slides that share the screen with the ticker, and which game feed's scoreboard fills it
-TICKER = {_k: _k for _k in GAME_FEEDS} | {f'fantasy{_i}_live': 'vikings' for _i in range(3)}
 # a just-ended final is a regular rotation slide: with nothing else live it would otherwise fill 9 slides in 10
-LIVE = set(TICKER) | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_break'))} | \
+LIVE = set(GAME_FEEDS) | {f'fantasy{_i}_live' for _i in range(3)} | {k for k in SLIDES if k.endswith(('_pitches', '_linescore', '_break'))} | \
     {'hoops0_live', 'hoops_vs0_live', 'hoops_hot', 'hoops_lock_live'} | \
     {'severe', 'radar'}  # severe weather takes the live share while an alert is on  # slides that get the live share of screen time
 
 
-def stale_frame(img, bottom=CONTENT_H - 1):
+def stale_frame(img, bottom=SIZE - 1):
     """Red frame and '!' badge: this slide's data stopped updating. Hugs the slide's own area."""
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, 63, bottom], outline=RED)

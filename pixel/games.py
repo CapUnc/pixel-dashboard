@@ -134,15 +134,6 @@ def clock_label(sport, period, clock, detail):
     return f'{q} {clock}'
 
 
-def ticker_status(sport, status):
-    """Short status after a score in the ticker: Q3, P2, TOP 7, 67', HALF, OT, FINAL."""
-    if status['type']['state'] == 'post':
-        return 'FINAL'
-    label = clock_label(sport, status.get('period') or 0, status.get('displayClock', ''),
-                        status['type'].get('shortDetail', ''))
-    return label if sport in ('baseball', 'soccer') else label.split(' ')[0] if not label.startswith('END') else label
-
-
 def final_label(sport, period, detail):
     reg = REGULATION[sport]
     if sport == 'hockey' and re.search(r'\bSO\b|SHOOTOUT', (detail or '').upper()):
@@ -181,18 +172,6 @@ def current_win_prob(summary, period, clock, home_score, away_score):
 
 
 # ---------- Fetching ----------
-
-def _others(events, skip_id, sport):
-    """Other games on the same scoreboard, for the ticker: "KC 10 DEN 7 Q3"."""
-    out = []
-    for e in events:
-        if e['id'] == skip_id or e['status']['type']['state'] == 'pre':
-            continue
-        away, home = sorted(e['competitions'][0]['competitors'], key=lambda c: c['homeAway'] != 'away')
-        out.append(f"{away['team']['abbreviation']} {away.get('score', 0)} {home['team']['abbreviation']} "
-                   f"{home.get('score', 0)} {ticker_status(sport, e['status'])}")
-    return out
-
 
 def _season_span(board):
     """(first, last) game day of the league's current season from ESPN's calendar, as ISO dates."""
@@ -277,7 +256,7 @@ def fetch_game_raw(league, pick, query=''):
             board = b
             break
     events = board['events']
-    raw = {'event': event, 'summary': None, 'others': _others(events, event and event['id'], sport_of),
+    raw = {'event': event, 'summary': None,
            'season': _season_span(board)}
     if event and event['status']['type']['state'] in ('in', 'post'):  # post: leaders for the final summary
         raw['summary'] = recorder.trim_summary(_get(f"{ESPN}/{league}/summary?event={event['id']}"))
@@ -472,7 +451,7 @@ def parse_game(raw, ours, sport):
     """Everything the slides need. Our team goes on the left; in other teams' games, away is left."""
     today = datetime.now(CENTRAL).date()
     if not raw or not raw.get('event'):
-        return {'state': None, 'ticker': (raw or {}).get('others', []),
+        return {'state': None,
                 'in_season': in_season((raw or {}).get('season'), today)}
     e = raw['event']
     comp, status = e['competitions'][0], e['status']
@@ -488,7 +467,7 @@ def parse_game(raw, ours, sport):
     game = {'id': e['id'], 'sport': sport, 'league': league_of(e), 'start': e.get('date'), 'tv': tv,
             'state': status['type']['state'], 'period': status.get('period') or 0,
             'clock': status.get('displayClock', ''), 'detail': status['type'].get('shortDetail', ''),
-            'left': left, 'right': right, 'home_win': None, 'win_current': True, 'ticker': raw.get('others', []),
+            'left': left, 'right': right, 'home_win': None, 'win_current': True,
             'note': event_label(notes[0] if notes else ''), 'series': series_label((comp.get('series') or {}).get('summary')),
             'postseason': (e.get('season') or {}).get('type') == 3 or any('Playoff' in n for n in notes),
             'in_season': in_season(raw.get('season'), today)}
@@ -502,8 +481,7 @@ def parse_game(raw, ours, sport):
     # a break in play (halftime, between quarters or periods): the game steps out of the live share after a summary.
     # Baseball keeps its own between-innings view (who's due up, the line score): those breaks are two minutes.
     game['break'] = sport != 'baseball' and bool(re.match(r'(HALF|HT|END|INT)', game['label']))
-    if game['break']:
-        game['leaders'] = top_performers(raw.get('summary'), sport)
+    game['leaders'] = top_performers(raw.get('summary'), sport)  # the break summary, and basketball's live view
     sit = comp.get('situation') or {}
     if sport == 'football':
         if game['detail'].upper().startswith(('HALF', 'END')):
@@ -629,8 +607,7 @@ class FantasyGames(Feed):
             was_live = (self._prev.get(e['id']) or {}).get('state') == 'in'  # one more look after the final whistle
             if not abbrs & mine or abbrs & ours or not (state == 'in' or state == 'post' and was_live):
                 continue
-            raw = {'event': e, 'summary': recorder.trim_summary(_get(f"{ESPN}/football/nfl/summary?event={e['id']}")),
-                   'others': []}
+            raw = {'event': e, 'summary': recorder.trim_summary(_get(f"{ESPN}/football/nfl/summary?event={e['id']}"))}
             game = parse_game(raw, '', 'football')
             found = alerts.detect(self._prev.get(e['id']), game, raw, self._memory.setdefault(e['id'], {}))
             self.alerts += [dict(a, fantasy_only=True) for a in found]
@@ -813,21 +790,21 @@ def _team(abbr, score, colors, home, tid, league):
 
 def _sample(sport, league, label, left, right, **extra):
     return {'id': 'sample', 'sport': sport, 'league': league, 'state': 'in', 'period': 3, 'clock': '4:12',
-            'detail': '', 'label': label, 'home_win': None, 'win_current': True, 'ticker': [], 'over': False,
+            'detail': '', 'label': label, 'home_win': None, 'win_current': True, 'over': False,
             'postseason': False, 'in_season': True, 'note': '', 'series': '', 'left': left, 'right': right, **extra}
 
 
 SAMPLE_GAMES = {
     'wolves': _sample('basketball', 'nba', 'Q3 4:12', _team('MIN', 91, ['266092', '79bc43'], False, '16', 'nba'),
                       _team('CLE', 87, ['860038', 'bc945c'], True, '5', 'nba'), home_win=0.38,
-                      ticker=['LAL 98 DEN 101 Q4', 'BOS 110 NY 104 FINAL']),
+                      leaders=[{'label': 'PTS', 'teams': {'MIN': ('A.EDWARDS', '28'), 'CLE': ('D.MITCHELL', '24')}},
+                               {'label': 'REB', 'teams': {'MIN': ('R.GOBERT', '11'), 'CLE': ('E.MOBLEY', '9')}}]),
     'vikings': _sample('football', 'nfl', 'Q3 4:12', _team('MIN', 21, ['4f2683', 'ffc62f'], False, '16', 'nfl'),
-                       _team('GB', 17, ['204e32', 'ffb612'], True, '9', 'nfl'), home_win=0.41,
-                       ticker=['KC 10 DEN 7 Q2', 'SEA 24 LAR 21 FINAL'], possession='left', down=2, distance=7,
+                       _team('GB', 17, ['204e32', 'ffb612'], True, '9', 'nfl'), home_win=0.41, possession='left', down=2, distance=7,
                        goal=False, spot='GB 34', ball=66, red_zone=False),
     'wild': _sample('hockey', 'nhl', 'P3 8:51', _team('MIN', 3, ['154734', 'a6192e'], False, '30', 'nhl'),
                     _team('UTA', 2, ['71afe5', '090909'], True, '129764', 'nhl'),
-                    power_play={'side': 'left', 'time': '1:23'}, ticker=['TOR 4 CGY 2 P3'],
+                    power_play={'side': 'left', 'time': '1:23'},
                     last_goal={'name': 'K.KAPRIZOV', 'minute': 'P3', 'side': 'left'},
                     stats=[('SHOTS', '27', '19'), ('PP', '1/3', '0/2'), ('FACEOFFS', '28', '22'),
                            ('HITS', '18', '15'), ('BLOCKS', '12', '19'), ('GIVEAWAYS', '13', '15'), ('PIM', '4', '6')]),

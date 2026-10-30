@@ -17,7 +17,7 @@ import requests
 from . import alerts, anim, extras, factory, fantasy, household, recorder, slides, spotify
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
-from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, TICKER, W, blank, draw_scrolls, draw_ticker, place, stale_frame
+from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -73,6 +73,7 @@ def in_quiet_hours(now, settings):
 
 
 PHOTO_GAP = (3, 6)  # a photo after every 3 to 6 other slides
+SPREAD = re.compile(r'message\d*$')
 COOLDOWN = 4  # a slide (or group) shown in the last 4 waits for the end of the next shuffled pass
 
 
@@ -122,6 +123,11 @@ class Scheduler:
         cool = list(dict.fromkeys(reversed(self.recent[-COOLDOWN:])))[::-1]
         rest = [k for k in self.units if k not in cool]
         random.shuffle(rest)
+        spread = [k for k in rest if SPREAD.match(k)]  # several messages: spaced out through the pass, not in a run
+        rest = [k for k in rest if k not in spread]
+        step = len(rest) / max(1, len(spread))
+        for j in reversed(range(len(spread))):
+            rest.insert(min(len(rest), int(j * step + random.random() * step)), spread[j])
         return [n for k in rest + cool for n in self.units[k]]
 
     def _advance(self):
@@ -233,7 +239,7 @@ class Output:
         self.retry_at = 0.0
 
     def show(self, view, screen_on, brightness):
-        """view: the whole frame, scrolling text and ticker drawn in. The Pixoo's own text is no use here: its
+        """view: the whole frame, scrolling text drawn in. The Pixoo's own text is no use here: its
         smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
         ponytail: up to 4 pushes a second carries the scrolling; if the Pixoo ever chokes on that, send the motion
         as short looping animations (see play) instead."""
@@ -306,12 +312,10 @@ class Engine:
         self.scheduler = Scheduler()
         self.time_offset = timedelta()  # test mode: pretend it's another time
         self.slide, self.view, self.quiet = None, blank(), False
-        self.ticker, self.ticker_offset = '', 0
         self.lock = threading.Lock()
         self._png = None
         self._replay = None  # (feed name, recording) while test mode replays a game
         self.queue, self.overlay, self.animation = [], None, None  # alerts waiting, playing, new for the device
-        self.ticker_alerts = []  # (expires, text): low-priority alerts shown in the ticker
         self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
 
@@ -336,25 +340,12 @@ class Engine:
             self.fantasy_flips()
             self.severe_overlay()
             img = self.play_alert(img)
-            # the ticker shares the screen only with live game slides; everything else gets the full screen
-            self.ticker = self.ticker_text(TICKER[self.slide]) if self.slide in TICKER and not self.quiet \
-                and not self.overlay else ''
-            self.ticker_offset = (self.ticker_offset + 2) % (W + text_width(self.ticker) + 1) if self.ticker else 0
             scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
-            view = draw_ticker(img.copy(), self.ticker, self.ticker_offset) if self.ticker else img.copy()
+            view = img.copy()
             draw_scrolls(view, scrolls, ctx.elapsed)
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.view
-
-    def ticker_text(self, feed_key):
-        """The game's event and series, recent low-priority alerts, then the other games on the same league's scoreboard."""
-        game = self.feeds[feed_key].data
-        now = time.time()
-        self.ticker_alerts = [(t, text) for t, text in self.ticker_alerts if t > now]
-        event = [' - '.join(x for x in ((game or {}).get('note'), (game or {}).get('series')) if x)]  # WORLD SERIES G7 - TIED 3-3
-        return '  |  '.join([x for x in event if x] + [text for _, text in self.ticker_alerts]
-                            + ((game or {}).get('ticker') or []))
 
     def severe_active(self):
         return [a for a in self.feeds['nws_alerts'].data or [] if household.is_major(a) and a['id'] not in self.muted] \
@@ -420,8 +411,8 @@ class Engine:
 
     def take_alerts(self):
         """Collect new alerts from the game feeds and sort them by the spec's priorities:
-        2 Matt's fantasy players and Minnesota games (animations), 4 everything else, his opponent's players
-        included (ticker)."""
+        2 Matt's fantasy players and Minnesota games (animations); everything else (his opponent's players
+        included) is dropped, now there's no ticker."""
         now = time.time()
         for f in self.feeds.values():
             if not getattr(f, 'alerts', None):  # the game feeds, and the fantasy feed of other NFL games
@@ -433,12 +424,8 @@ class Engine:
                     continue  # from a game watched only for Matt's fantasy players (the kick after his TD isn't his)
                 if a['kind'] == 'red_zone' and a['fantasy'] != 'mine':
                     continue  # red zone alerts are for Matt's players
-                priority = 2 if a.get('mn') or a['fantasy'] == 'mine' else 4
-                if priority == 4:
-                    words = [a['team']['abbr'], a['label'], a.get('sub', ''), a.get('player', '')]
-                    self.ticker_alerts.append((now + 120, ' '.join(w for w in words if w)))
-                else:
-                    self.queue.append((priority, now, a))
+                if a.get('mn') or a['fantasy'] == 'mine':
+                    self.queue.append((2, now, a))
         self.queue = [q for q in self.queue if now - q[1] < 180 or q[2].get('test')]  # old news isn't news
         self.queue.sort(key=lambda q: (q[0], q[1]))
 

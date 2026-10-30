@@ -20,10 +20,9 @@ LO, HI = 2, 61  # drawable area inside the 2-pixel border
 
 
 def colors(alert):
-    """(our colour, other colour), split when the two teams look alike. Matt's fantasy players are teal, his
-    opponent's coral."""
-    c, other = team_colors(alert['team'], alert['other'])
-    return TEAL if alert.get('fantasy') == 'mine' else CORAL if alert.get('fantasy') == 'opp' else c, other
+    """(our colour, other colour), split when the two teams look alike. Always the real teams' colours, fantasy
+    plays included (they used to be teal and coral)."""
+    return team_colors(alert['team'], alert['other'])
 
 
 def dim(base):
@@ -130,6 +129,18 @@ def art(d, x, y, rows, jersey, flip=False, scale=1):
         for col, ch in enumerate(row[::-1] if flip else row):
             if ch != '.':
                 d.rectangle([x + col * k, y + r * k, x + col * k + k - 1, y + r * k + k - 1], fill=pal[ch])
+
+
+def toppled(img, x, y, rows, jersey, angle, flip=False):
+    """The sprite at (x, y) tipping over on its feet: angle 0 is standing, 90 flat on his face to the right (negative
+    falls to the left). A real fall, instead of swapping to a lying-down sprite, which looked like he deflated."""
+    w, h = max(map(len, rows)), len(rows)
+    side = 2 * max(w, h)
+    spr = Image.new('RGBA', (side, side))
+    art(ImageDraw.Draw(spr), side // 2 - w // 2, side // 2 - h, rows, jersey, flip)
+    spr = spr.rotate(-angle, Image.NEAREST, center=(side // 2, side // 2))
+    sink = round(w / 4 * abs(math.sin(math.radians(angle))))  # lying down, his back is the top: lift him onto the turf
+    img.paste(spr, (round(x + w / 2 - side / 2), round(y + h - side / 2 - sink)), spr)
 
 
 FB_TOP = [  # running right, ball tucked
@@ -322,11 +333,11 @@ def run_play(off, dfn, ending, label):
         u = min(1, t / 0.45)  # the ball squirts out, up and forward, and bounces
         bx = hit_x + 14 + 22 * u
         by = 44 - 18 * math.sin(u * math.pi) if t < 0.45 else 56 - 3 * abs(math.sin((t - 0.45) * 25)) * (1 - t)
-        dive = min(1, max(0, t - 0.35) / 0.35)  # the defender dives on it
+        dive = min(1, max(0, t - 0.35) / 0.3)  # the defender turns and dives on it, falling faster as he goes
         if t < 0.35:
             art(d, hit_x + 15, 32, squared, dfn, flip=True)
         else:
-            art(d, hit_x + 15 + (bx - hit_x - 26) * dive, 32 + 18 * dive, DIVE, dfn, flip=False)
+            toppled(img, hit_x + 13 - 4 * ease(dive), 32, squared, dfn, 88 * dive ** 2)  # lands on the ball
         football(d, bx, by, t * 3)
         if t < 0.25:
             impact(d, hit_x + 17, 44, t)
@@ -383,9 +394,9 @@ def pass_play(off, dfn, ending, label, flight_view=True):
             caught = t > 0.6
             if t < 0.55:  # the cornerback, a step behind, trying to keep up
                 art(d, cx, 30, no_ball + LEGS[int(t * 14 + 1) % 2], dfn)
-            else:  # his feet go out from under him as the ball arrives
-                fall = min(1, (t - 0.55) / 0.12)
-                art(d, rx - 22 + 6 * fall, 30 + 20 * fall, DIVE, dfn)
+            else:  # his feet go out from under him as the ball arrives: he goes down on his back
+                fall = min(1, (t - 0.55) / 0.15)
+                toppled(img, rx - 22 + 3 * fall, 30, no_ball + LEGS[1], dfn, -88 * fall ** 2)
             art(d, rx, 32, (FB_TOP if caught else no_ball) + LEGS[int(t * 14) % 2], off)
             if caught:
                 big(img, 4, label, YELLOW, 2)
