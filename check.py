@@ -180,6 +180,17 @@ for name, (fn, _) in SLIDES.items():
     border = [img.getpixel((x, y)) for x in range(64) for y in range(64) if min(x, y, 63 - x, 63 - y) < 2]
     assert all(p == (0, 0, 0) for p in border), name
 
+# A decided fantasy matchup stays in the live share while NFL games are on; the result shows once they end
+import copy
+decided = copy.deepcopy(fantasy_sample)
+me, opp = decided['leagues'][0]['mine']
+me['win'], opp['win'] = 1.0, 0.0
+ctx.feeds['fantasy'] = SimpleNamespace(data=decided)
+assert SLIDES['fantasy0_live'][0](ctx) and not SLIDES['fantasy0'][0](ctx)
+decided['nfl_live'] = False
+assert not SLIDES['fantasy0_live'][0](ctx) and SLIDES['fantasy0'][0](ctx)
+ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
+
 # Win chance: newest play by sequence (ESPN's list can be out of order), dropped when the feed lags the scoreboard
 from pixel.games import current_win_prob
 play = lambda i, seq, per, clk, home=118, away=121: {'id': i, 'sequenceNumber': str(seq), 'period': {'number': per},

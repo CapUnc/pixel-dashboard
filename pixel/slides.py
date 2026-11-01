@@ -896,17 +896,17 @@ def _matchup_preview(lg, me, opp):
 
 def fantasy_matchup(i, live):
     """Matt's matchup in one league: both scores, projected finals, players left, win chance.
-    The live copy joins the live share while NFL games are on; once the win chance hits 100% either way the
-    matchup is decided and becomes a result screen in the normal rotation."""
+    The live copy joins the live share while NFL games are on, decided or not; after they end, a decided matchup
+    (win chance at 100% either way) becomes a result screen in the normal rotation."""
     def slide(ctx):
         data, lg = _league(ctx, i)
         if not lg or not lg['mine']:
             return None
         me, opp = lg['mine']
-        if _decided(me) and data['week_started']:
-            return None if live else fantasy_result(ctx, lg, me, opp)
         if data['nfl_live'] != live:
             return None
+        if not live and _decided(me) and data['week_started']:
+            return fantasy_result(ctx, lg, me, opp)
         if not live and not data['week_started']:
             return _matchup_preview(lg, me, opp)
         name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = 1, 9, 18, 32, 40, 48, 56
