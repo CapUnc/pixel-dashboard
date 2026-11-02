@@ -209,9 +209,11 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <section>
       <div class="row" style="min-height:0"><h2>Device tests</h2><span class="muted" id="devRunning"></span></div>
-      <p class="muted">Start recording the Pixoo on your phone, then press the button below. It runs every test that needs filming, about 2 minutes, and ends on an END card: stop recording there. The display pauses meanwhile.</p>
-      <div class="btns"><button type="button" class="btn devRun" data-name="ALL">Run all tests for filming</button></div>
-      <details><summary class="muted" style="cursor:pointer">Single tests and last results</summary><div id="devTests"></div></details>
+      <p class="muted">Start recording the Pixoo on your phone, then press the button below. It runs the next batch of tests, about 2 minutes, and ends on an END card: stop recording there. The display pauses meanwhile.</p>
+      <div class="btns"><button type="button" class="btn devRun" data-name="ALL2">Run batch 2 for filming</button></div>
+      <details><summary class="muted" style="cursor:pointer">Batch 1, single tests and last results</summary>
+        <div class="btns"><button type="button" class="btn devRun" data-name="ALL">Run batch 1 again</button></div>
+        <div id="devTests"></div></details>
     </section>
     <section>
       <h2>Test mode</h2>

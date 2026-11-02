@@ -38,7 +38,7 @@ def serve(engine, port):
             elif path == '/frame.png':
                 self._send(200, engine.png(), 'image/png')
             elif path == '/devtest.gif':  # device test E5: the Pixoo fetches this GIF itself
-                self._send(200, devtest.gif_bytes(), 'image/gif')
+                self._send(200, devtest.gif_bytes(parse_qs(self.path.partition('?')[2]).get('name', ['E5'])[0]), 'image/gif')
             elif path == '/api/state':
                 self._send(200, engine.state())
             elif path == '/api/recordings':

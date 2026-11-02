@@ -48,7 +48,7 @@ def main():
     while True:
         if engine.device_test:  # a Phase 0 test from the console: it has the Pixoo to itself while it runs
             port = int(os.environ.get('CONSOLE_PORT', 8064))
-            entries = devtest.run_all(out, port) if engine.device_test == 'ALL' else \
+            entries = devtest.run_all(out, port, engine.device_test) if engine.device_test in devtest.BATCHES else \
                 [devtest.run(engine.device_test, out, port)]
             engine.device_results.update((e['test'], e) for e in entries)
             engine.device_test = None

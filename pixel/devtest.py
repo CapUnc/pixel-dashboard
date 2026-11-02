@@ -105,13 +105,49 @@ def lan_ip(target):
         s.close()
 
 
-def gif_bytes():
-    """E5's GIF: frames 0-4 at 100 ms, frame 5 held 1 s, 6-9 at 100 ms, to see if per-frame timing survives."""
-    frames = [numbered(i, 10, 'E5 GIF') for i in range(10)]
+GIFS = {}  # name -> GIF bytes, served at /devtest.gif?name=... for the Pixoo to fetch
+_plays = [0]
+
+
+def make_gif(frames, durations, loop=True):
+    """A GIF with an exact palette (our frames use few colours, so no dithering). loop=False writes no loop block:
+    a GIF that should play once."""
+    pal = [f.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE) for f in frames]
     buf = io.BytesIO()
-    frames[0].save(buf, 'GIF', save_all=True, append_images=frames[1:], loop=0,
-                   duration=[100] * 5 + [1000] + [100] * 4)
+    extra = {'loop': 0} if loop else {}
+    pal[0].save(buf, 'GIF', save_all=True, append_images=pal[1:], duration=durations, **extra)
     return buf.getvalue()
+
+
+def gif_bytes(name='E5'):
+    """The GIF for /devtest.gif: E5's (frames 0-4 at 100 ms, frame 5 held 1 s, 6-9 at 100 ms) unless named."""
+    if name in GIFS:
+        return GIFS[name]
+    return make_gif([numbered(i, 10, 'E5 GIF') for i in range(10)], [100] * 5 + [1000] + [100] * 4)
+
+
+def play_url(out, port, name, frames, durations, loop=True):
+    """Have the Pixoo fetch and play this GIF from the console. A fresh address every time, in case it caches."""
+    GIFS[name] = make_gif(frames, durations, loop)
+    _plays[0] += 1
+    url = f'http://{lan_ip(out.pixoo.ip_address)}:{port}/devtest.gif?name={name}&n={_plays[0]}'
+    t = time.monotonic()
+    answer = _post(out, {'Command': 'Device/PlayTFGif', 'FileType': 2, 'FileName': url}, timeout=30)
+    return {'bytes': len(GIFS[name]), 'frames': len(frames), 'request_s': round(time.monotonic() - t, 2),
+            'answer': answer.get('error_code', answer)}
+
+
+def back_to_stills(out):
+    """What E5 ended with: start the picture ids over so the next still is shown."""
+    _post(out, {'Command': 'Draw/ResetHttpGifId'})
+    out.pixoo._Pixoo__counter = 0
+
+
+def card(out, text, sub=''):
+    """A title still, after resetting ids so it shows even if a GIF is playing."""
+    back_to_stills(out)
+    out._push(title(text, sub))
+    time.sleep(1.5)
 
 
 def e5(out, port=8064):
@@ -124,8 +160,79 @@ def e5(out, port=8064):
     answer = _post(out, {'Command': 'Device/PlayTFGif', 'FileType': 2, 'FileName': url}, timeout=20)
     res = {'url': url, 'answer': answer, 'request_s': round(time.monotonic() - t, 2)}
     time.sleep(10)
-    _post(out, {'Command': 'Draw/ResetHttpGifId'})  # back to our pictures: start the ids over
+    back_to_stills(out)
+    return res
+
+
+def e8(out, port=8064):
+    """Handing back after a URL GIF (10 frames of 100 ms, looping every 1 s):
+    A1-A3 a plain still (no reset) at 0.5 s (first loop), 0.95 s (as it wraps) and 3.5 s (after loops);
+    B a still after ResetHttpGifId; C a play-once GIF: does it stop on its last frame?;
+    D another URL GIF (a one-frame STILL D) as the hand-back, then a normal still AFTER D."""
+    loop = [numbered(i, 10, 'E8 LOOP') for i in range(10)]
+    res = {}
+    for part, wait in (('A1', 0.5), ('A2', 0.95), ('A3', 3.5)):
+        card(out, part, f'STILL AT {wait} S')
+        res[part] = play_url(out, port, 'E8' + part, loop, [100] * 10)
+        time.sleep(wait)
+        t = time.monotonic()
+        out._push(title('STILL', part))  # no reset: does it take?
+        res[part]['still_push_s'] = round(time.monotonic() - t, 2)
+        time.sleep(2.5)
+    card(out, 'B', 'RESET+STILL')
+    res['B'] = play_url(out, port, 'E8B', loop, [100] * 10)
+    time.sleep(1.6)
+    _post(out, {'Command': 'Draw/ResetHttpGifId'})
     out.pixoo._Pixoo__counter = 0
+    out._push(title('STILL', 'B'))
+    time.sleep(2.5)
+    card(out, 'C', 'PLAY ONCE')
+    res['C'] = play_url(out, port, 'E8C', [numbered(i, 10, 'E8 ONCE') for i in range(10)], [100] * 10, loop=False)
+    time.sleep(4)  # stops on 9, goes blank, or loops?
+    card(out, 'D', 'GIF HANDBACK')
+    res['D'] = play_url(out, port, 'E8D', loop, [100] * 10)
+    time.sleep(1.6)
+    res['D2'] = play_url(out, port, 'E8D2', [title('STILL', 'D')], [1000])
+    time.sleep(2)
+    out._push(title('AFTER', 'D'))  # a normal still after a URL GIF, no reset
+    time.sleep(2.5)
+    return res
+
+
+def e9(out, port=8064):
+    """Size limits: 60, 120 and 240 frames at 50 ms (3, 6 and 12 s). Watch for a loading screen, the start, and
+    whether every number up to the last shows."""
+    res = {}
+    for n in (60, 120, 240):
+        card(out, f'{n} FR', 'E9 SIZE')
+        res[n] = play_url(out, port, f'E9_{n}', [numbered(i, n, f'E9 {n}FR') for i in range(n)], [50] * n)
+        time.sleep(n * 0.05 + 1.5)
+    return res
+
+
+def e10(out, port=8064):
+    """Timing: frames 0-9 at 40 ms, 10-19 at 60 ms, 20 held 3 s, 21-25 at 100 ms, once round and a bit."""
+    card(out, 'E10', 'TIMING')
+    frames = [numbered(i, 26, 'E10') for i in range(26)]
+    res = play_url(out, port, 'E10', frames, [40] * 10 + [60] * 10 + [3000] + [100] * 5)
+    time.sleep(6.5)
+    return res
+
+
+def e11(out, port=8064):
+    """Back to normal after a URL GIF: four stills a second apart, an uploaded 8-frame animation at 200 ms, then a
+    still. Everything should show as before."""
+    card(out, 'E11', 'NORMAL AFTER')
+    res = {'gif': play_url(out, port, 'E11', [numbered(i, 10, 'E11 GIF') for i in range(10)], [100] * 10)}
+    time.sleep(2)
+    back_to_stills(out)
+    for i in range(4):
+        out._push(numbered(i, 4, 'E11 STILL'))
+        time.sleep(1)
+    res['upload_s'] = _timed(lambda: out.upload(clip(8, 'E11 ANIM'), 200))
+    time.sleep(1.5)  # partway into its first loop
+    out._push(title('LAST', 'E11'))
+    time.sleep(2.5)
     return res
 
 
@@ -163,14 +270,21 @@ TESTS = {
     'E5': ('GIF from a web address', 'Film from the E5 title. Watch for a loading screen and the long frame 5.', e5),
     'E6': ('Upload time', 'No filming needed: it times uploads of 8 to 32 frames.', e6),
     'E7': ('Stills per second', 'Film both runs: are all 16 numbers seen, evenly?', e7),
+    'E8': ('Handing back after a GIF', 'Film all of it: parts A1-A3, B, C, D, each starts with a title.', e8),
+    'E9': ('GIF size limits', 'Film all three: 60, 120 and 240 frames. Watch for a loading screen.', e9),
+    'E10': ('GIF frame timing', 'Film from the E10 title: fast frames, then frame 20 held 3 s.', e10),
+    'E11': ('Back to normal after a GIF', 'Film from the E11 title: stills, an animation, then LAST.', e11),
 }
+URL_TESTS = {'E5', 'E8', 'E9', 'E10', 'E11'}  # these need the console's address for the Pixoo to fetch from
 
-FILMED = ['E1', 'E2', 'E3', 'E4', 'E5', 'E7']  # 'ALL' runs these back to back, for one video
+BATCHES = {'ALL': ['E1', 'E2', 'E3', 'E4', 'E5', 'E7'],  # batch 1, filmed 2026-11-02
+           'ALL2': ['E8', 'E9', 'E10', 'E11']}  # batch 2: GIFs from a web address
 
 
-def run_all(out, port=8064):
-    """Every test that needs filming, one after another, with an END card at the finish."""
-    entries = [run(n, out, port) for n in FILMED]
+def run_all(out, port=8064, batch='ALL'):
+    """A batch of filmed tests back to back, one video, with an END card at the finish."""
+    entries = [run(n, out, port) for n in BATCHES[batch]]
+    back_to_stills(out)
     out._push(title('END', 'STOP FILMING'))
     time.sleep(3)
     return entries
@@ -181,7 +295,7 @@ def run(name, out, port=8064):
     label, _, fn = TESTS[name]
     started = time.time()
     try:
-        result = fn(out, port) if name == 'E5' else fn(out)
+        result = fn(out, port) if name in URL_TESTS else fn(out)
     except requests.RequestException as e:
         result = {'error': str(e)}
     entry = {'test': name, 'title': label, 'at': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(started)),
