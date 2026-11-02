@@ -1010,10 +1010,13 @@ def fantasy_recap(i):
 
 
 def hoops_warnings(ctx):
-    """Basketball: starters ruled out of today's game."""
+    """Basketball: starters ruled out of today's game who have nothing counted yet this week. Under Lock-In a
+    locked starter keeps his points and an unlocked one keeps his latest game, so sitting out only costs points
+    when he has neither. Bench and IR players never matter."""
     data = ctx.feeds['hoops'].data
     return [{'name': lg['name'], 'warnings': [f"{r['name']} OUT" for r in lg['players']
-                                              if r['out'] and r['state'] == 'pre']}
+                                              if r.get('starter', True) and r['out'] and r['state'] == 'pre'
+                                              and not r.get('counted')]}
             for lg in (data or {}).get('leagues', [])]
 
 

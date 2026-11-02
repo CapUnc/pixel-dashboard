@@ -437,8 +437,9 @@ def fetch_hoops(settings, today=None):
 
         rosters = _get(f'{SLEEPER}/league/{lid}/rosters') or []
         starters = set(mine.get('starters') or [])
-        def today_rows(pids, starters):
-            """Today's line for each of these players who has a game today."""
+        def today_rows(pids, starters, week_points):
+            """Today's line for each of these players who has a game today. week_points: Sleeper's points this week
+            per player, non-zero once a game counts for him (locked, or his latest game)."""
             out_rows = []
             for pid in pids:
                 p = people.get(pid)
@@ -457,12 +458,14 @@ def fetch_hoops(settings, today=None):
                 out_rows.append({'id': pid, 'name': last, 'state': g['state'], 'clock': g.get('clock', ''),
                                  'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
                                  'proj': proj or 0.0, 'left': max(0, left), 'starter': pid in starters,
-                                 'out': p.get('injury_status') in OUT})
+                                 'out': p.get('injury_status') in OUT, 'counted': bool(week_points.get(pid))})
             return out_rows
 
         rows = today_rows(list(mine.get('starters') or []) +
-                          [x for x in mine.get('players') or [] if x not in starters], starters)
-        opp_rows = today_rows((opp or {}).get('starters') or [], set((opp or {}).get('starters') or []))
+                          [x for x in mine.get('players') or [] if x not in starters], starters,
+                          mine.get('players_points') or {})
+        opp_rows = today_rows((opp or {}).get('starters') or [], set((opp or {}).get('starters') or []),
+                              (opp or {}).get('players_points') or {})
         tonight = lambda rs: sum(r['pts'] or 0 for r in rs if r.get('starter', True) and r['state'] in ('in', 'post'))
         nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
         (my_wl, my_avg), (opp_wl, opp_avg) = record(me), record((opp or {}).get('roster_id'))

@@ -66,6 +66,8 @@ The animation code itself already uses team colours; the problem is which colour
 
 ## 3. Fantasy basketball lineup warnings
 
+**Done 2026-11-02.** Starters only; counted means Sleeper's `players_points` for him this week is non-zero. On the day it was built: CURRY OUT, and the IR players (Butler, Edwards, Sharpe) left out.
+
 The "OUT" lines come from `hoops_warnings` (`pixel/slides.py`). It lists every rostered player with a game today, starters, bench and IR alike.
 
 - **Sharpe** (IR) showed because he had a game that day.

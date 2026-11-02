@@ -466,3 +466,12 @@ _r = [{'id': 'curry'}]
 assert _S._hot_now(_r, 0) == _r and _S._hot_now(_r, 100) == _r and _S._hot_now(_r, 400) == []
 assert _S._hot_now(_r, 181 + 1800 + 1) == _r
 print('ok')
+
+# Basketball lineup warnings: only a starter ruled out who has nothing counted yet this week
+from pixel.slides import hoops_warnings
+_row = lambda name, **k: dict({'name': name, 'state': 'pre', 'out': True, 'starter': True, 'counted': False}, **k)
+_hw = SimpleNamespace(feeds={'hoops': SimpleNamespace(data={'leagues': [{'name': 'LUTHER', 'players': [
+    _row('LOCKED', counted=True),  # locked Monday: his points stay whatever happens
+    _row('SHARPE', starter=False),  # on IR (or the bench): doesn't matter
+    _row('CURRY')]}]})})  # a starter, out, nothing counted yet: this one costs points
+assert hoops_warnings(_hw)[0]['warnings'] == ['CURRY OUT'], hoops_warnings(_hw)
