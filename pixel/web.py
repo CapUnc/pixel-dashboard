@@ -10,7 +10,7 @@ from pathlib import Path
 
 from urllib.parse import parse_qs, unquote
 
-from . import extras, factory, spotify
+from . import devtest, extras, factory, spotify
 
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
@@ -27,6 +27,7 @@ def serve(engine, port):
             self.send_response(code)
             self.send_header('Content-Type', ctype)
             self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
@@ -36,6 +37,8 @@ def serve(engine, port):
                 self._send(200, CONSOLE.read_bytes(), 'text/html; charset=utf-8')
             elif path == '/frame.png':
                 self._send(200, engine.png(), 'image/png')
+            elif path == '/devtest.gif':  # device test E5: the Pixoo fetches this GIF itself
+                self._send(200, devtest.gif_bytes(), 'image/gif')
             elif path == '/api/state':
                 self._send(200, engine.state())
             elif path == '/api/recordings':

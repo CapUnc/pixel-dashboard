@@ -7,7 +7,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import extras, fantasy, feeds, games, household, spotify, web
+from . import devtest, extras, fantasy, feeds, games, household, spotify, web
 from .engine import DATA, Engine, Output, Settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +46,10 @@ def main():
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
     engine.output = out  # the console shows whether the Pixoo is answering
     while True:
+        if engine.device_test:  # a Phase 0 test from the console: it has the Pixoo to itself while it runs
+            entry = devtest.run(engine.device_test, out, int(os.environ.get('CONSOLE_PORT', 8064)))
+            engine.device_results[entry['test']] = entry
+            engine.device_test = None
         view = engine.tick()
         if engine.animation:
             until = out.play(engine.animation, (engine.overlay or {}).get('alert', {}).get('kind', ''))

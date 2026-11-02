@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, extras, factory, fantasy, household, recorder, slides, spotify
+from . import alerts, anim, devtest, extras, factory, fantasy, household, recorder, slides, spotify
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
@@ -335,6 +335,25 @@ class Output:
             log.info('pixoo picture id was %s, ours %s: lined up', theirs, ours)
             self.pixoo._Pixoo__counter = theirs
 
+    def upload(self, frames, pic_speed):
+        """Send frames to the Pixoo as one animation, PicSpeed as given; returns its picture id.
+        The Pixoo only replaces what it shows with a picture whose id is newer, so the animation takes the next id
+        from the pixoo library's own counter and leaves the counter there. (It used to reset and use id 1: every
+        picture after an alert then flashed for an instant and the animation kept looping.)
+        All frames go in one request: about 0.14 s a frame against 0.23 s one request each (measured), so the
+        Pixoo's loading screen is up for less time."""
+        url = f'http://{self.pixoo.ip_address}/post'
+        pid = self.pixoo._Pixoo__counter + 1
+        if pid >= 32:  # the library resets at 32 too
+            requests.post(url, json={'Command': 'Draw/ResetHttpGifId'}, timeout=5)
+            pid = 1
+        self.pixoo._Pixoo__counter = pid
+        requests.post(url, timeout=30, json={'Command': 'Draw/CommandList', 'CommandList': [
+            {'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i, 'PicID': pid,
+             'PicSpeed': pic_speed, 'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()}
+            for i, f in enumerate(frames)]})
+        return pid
+
     def play(self, frames, label=''):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
         as one animation, so Wi-Fi speed can't make it stutter.
@@ -346,23 +365,8 @@ class Output:
         frames = frames[::step]
         real_ms = anim.FRAME_MS * step  # how long each uploaded frame should really stay up
         try:
-            post = lambda body: requests.post(f'http://{self.pixoo.ip_address}/post', json=body, timeout=5)
-            # The Pixoo only replaces what it shows with a picture whose id is newer, so the animation takes the
-            # next id from the pixoo library's own counter and leaves the counter there. (It used to reset and use
-            # id 1: every picture after an alert then flashed for an instant and the animation kept looping.)
             started = time.monotonic()
-            pid = self.pixoo._Pixoo__counter + 1
-            if pid >= 32:  # the library resets at 32 too
-                post({'Command': 'Draw/ResetHttpGifId'})
-                pid = 1
-            self.pixoo._Pixoo__counter = pid
-            # all frames in one request: about 0.14 s a frame against 0.23 s one request each (measured), so the
-            # Pixoo's loading screen is up for less time
-            requests.post(f'http://{self.pixoo.ip_address}/post', timeout=30, json={
-                'Command': 'Draw/CommandList', 'CommandList': [
-                    {'Command': 'Draw/SendHttpGif', 'PicNum': len(frames), 'PicWidth': 64, 'PicOffset': i,
-                     'PicID': pid, 'PicSpeed': round(real_ms / DEVICE_SPEED),  # it plays faster than asked
-                     'PicData': base64.b64encode(f.convert('RGB').tobytes()).decode()} for i, f in enumerate(frames)]})
+            pid = self.upload(frames, round(real_ms / DEVICE_SPEED))  # it plays faster than asked
             # The Pixoo plays from the end of the upload at about 0.6 of the frame time it's given, then loops
             # (timing test: 19 "one-second" frames in ~11 s after the upload; every loop report fits 0.6). Take the
             # screen back just before that ends; the engine then shows the last frame as a still for TEXT_HOLD, so
@@ -397,6 +401,15 @@ class Engine:
         self.queue, self.overlay, self.animation = [], None, None  # alerts waiting, playing, new for the device
         self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
+        self.device_test = None  # a Phase 0 test the main loop should run next (the display pauses for it)
+        devtest.RESULTS = DATA / 'device_tests.jsonl'
+        self.device_results = {}  # test -> its latest result, for the console
+        try:
+            for line in devtest.RESULTS.read_text().splitlines():
+                entry = json.loads(line)
+                self.device_results[entry['test']] = entry
+        except (OSError, ValueError):
+            pass
 
     def now(self):
         return datetime.now(TZ) + self.time_offset
@@ -572,12 +585,22 @@ class Engine:
             self.snooze_until > self.now() else None,
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
+            'device_tests': [{'name': k, 'title': t, 'how': how, 'last': self.device_results.get(k)}
+                             for k, (t, how, _) in devtest.TESTS.items()],
+            'device_test_running': self.device_test,
             'pixoo': {'down_since': getattr(getattr(self, 'output', None), 'down_since', None),
                       'error': getattr(getattr(self, 'output', None), 'error', '')},
         }
 
     def action(self, body):
         do, s = body.get('do'), self.scheduler
+        if do == 'device_test':
+            if body.get('name') not in devtest.TESTS:
+                raise ValueError('no such device test')
+            if getattr(getattr(self, 'output', None), 'simulated', True):
+                raise ValueError('device tests need the real Pixoo (PIXOO_IP)')
+            self.device_test = body['name']
+            return
         if do == 'restart':  # the console's Restart: answer first, then start over
             threading.Timer(0.5, restart_process).start()
             return
