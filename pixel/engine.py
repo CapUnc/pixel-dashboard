@@ -4,7 +4,10 @@ import io
 import json
 import logging
 import random
+import os
 import re
+import subprocess
+import sys
 import threading
 import time
 from datetime import datetime, timedelta
@@ -225,6 +228,32 @@ DEVICE_SPEED = 0.6  # measured: the Pixoo plays each frame in about 0.6 of the t
 TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
 
 
+def restart_process():
+    """Start the service over in place, same command and settings: what a manual reset does. Under launchd the
+    process keeps its id, so launchd just sees it carry on."""
+    log.warning('restarting the display service')
+    logging.shutdown()
+    os.chdir(DATA.parent)
+    os.execv(sys.executable, [sys.executable, '-m', 'pixel'])
+
+
+PROBE = """import json, sys, urllib.request
+r = urllib.request.urlopen(urllib.request.Request(f'http://{sys.argv[1]}/post', method='POST',
+                                                  data=b'{"Command": "Draw/GetHttpGifId"}'), timeout=5)
+sys.exit(0 if json.load(r).get('error_code') == 0 else 1)"""
+HEAL_AFTER = 120  # seconds of failed pushes before checking whether it's the Pixoo or just this process
+RESTART_AFTER = 600  # down this long, restart anyway (cheap, and a probe from a cut-off process can be cut off too)
+
+
+def pixoo_answers(ip):
+    """Asks the Pixoo from a brand-new process. macOS sometimes cuts a long-running process off from the local
+    network ('No route to host') while everything else still reaches the Pixoo; only a restart fixes that."""
+    try:
+        return subprocess.run([sys.executable, '-I', '-c', PROBE, ip], capture_output=True, timeout=15).returncode == 0
+    except subprocess.SubprocessError:
+        return False
+
+
 class Output:
     """Simulator window when PIXOO_IP is unset; the real device when it is. Nothing else changes."""
 
@@ -233,11 +262,19 @@ class Output:
         from pixoo import Pixoo, SimulatorConfiguration
         pixoo_module.requests = _TimeoutRequests
         self.simulated = not ip
-        self.pixoo = Pixoo(ip or '127.0.0.1', simulated=self.simulated,
-                           simulation_config=SimulatorConfiguration(6))
+        while True:  # the library asks the Pixoo for its picture id on the way in, so it has to be there
+            try:
+                self.pixoo = Pixoo(ip or '127.0.0.1', simulated=self.simulated,
+                                   simulation_config=SimulatorConfiguration(6))
+                break
+            except requests.RequestException as e:
+                log.warning('pixoo not answering at start-up, trying again in 30 s: %s', e)
+                time.sleep(30)
         self.last_bytes = self.last_push = None
         self.brightness = self.screen_on = None
         self.retry_at = 0.0
+        self.down_since, self.error = None, ''  # when pushes started failing, and why (for the console)
+        self.probed_at = self.synced_at = 0.0
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text drawn in. The Pixoo's own text is no use here: its
@@ -257,14 +294,48 @@ class Output:
             if self.simulated:  # push every tick so the Tk window stays responsive
                 self._push(view if screen_on else blank())
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
+                self._sync_id()
                 self._push(view)
                 self.last_bytes, self.last_push = raw, time.monotonic()
+            if self.down_since:
+                log.info('pixoo back after %.0f s', time.time() - self.down_since)
+                self.down_since, self.error = None, ''
         except requests.RequestException as e:
             log.warning('pixoo push failed, trying again in 30 s: %s', e)
             self.screen_on = self.brightness = self.last_bytes = None  # resend all on reconnect
+            self.synced_at = 0.0  # and check the picture id first
             self.retry_at = time.monotonic() + 30
+            why = re.search(r'\[Errno \d+\] ([^"\')]+)|(timed out)|(reset by peer)', str(e))
+            self.down_since, self.error = self.down_since or time.time(), next(filter(None, why.groups())) if why else type(e).__name__
+            self._heal()
 
-    def play(self, frames):
+    def _heal(self):
+        """Failing for a while: if a fresh process can reach the Pixoo, this one is cut off, so restart."""
+        if time.time() - self.down_since < HEAL_AFTER or time.monotonic() - self.probed_at < HEAL_AFTER:
+            return
+        self.probed_at = time.monotonic()
+        if pixoo_answers(self.pixoo.ip_address):
+            log.warning('pixoo answers a fresh process but not this one (%s)', self.error)
+            restart_process()
+        if time.time() - self.down_since >= RESTART_AFTER:
+            log.warning('pixoo not answering for %.0f min (%s)', (time.time() - self.down_since) / 60, self.error)
+            restart_process()
+        log.info('pixoo not answering a fresh process either: off or off the network, still trying')
+
+    def _sync_id(self):
+        """Once a minute, line our picture id up with the Pixoo's. It only shows a picture whose id is newer than
+        the last, so if its id ever gets ahead of ours it ignores every picture and the board looks frozen."""
+        if time.monotonic() - self.synced_at < 60:
+            return
+        self.synced_at = time.monotonic()
+        theirs = requests.post(f'http://{self.pixoo.ip_address}/post', json={'Command': 'Draw/GetHttpGifId'},
+                               timeout=5).json().get('PicId')
+        ours = self.pixoo._Pixoo__counter
+        if isinstance(theirs, int) and theirs != ours:
+            log.info('pixoo picture id was %s, ours %s: lined up', theirs, ours)
+            self.pixoo._Pixoo__counter = theirs
+
+    def play(self, frames, label=''):
         """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
         as one animation, so Wi-Fi speed can't make it stutter.
         Long alerts go out thinned (every few frames) to stay within DEVICE_MAX_FRAMES."""
@@ -279,6 +350,7 @@ class Output:
             # The Pixoo only replaces what it shows with a picture whose id is newer, so the animation takes the
             # next id from the pixoo library's own counter and leaves the counter there. (It used to reset and use
             # id 1: every picture after an alert then flashed for an instant and the animation kept looping.)
+            started = time.monotonic()
             pid = self.pixoo._Pixoo__counter + 1
             if pid >= 32:  # the library resets at 32 too
                 post({'Command': 'Draw/ResetHttpGifId'})
@@ -297,9 +369,12 @@ class Output:
             # an early hand-back only trims the end of the closing text, never replays the start.
             done = time.monotonic() + len(frames) * real_ms / 1000 - 0.6  # a little early: the still covers it
             self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
+            log.info('alert %s: %d frames at %d ms, upload %.1f s, picture id %d, hand back in %.1f s',
+                     label or '?', len(frames), real_ms, time.monotonic() - started, pid, done - time.monotonic())
             return done  # the engine holds the last frame (pushed as a still) from here
         except requests.RequestException as e:
             log.warning('pixoo animation failed: %s', e)
+            self.synced_at = 0.0  # a half-sent animation can leave the Pixoo's id anywhere: check before the next picture
 
     def _push(self, img):
         self.pixoo.draw_image(img)
@@ -497,10 +572,15 @@ class Engine:
             self.snooze_until > self.now() else None,
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
+            'pixoo': {'down_since': getattr(getattr(self, 'output', None), 'down_since', None),
+                      'error': getattr(getattr(self, 'output', None), 'error', '')},
         }
 
     def action(self, body):
         do, s = body.get('do'), self.scheduler
+        if do == 'restart':  # the console's Restart: answer first, then start over
+            threading.Timer(0.5, restart_process).start()
+            return
         if do == 'find_leagues':  # network first, outside the lock, so the display keeps ticking
             username = str(body.get('username', '')).strip()
             if not re.fullmatch(r'[A-Za-z0-9_]{2,40}', username):

@@ -1,6 +1,8 @@
 """Run with: uv run python -m pixel   (set PIXOO_IP to drive the real display instead of the simulator)"""
 import logging
 import os
+import subprocess
+import sys
 import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -23,6 +25,9 @@ def load_env():
 
 def main():
     load_env()
+    if sys.platform == 'darwin' and not os.environ.get('PIXEL_AWAKE'):  # once: a restart keeps the process id
+        os.environ['PIXEL_AWAKE'] = '1'  # keep the Mac from idle-sleeping while the display runs (ends with it)
+        subprocess.Popen(['/usr/bin/caffeinate', '-i', '-w', str(os.getpid())])
     (DATA / 'logs').mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s',
                         handlers=[logging.StreamHandler(),
@@ -39,10 +44,11 @@ def main():
     engine = Engine(all_feeds, settings, store)
     web.serve(engine, int(os.environ.get('CONSOLE_PORT', 8064)))
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
+    engine.output = out  # the console shows whether the Pixoo is answering
     while True:
         view = engine.tick()
         if engine.animation:
-            until = out.play(engine.animation)
+            until = out.play(engine.animation, (engine.overlay or {}).get('alert', {}).get('kind', ''))
             if until and engine.overlay:
                 engine.overlay['until'] = until
             engine.animation = None

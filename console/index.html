@@ -56,6 +56,11 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Home -->
   <div data-tab="home" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Home</h1></div>
+    <section id="pixooDown" style="display:none;border-color:#FF3232">
+      <h2>Pixoo not responding</h2>
+      <p class="muted" id="pixooDownText"></p>
+      <div class="btns"><button type="button" class="btn restart">Restart display service</button></div>
+    </section>
     <section>
       <div class="row" style="min-height:0"><h2>Live view</h2><span class="live" id="liveTag"><span class="dot"></span>Mirroring the display</span></div>
       <div class="led" role="img" aria-label="Live view of the display"><img id="frame" src="/frame.png" alt=""></div>
@@ -63,6 +68,7 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="btns">
         <button type="button" class="btn" id="pin">Pin this slide</button>
         <button type="button" class="btn" id="skip">Skip</button>
+        <button type="button" class="btn restart">Restart</button>
       </div>
     </section>
     <section>
@@ -276,8 +282,12 @@ function render() {
   $('#caption').textContent = s.quiet ? 'Quiet hours: screen off' : (nameOf(s.slide || '') || '') + (s.forced ? ' (test mode)' : s.pinned ? ' (pinned)' : '');
   $('#pin').textContent = s.pinned ? 'Unpin' : 'Pin this slide';
   $('#pin').classList.toggle('on', s.pinned);
-  $('#liveTag').classList.toggle('amber', !cfg.display_on);
-  $('#liveTag').lastChild.textContent = cfg.display_on ? 'Mirroring the display' : 'Display is off';
+  const down = s.pixoo && s.pixoo.down_since;  // the board isn't getting pictures: this view isn't what it shows
+  $('#pixooDown').style.display = down ? '' : 'none';
+  if (down) $('#pixooDownText').textContent = `The board hasn't taken a picture for ${ago(down)} (since ${new Date(down * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}). `
+    + `The service restarts itself within 10 minutes; Restart does it now. ${s.pixoo.error ? '(' + s.pixoo.error + ')' : ''}`;
+  $('#liveTag').classList.toggle('amber', !cfg.display_on || !!down);
+  $('#liveTag').lastChild.textContent = down ? 'Board not updating' : cfg.display_on ? 'Mirroring the display' : 'Display is off';
   for (const id of ['brightness', 'live_share', 'seconds_per_slide', 'big_beat', 'quiet_off', 'quiet_on']) {
     if (document.activeElement !== $('#' + id)) $('#' + id).value = cfg[id];
   }
@@ -324,6 +334,9 @@ function render() {
 
 $('#pin').onclick = () => act({do: state.pinned ? 'unpin' : 'pin'});
 $('#skip').onclick = () => act({do: 'skip'});
+document.querySelectorAll('.restart').forEach(b => b.onclick = () => {
+  if (confirm('Restart the display service? The board goes dark for a few seconds.')) act({do: 'restart'});
+});
 $('#showBtn').onclick = () => act({do: 'show', slide: $('#showSlide').value});
 $('#rotateBtn').onclick = () => act({do: 'rotate'});
 $('#timeBtn').onclick = () => $('#fakeTime').value && act({do: 'set_time', time: $('#fakeTime').value});

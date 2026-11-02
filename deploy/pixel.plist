@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The display service on the Mac: starts at login, restarts if it stops (it keeps the Mac awake itself).
+     Python is the program here so macOS asks once for Local Network access for it (Privacy & Security >
+     Local Network); without that every push to the Pixoo fails with 'No route to host'. Install: cp deploy/pixel.plist ~/Library/LaunchAgents/local.pixel-dashboard.plist
+     then: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.pixel-dashboard.plist
+     Restart by hand: launchctl kickstart -k gui/$(id -u)/local.pixel-dashboard -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.pixel-dashboard</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/Sather/Pixel Dashboard/.venv/bin/python</string><string>-m</string><string>pixel</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/Sather/Pixel Dashboard</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>/Users/Sather/Pixel Dashboard/data/logs/launchd.out</string>
+  <key>StandardErrorPath</key><string>/Users/Sather/Pixel Dashboard/data/logs/launchd.out</string>
+</dict>
+</plist>
