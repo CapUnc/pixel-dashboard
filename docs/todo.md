@@ -101,6 +101,8 @@ It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall a
 
 ## 5. How alerts should work, starting fresh (decide before 2d)
 
+**Planned in detail:** [alert-design-plan.md](alert-design-plan.md) (waiting for Matt's OK and decisions D1–D6).
+
 What the Pixoo does well is play a short animation smoothly once it has it. What it does badly:
 
 - It shows its loading screen while frames upload (about 0.14 s a frame).
