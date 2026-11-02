@@ -52,3 +52,67 @@ What it shows:
   - Going above 16 frames risks long, unpredictable waits.
   - So D4 (16 frames) holds, and card-only alerts matter more: they skip all of this.
 - **Check with E4:** does the loading screen cover the whole upload, overhead included?
+
+### Filmed run, 2026-11-02 16:34 (IMG_9606, 120 fps slow motion, 140.8 s, handheld)
+
+Each video frame is 8.3 ms. Pixoo frame changes were found by differencing every video frame, and the key windows checked by eye on 10–20 fps contact sheets.
+
+**E1 Playback speed: it plays at exactly the PicSpeed it's given.** The 0.6 factor in the code is wrong.
+
+| PicSpeed | Measured ms a frame (median of 26–59 frame changes) |
+|---|---|
+| 100 | 100 |
+| 150 | 158 |
+| 200 | 200 |
+| 300 | 300 |
+| 500 | 500 |
+
+So alerts have been asking for 1/0.6 ≈ 1.7× longer frames than meant, playing slower than designed and running past the hand-back.
+
+**E2 / E4 Loading screen: only at the end of an upload, about 0.3–0.5 s.**
+
+- **During the upload:** the previous picture stays up. A playing animation even carries on at first, then freezes on its current frame.
+- **E4** (30 frames, 6.5 s request): the title showed until 97.5 s, then the hourglass until 98.0 s, then frame 0.
+- **E1 PS100:** the hourglass for about 0.35 s. **E2** and **E3:** about 0.3 s.
+
+**E3 / still cutting in: not reliable.**
+
+- **Cuts in cleanly:** pushed during a clip's first loop (E3), the still replaced it at once, at frame 3.
+- **Doesn't take:** pushed just as an animation wrapped from its last frame back to 0, or once it had looped a few times (the E1 → PS150 title at 8.5 s, the E2 title at 64.1 s, the E5 title at 107.1 s), it flashed for one frame and the animation kept playing.
+  - **At 8.5 s:** the still only appeared after another full loop (9.95 s).
+  - **At 64.1 s:** it never appeared, because the next upload began first.
+- A garbled frame (coloured horizontal lines) appeared once at 8.70 s, right after such a flash.
+- **This is the replay bug.** The hand-back picture at the end of an alert can be swallowed while the GIF loops on.
+
+**E5 GIF from a web address (`Device/PlayTFGif`, FileType 2, served by the console): works, and it's better in every way.**
+
+- **Fast:** the request takes 0.18 s, and the GIF is playing 0.5 s after the command.
+- **No loading screen at all.**
+- **Per-frame timing works:** frames 0–4 at 100 ms, frame 5 held exactly 1.0 s, then 6–9 at 100 ms; the loop is 1.9 s, as authored.
+- **It replaced a looping uploaded animation at once**, where stills had failed.
+- **Dithering:** the GIF's colour table showed slight dithering on the solid bar (Pillow's palette). Using an exact palette should fix it.
+- **Back to stills:** after `Draw/ResetHttpGifId`, the next still (the E7 title) showed normally.
+
+**E6** is above (upload time). Uploads are no longer needed if E5's approach is used.
+
+**E7 Stills per second: about 3–4 a second at best, unevenly.**
+
+- **4 a second:** changes came 1.0, 0.9, 0.55, 0.25, 0.25, 0.3, 0.3 s apart. The first pushes were slow (logged 0.69–0.95 s each), the later ones about 0.25–0.3 s.
+- **6 a second:** couldn't keep up (logged pushes up to 1.34 s).
+- **So** streaming a card as stills would stutter.
+
+## What this changes in the plan
+
+The two-part design (an uploaded clip, then a card streamed as stills) rested on uploads and stills. E5 beats both, so each alert should become **one GIF served from the Mac and played with PlayTFGif**.
+
+- **No loading screen**, and it starts in about 0.5 s.
+- **Holds cost nothing.** Every frame has its own duration, so beats and the card can be part of the GIF.
+- **Smooth:** real 10–20 frames a second wherever we want it, nothing cut out.
+- **Clean start:** it replaces whatever is showing at once.
+
+To check before relying on it (a second filmed batch):
+
+- **E8, hand-back:** after a URL GIF, does a still (with or without `ResetHttpGifId`) replace it at once, every time? What does the GIF's own loop count do: does a GIF marked "play once" stop on its last frame?
+- **E9, limits:** the largest GIF it plays (60, 120 and 240 frames; file size), the time to start, and whether a large one shows a loading screen.
+- **E10, timing:** frame durations of 40 and 60 ms (is 20 frames a second possible?), and whether long holds (3–4 s) are kept.
+- **E11, back to normal:** after a URL GIF, do normal stills and uploaded animations behave as before (ids, flashes)?
