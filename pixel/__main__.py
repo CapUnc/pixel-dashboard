@@ -47,8 +47,10 @@ def main():
     engine.output = out  # the console shows whether the Pixoo is answering
     while True:
         if engine.device_test:  # a Phase 0 test from the console: it has the Pixoo to itself while it runs
-            entry = devtest.run(engine.device_test, out, int(os.environ.get('CONSOLE_PORT', 8064)))
-            engine.device_results[entry['test']] = entry
+            port = int(os.environ.get('CONSOLE_PORT', 8064))
+            entries = devtest.run_all(out, port) if engine.device_test == 'ALL' else \
+                [devtest.run(engine.device_test, out, port)]
+            engine.device_results.update((e['test'], e) for e in entries)
             engine.device_test = None
         view = engine.tick()
         if engine.animation:

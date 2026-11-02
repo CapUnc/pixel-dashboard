@@ -595,7 +595,7 @@ class Engine:
     def action(self, body):
         do, s = body.get('do'), self.scheduler
         if do == 'device_test':
-            if body.get('name') not in devtest.TESTS:
+            if body.get('name') not in devtest.TESTS and body.get('name') != 'ALL':
                 raise ValueError('no such device test')
             if getattr(getattr(self, 'output', None), 'simulated', True):
                 raise ValueError('device tests need the real Pixoo (PIXOO_IP)')

@@ -165,6 +165,16 @@ TESTS = {
     'E7': ('Stills per second', 'Film both runs: are all 16 numbers seen, evenly?', e7),
 }
 
+FILMED = ['E1', 'E2', 'E3', 'E4', 'E5', 'E7']  # 'ALL' runs these back to back, for one video
+
+
+def run_all(out, port=8064):
+    """Every test that needs filming, one after another, with an END card at the finish."""
+    entries = [run(n, out, port) for n in FILMED]
+    out._push(title('END', 'STOP FILMING'))
+    time.sleep(3)
+    return entries
+
 
 def run(name, out, port=8064):
     """Run one test on the Pixoo (the caller pauses the display) and record the result."""

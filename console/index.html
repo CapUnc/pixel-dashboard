@@ -209,8 +209,9 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <section>
       <div class="row" style="min-height:0"><h2>Device tests</h2><span class="muted" id="devRunning"></span></div>
-      <p class="muted">Measurements for the new alert design. Film the Pixoo with your phone (slow motion if it has it), then press Run. The display pauses while a test runs.</p>
-      <div id="devTests"></div>
+      <p class="muted">Start recording the Pixoo on your phone, then press the button below. It runs every test that needs filming, about 2 minutes, and ends on an END card: stop recording there. The display pauses meanwhile.</p>
+      <div class="btns"><button type="button" class="btn devRun" data-name="ALL">Run all tests for filming</button></div>
+      <details><summary class="muted" style="cursor:pointer">Single tests and last results</summary><div id="devTests"></div></details>
     </section>
     <section>
       <h2>Test mode</h2>
@@ -293,7 +294,10 @@ function render() {
       <div style="flex:1"><b>${esc(t.name)} ${esc(t.title)}</b><div class="muted">${esc(t.how)}</div>
       ${t.last ? `<div class="muted" style="font-size:12px;word-break:break-all">Last run ${esc(t.last.at)}: ${esc(JSON.stringify(t.last.result))}</div>` : ''}</div>
       <button type="button" class="btn devRun" data-name="${esc(t.name)}" style="flex:0;padding:10px 16px" ${s.device_test_running ? 'disabled' : ''}>Run</button></div>`).join('');
-    document.querySelectorAll('.devRun').forEach(b => b.onclick = () => act({do: 'device_test', name: b.dataset.name}));
+    document.querySelectorAll('.devRun').forEach(b => {
+      b.disabled = !!s.device_test_running;
+      b.onclick = () => act({do: 'device_test', name: b.dataset.name});
+    });
   }
   const down = s.pixoo && s.pixoo.down_since;  // the board isn't getting pictures: this view isn't what it shows
   $('#pixooDown').style.display = down ? '' : 'none';
