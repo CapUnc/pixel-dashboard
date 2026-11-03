@@ -81,6 +81,9 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
     - drop today's landing and the "left behind on the turf" frames
     - after the hit, he flies up and to the right, spinning (rotated as in the new falls), and is past the top-right corner within about 0.5 s
     - the runner finishes alone into the end zone
+  - **Field goals, extra points and blocked kicks:** the ball should stand up and down, the way a kicked ball looks from behind, not sideways like a pass. It's in the Phase 2 storyboard. How:
+    - a `kicked_ball()` drawn as a tall ellipse (about 4 × 7 px close up, shrinking as it flies away) with a short lace, used by `kick()` and `blocked_kick()` instead of the pass ball
+    - mocked up 2026-11-02 two ways, exactly upright (as asked, the default) or also tumbling end over end (it goes nearly round when an end points at us); Matt picks at the Phase 2 review
 - **Next:** Matt's sign-off on Phase 1, then Phase 2 (football).
 
 ### 5a. Overnight test of option (b): every picture as a GIF (running since 2026-11-02 21:21)

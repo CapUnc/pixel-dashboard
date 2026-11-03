@@ -124,9 +124,9 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 | Rushing TD, 2-pt | runner lowers his shoulder into a squared-up defender (impact burst, a shake); the defender is launched up and back, spinning, and **leaves the screen past the top-right corner without landing** (Matt, 2026-11-02: he liked the shove, but shouldn't be seen on the ground); the runner carries on alone across the line | TOUCHDOWN or 2-PT GOOD |
 | Kick or punt return TD | returner cuts past the kicker, open field, end zone | TOUCHDOWN |
 | Pick six | cornerback jumps the route, catches it, turns the other way (the right end zone) | PICK SIX |
-| Field goal or extra point good | ball end over end, splits the uprights, uprights flash | GOOD! |
-| Field goal no good | same kick, the miss shaped by the reason (wide left or right, short, upright, crossbar) | NO GOOD + reason |
-| Blocked kick | hand up, the ball deflects | BLOCKED! |
+| Field goal or extra point good | the ball, **standing up and down** as a kicked ball does from behind (not lying sideways like a pass; Matt 2026-11-02), splits the uprights; the uprights flash | GOOD! |
+| Field goal no good | same kick and upright ball, the miss shaped by the reason (wide left or right, short, upright, crossbar) | NO GOOD + reason |
+| Blocked kick | hand up, the (upright) ball deflects | BLOCKED! |
 | Safety | carrier wrapped up in his own end zone | SAFETY |
 | Turnover (INT or fumble) | ball picked off or popped loose, the defense recovers | INTERCEPTION or FUMBLE |
 | Big play, red zone | card only | BIG PLAY / RED ZONE |
