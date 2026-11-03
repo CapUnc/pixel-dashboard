@@ -7,4 +7,3 @@ Things deliberately left out to get a working display first. None are scheduled.
 - **MLS top-5 flags**: ESPN has no MLS leader list.
 - **Boost**: the spec's 2-hour extra screen time for one team or league.
 - **AI-drawn message pictures**: messages take none, an icon, or an approved asset for now.
-- **Gemini athletes in the alerts**: alerts use simple code-drawn figures; the parked base athletes (Tecmo style) would replace them. See docs/base_*-tecmo.png.

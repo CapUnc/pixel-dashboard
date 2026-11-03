@@ -1,231 +1,188 @@
 # New alert design: plan (group 5)
 
-Status: **plan, waiting for Matt's OK.** Nothing here is built yet. Groups 2 (colours, replay) and 4 (shootout art) slot into
-it; see "How groups 2 and 4 fit" near the end.
+Status, 2026-11-02:
 
-## 1. What we're designing around
+- **Device tests (Phase 0):** both rounds done. The full results are in [device-notes.md](device-notes.md).
+- **What changed because of them:** an earlier draft planned an uploaded clip followed by a card streamed as stills. The tests showed something better, so each alert is now **one GIF played from the Mac**.
+- **Waiting on Matt:**
+  - **D7:** the HOT flash.
+  - **OK on the revised D3/D4:** frame speed and length, now that the 16-frame limit is gone.
 
-**Facts already measured on this Pixoo:**
+Groups 2 (colours) and 4 (shootout art) slot into Phases 1 and 3.
 
-| Fact | Number | Source |
-|---|---|---|
-| Upload, frames in one request | ~0.14 s a frame | Oct 29 test, 10 and 30 frames |
-| Upload, one request per frame | ~0.23 s a frame | Oct 29 test |
-| Loading screen | the whole upload, then the animation starts | what Matt sees |
-| Playback speed | about 0.6 of the `PicSpeed` it's given | measured at 1000 ms only |
-| Frames it keeps | about 60; past that it loses the end and loops the start | the pick-six bug |
-| After the end | loops forever until a newer picture arrives | every alert |
-| Stills (single pictures) | no loading screen, ~0.23 s each, so about 4 a second | slides and scrolling text |
+## 1. What the Pixoo does (measured)
 
-**Today's alerts:** 40–120 frames at 75 ms each (3–9 s), cut down to ≤30 for the device by keeping every 3rd or 4th frame.
-
-- **Holds are wasted upload.** About 30–50 of each long alert's frames are holds: `beat()` is 14 identical frames, and there are 2–3 per alert. Every hold frame costs 0.14 s of loading screen and shows nothing new.
-- **Thinning makes it choppy.** After the cut, a frame is up for 225–300 ms, about 3–4 a second.
-- **The hand-back depends on a guess.** Handing the screen back depends on the 0.6 factor, which was only measured at 1000 ms. Alerts now play at 300–500, which is probably why the Chargers TD replayed.
+| | GIF played from the Mac (`Device/PlayTFGif`) | Uploaded animation (`SendHttpGif`) | Stills |
+|---|---|---|---|
+| Loading screen | **none** | 0.3–0.5 s hourglass at the end of the upload | none |
+| Start after the command | **~0.1–0.2 s** for ≤20 KB; 0.4 s at 22 KB (120 frames); 1.1 s at 45 KB (240) | 2.5–12 s upload first | ~0.25–1 s |
+| Frame timing | per frame, **40 ms to 1 s**; longer frames are cut to ~1 s | one speed for all frames, exactly as given | about 3–4 a second at best, uneven |
+| Size | 240 frames played fully | ~60 frames, then it loses the end | n/a |
+| Looping | always loops (ignores "play once") | always loops | n/a |
+| A still sent on top | **always takes over at once** (tested early, at the wrap, after loops) | sometimes only flashes and the animation carries on (**the replay bug**) | n/a |
+| Entering it | a **25–75 ms red "HOT" heart** when switching from stills; none from GIF to GIF | n/a | n/a |
 
 ## 2. The design
 
-Each alert becomes two parts.
+**One alert is one GIF**, rendered by `anim`, served by the console at `/alert.gif?n=<id>` and played with `PlayTFGif`. A new address every time, in case the Pixoo caches.
 
-1. **Action clip.** A short animation uploaded to the Pixoo:
-   - **Length:** 12–16 frames at a steady 100 ms (10 a second), so 1.2–1.6 s of real motion.
-   - **Content:** only the decisive moment, such as the catch, the puck crossing the line, or the ball leaving the park.
-   - **No holds inside it.** The clip ends on the key frame, then repeats that frame 3 times as a cushion.
-   - **Loading screen:** about 16 × 0.14 ≈ 2.2 s, roughly half of today's.
-2. **Card.** Sent as stills, so there's no loading screen and no looping:
-   - **What it is:** a cycle of 2–4 hand-designed pictures streamed at 4 a second for 4 s (Matt's choice, D1).
-   - **On it:** the label (TOUCHDOWN, GOAL, NO GOOD), who did it, the detail (41 YD PASS) and the score.
-   - **Movement:** the label flashing between two shades, sparkles, a goal lamp turning. At 4 a second a 2–4 picture cycle looks intentional, not choppy.
-   - **When it ends:** we decide exactly when, with no guessing about the device.
+1. **Action:** the decisive moment at 50–100 ms a frame (10–20 frames a second), only as many frames as the motion needs.
+2. **Beat:** the key moment held, such as the puck in the net or the catch made. One frame up to 1 s; a longer hold repeats it.
+3. **Card:** label, who did it, the detail and the score, as a 2–4 picture cycle repeated to fill 4 s (D1). The label flashes, and sparkles or a lamp move.
 
-**Why this fixes each problem:**
+**Hand-back:**
 
-- **Loading:** half as long for clip alerts, and none at all for card-only alerts.
-- **Smoothness:** clips play every frame at 10 a second instead of 3–4 thinned ones.
-- **Replays:**
-  - **Small timing slips:** the screen is handed back at the start of the cushion. A slip of up to ~0.3 s lands on the same held frame, so it's invisible.
-  - **Big slips are gone:** the long hold that used to sit inside the GIF is now the card, which we drive ourselves.
-- **Upload fails:** the card plays on its own, so you always see who scored.
+- **Why it's needed:** the GIF would loop forever, so we end it.
+- **How:** its length is known exactly (timing is kept), so as the last card frame ends, the engine sends the slide as a normal still, which the tests showed always takes over.
+- **Retired:** `TEXT_HOLD`, `DEVICE_SPEED`, frame thinning and uploads for alerts.
 
-**Card-only alerts** (no clip, so no loading at all): red zone, big play, yellow card, close game late, milestone, big run and fantasy lead change. These are signals more than plays. The full list is in section 5 and is Matt's choice (D2).
+**Budget:**
 
-## 3. Phase 0: device experiments first (about 1 hour, needs Matt with a phone)
+- **Size:** keep each alert under about 120 frames and 25 KB, so it starts in about 0.4 s or less.
+- **Length:** most alerts run 6–9 s in total (action and beat 2–4 s, card 4 s).
 
-Everything above leans on numbers we only know roughly. Before building anything, we measure them.
+**Fallbacks:**
 
-**How it works:**
+- **The command fails:** push the card's first picture as a still, so you always see who scored.
+- **The Mac's address can't be worked out:** fall back the same way and log it.
 
-- **The test animations:** each has a big frame number, a moving bar and a corner flash on frame 0. Matt films the Pixoo with his phone's slow-motion camera.
-- **Starting a test:** a console button, "Device test N", starts each one, so nobody needs a terminal.
-- **Recording results:** they go into `docs/device-notes.md`.
+**Console:** the live view plays the same frames by their durations, so it matches the board.
 
-**The tests:**
+### D7: the HOT flash (Matt's call)
 
-| # | Question | Test | Decides |
-|---|---|---|---|
-| E1 | The real playback speed at each `PicSpeed` | 16 numbered frames at `PicSpeed` 100, 150, 200, 300 and 500; count frames per second in the video | A calibration table that replaces the single 0.6 factor; whether 100 ms clips are possible |
-| E2 | When playback starts | Log when the upload request returns and compare with the first frame in the video | Hand-back timing |
-| E3 | Whether a still replaces a playing clip at once | Push a still partway through a clip | Whether the cushion hand-back is clean |
-| E4 | Whether the loading screen appears at the first frame or later | Watch a 30-frame upload | Whether anything can hide the loading screen |
-| E5 | Whether the Pixoo can play a GIF from a web address | `Device/PlayTFGif` with a GIF served by the Mac | If yes, and there's no loading screen or per-frame timing works, this could replace uploads entirely, a bigger win |
-| E6 | Upload time against frame count | 8, 16 and 24 frames in one request | The clip length budget |
-| E7 | Can stills keep up at 4 a second for 4 s | Stream 16 stills; any dropped? | Card frame rate |
+Entering GIF mode from normal stills shows the Pixoo's own red heart for about 50 ms, once per alert.
 
-**Exit:** the numbers are recorded, and the plan's figures (100 ms, 16 frames, 4 a second, the cushion size) are confirmed or changed.
+| Option | What you'd see | Work |
+|---|---|---|
+| (a) **Accept it** | a quick red blink as each alert starts | none |
+| (b) **Stay in GIF mode always** | no flash ever (except at start-up) | bigger: every slide is sent as a GIF too |
+| (c) **Partly** | a blink on the first alert only; alerts back to back (and the slide right after) go GIF to GIF | small |
 
-## 4. Phase 1: framework plus one alert from start to finish
+- **(a) and (c)** keep slides as stills: 3–4 updates a second for scrolling.
+- **(b)** sends a still slide as a one-frame GIF, and scrolling text, lists and the clock's seconds as short looping GIFs. That would make scrolling smoother than today. It needs its own plan and device check (slides change every ~30 s; the clock and live scores need regular refreshes).
 
-### Code
+**Recommendation:** (c) now, and (b) as a later project if the blink bothers you on the real board.
+
+## 3. Phase 1: framework, colours, review page, one alert
 
 **`pixel/anim.py`:**
 
-- **One recipe per alert kind:** `recipe(alert) → (clip_fns, card_fns)`.
-  - `clip_fns` holds 12–16 drawing steps, or none for card-only alerts.
-  - `card_fns` holds 2–4 card pictures.
-- **Shared card template:** `card(alert, variant)`, with the layout below.
-- **Retired:** `seg()` and `beat()`, and the long 75 ms timelines, once every kind is ported.
+- **One recipe per alert kind:** `recipe(alert) → list of (draw step, duration ms)`, covering the action, the beat and the card cycle.
+- **Shared card template:** `card(alert, variant)`. Rows 0–15 are the label band in the team colour, flashing. Rows 17–29 are the player, at 2× if it fits. Rows 31–37 are the detail. Rows 40–59 are the score, with the scorer's score flashing once and an animated accent.
+- **Fantasy:** your player gets a small teal **MINE** tag (D5).
+- **Turning it into a GIF:** `render_gif(steps, base)` draws over the dimmed slide underneath, with the exact palette from the tests (pixel-perfect). Holds over 1 s are split into repeated frames.
 
 **`pixel/engine.py`:**
 
-- **What gets sent:** `Output.play(clip)` sends the clip with nothing thinned and returns the time the cushion starts, using the E1 calibration table.
-- **The card:** `play_alert` shows the card pictures in a cycle from that time for `CARD_SECONDS`, by elapsed time. They go out through the normal still path, which is already limited to 4 a second.
-- **Retired:** `TEXT_HOLD` and the thinning step.
+- **Playing it:** `Output.play_gif(gif, duration)` stores the GIF for the console route, sends `PlayTFGif` and returns the time the card ends.
+- **Ending it:** the engine pushes the slide then (`play_alert` keeps the overlay until that time).
+- **Retired:** `Output.play`'s uploads and thinning.
 
-**Simulator:** plays the clip, then the card, the same way.
+**`pixel/web.py`:** the `/alert.gif` route, with the same exact-palette GIF maker that `devtest` uses (moved into one place).
+
+**Group 2 colour rule**, in the shared `colors()`:
+
+- The team that made the play keeps its main colour; the other team switches to its alternate when the two look alike.
+- Navy isn't brightened toward violet.
+- An all-teams colour sheet for each league goes on the review page (2c).
 
 **`check.py`:**
 
-- every clip is ≤16 frames plus the cushion
-- every card is 2–4 pictures
-- every recipe draws without errors for every sample
-- every card's text fits within 60 px
+- every recipe renders for every sample
+- every alert stays within about 120 frames and 25 KB
+- no frame is longer than 1 s after splitting
+- card text fits within 60 px
 
-### The card template
+**First alert, Receiving TD:**
 
-All sizes are 60 × 60 inside the border.
-
-| Rows | What |
-|---|---|
-| 0–15 | **Label** on a band in the team colour, text at 2×–3× (TOUCHDOWN at 2×). It flashes between the team colour and white text-on-colour. |
-| 17–29 | **Who:** the player in team colour at 2× if it fits, otherwise 1× |
-| 31–37 | **Detail:** 41 YD PASS, P2 8:51, 52 YD FIELD GOAL |
-| 40–59 | **Score:** both teams' abbreviations and big scores, the scoring team's score flashing once, and an animated accent such as sparkles or the lamp |
-
-- **Fantasy:** when it's Matt's player, a small teal "MINE" tag goes in the top-right corner instead of the old teal recolouring (D5).
-- **Score already known:** the card always shows the score after the play.
-
-### The first alert: Receiving TD
-
-1. **Clip (16 frames + 3 cushion):**
+1. **Action** (about 1.6 s at 50–80 ms):
    - the ball comes in from the top left
-   - the receiver at the goal line, the cornerback a step behind
-   - the catch on frame 12
+   - the receiver at the goal line with the cornerback a step behind
+   - the catch
    - the cornerback tipping over (the new fall)
-   - the receiver stepping into the end zone
-   - frame 15 is the key frame: the catch made, in the end zone
-2. **Card:** TOUCHDOWN band, J.JEFFERSON, 41 YD PASS, MIN 21–17 GB, sparkles.
+   - a step into the end zone
+2. **Beat:** 0.8 s on the catch in the end zone.
+3. **Card** (4 s): TOUCHDOWN, J.JEFFERSON, 41 YD PASS, MIN 21–17 GB, sparkles.
 
-### Review
+**Review:**
 
-There are two places to review.
-
-- **Review page (an Artifact):** every alert's clip and card as animated GIFs at true device speed, with total-time and loading-time labels. It updates as each family is ported, so Matt can review on his phone without the Pixoo.
+- **Review page (an Artifact):** every alert as its real GIF at true speed, with length and size, plus the colour sheets. It's updated as each family is ported, so you can review on your phone.
 - **On the Pixoo:** the console's test-alert button plays the new version.
+- **Filmed check:** one slow-motion clip per family confirms the start, the hand-back and that nothing replays.
 
-**Exit:** Matt signs off on the Receiving TD, its card template and the timing, both on the review page and on the Pixoo.
+**Exit:** you sign off on the Receiving TD, the card template, the colours and the timing.
 
-## 5. Phases 2–4: port every alert, one family at a time
+## 4. Phases 2–4: every alert, one family at a time
 
-Each family follows the same path: design the storyboard (beats and frame numbers) → contact sheet → review page → Pixoo test → Matt's OK → next family.
+Each family goes storyboard (beats and timing) → contact sheet → review page → Pixoo, filmed once → your OK → next family.
 
-Frame counts are motion frames. Every clip also gets the 3-frame cushion.
+"Card only" alerts are a short entrance (the card sliding in) and then the card. They're signals, not plays (D2).
 
 ### Phase 2: football
 
-| Alert | Clip (motion only) | Frames | Card label / accent |
-|---|---|---|---|
-| Receiving TD | catch at the goal line, defender falls | 16 | TOUCHDOWN / sparkles |
-| Rushing TD, 2-pt | runner breaks the tackle (the hit, the defender flies) and crosses the line | 16 | TOUCHDOWN or 2-PT GOOD |
-| Kick or punt return TD | returner cuts past the kicker at midfield, open field to the end zone | 14 | TOUCHDOWN |
-| Pick six | cornerback jumps the route, catches it, turns the other way | 16 | PICK SIX |
-| Field goal or extra point good | ball rises end over end and splits the uprights, which flash | 12 | GOOD! |
-| Field goal no good | same kick, the miss shaped by the reason (wide left or right, short, upright, crossbar) | 12 | NO GOOD + reason |
-| Blocked kick | hand up, the ball deflects off it | 10 | BLOCKED! |
-| Safety | carrier wrapped up in his own end zone | 12 | SAFETY |
-| Turnover (INT or fumble) | ball pops loose or is picked off, the defense gets it | 14 | INTERCEPTION or FUMBLE |
-| Big play, red zone | card only | 0 | BIG PLAY / RED ZONE |
+| Alert | Action and beat | Card |
+|---|---|---|
+| Receiving TD | catch at the goal line, defender falls; beat on the catch | TOUCHDOWN / sparkles |
+| Rushing TD, 2-pt | runner breaks the tackle (the hit, the defender flies), crosses the line | TOUCHDOWN or 2-PT GOOD |
+| Kick or punt return TD | returner cuts past the kicker, open field, end zone | TOUCHDOWN |
+| Pick six | cornerback jumps the route, catches it, turns the other way (the right end zone) | PICK SIX |
+| Field goal or extra point good | ball end over end, splits the uprights, uprights flash | GOOD! |
+| Field goal no good | same kick, the miss shaped by the reason (wide left or right, short, upright, crossbar) | NO GOOD + reason |
+| Blocked kick | hand up, the ball deflects | BLOCKED! |
+| Safety | carrier wrapped up in his own end zone | SAFETY |
+| Turnover (INT or fumble) | ball picked off or popped loose, the defense recovers | INTERCEPTION or FUMBLE |
+| Big play, red zone | card only | BIG PLAY / RED ZONE |
 
 ### Phase 3: hockey and soccer
 
-| Alert | Clip | Frames | Card |
-|---|---|---|---|
-| Goal (also PP, SH, OT) | wrist shot past the goalie, the net bulges | 14 | GOAL / lamp turning |
-| Empty-net goal | puck slides into the empty net | 10 | EMPTY NET |
-| Penalty shot or shootout | **group 4 art**: skates in, deke, shot, goal or glove save | 16 | GOAL or SAVED + round tally |
-| Penalty | card only (player in the box, door shut) | 0 | PENALTY + time |
-| Soccer goal or PK scored | strike, keeper beaten, the net ripples | 14 | GOAL |
-| PK saved or missed | keeper dives and saves, or the ball goes over or wide | 12 | SAVED or MISSED |
-| Own goal | deflection off a defender into his own net | 12 | OWN GOAL |
-| Yellow, red, second yellow | card only (referee raising the card, 2-picture cycle) | 0 | YELLOW, RED or 2ND YELLOW |
+| Alert | Action and beat | Card |
+|---|---|---|
+| Goal (also PP, SH, OT) | wrist shot past the goalie, the net bulges; beat on the beaten goalie | GOAL / lamp turning |
+| Empty-net goal | puck slides into the empty net | EMPTY NET |
+| Penalty shot or shootout | **group 4 art**: skates in, deke, shot, goal or glove save | GOAL or SAVED + round tally |
+| Penalty | card only (player in the box, door shut) | PENALTY + time |
+| Soccer goal or PK scored | strike, keeper beaten, the net ripples | GOAL |
+| PK saved or missed | keeper dives and saves, or the ball goes over or wide | SAVED or MISSED |
+| Own goal | deflection off a defender into his own net | OWN GOAL |
+| Yellow, red, second yellow | card only (referee raising the card) | YELLOW, RED or 2ND YELLOW |
 
 ### Phase 4: baseball, basketball, general
 
-| Alert | Clip | Frames | Card |
-|---|---|---|---|
-| Home run | swing and contact, the ball arcs out | 14 | HOME RUN / fireworks |
-| Walk-off | contact, then the mob at home plate | 14 | WALK-OFF |
-| Run scored | slide into home under the tag, SAFE | 12 | RUN SCORES |
-| Basketball win | swish | 10 | the WIN card |
-| Win (any sport) | card only, confetti | 0 | WIN |
-| Milestone, big run, close game late, fantasy lead change | card only | 0 | as today's text |
+| Alert | Action and beat | Card |
+|---|---|---|
+| Home run | swing, contact, the ball arcs out | HOME RUN / fireworks |
+| Walk-off | contact, then the mob at home plate | WALK-OFF |
+| Run scored | slide into home under the tag, SAFE | RUN SCORES |
+| Basketball win | swish | the WIN card |
+| Win (any sport) | card only, confetti | WIN |
+| Milestone, big run, close game late, fantasy lead change | card only | as today's text |
 
-**Severe weather stays as it is.** It's a still banner today, and it's already card-like.
+**Severe weather stays a still banner.** It's already card-like and may need to stay up for a long time.
 
-## 6. How groups 2 and 4 fit
+## 5. Decisions
 
-**Group 2, colours:**
+| # | Decision | Status |
+|---|---|---|
+| D1 | The card stays up 4 s, then back to the slide | approved |
+| D2 | The card-only list above | approved |
+| D3 | Action at 50–100 ms a frame (10–20 frames a second), the card cycle at about 250 ms | **revised**: was a fixed 100 ms. Needs your OK |
+| D4 | No frame cap per clip; about 120 frames and 25 KB per alert (start ≤0.4 s) | **revised**: was 16 frames because of uploads. Needs your OK |
+| D5 | Teal MINE tag for your fantasy players | approved |
+| D6 | Your opponent's fantasy players' plays stay dropped | approved |
+| D7 | The HOT flash: (a), (b) or (c) | **open**: (c) recommended |
 
-- **New rule:** the scoring team keeps its main colour, the other team switches to its alternate when the two look alike, and dark blues aren't brightened toward violet.
-- **Where it goes:** the shared `colors()`, so every clip and card picks it up.
-- **When:** in Phase 1, before the first review. It ships with the all-teams colour sheet for 2c, which goes on the same review page.
+## 6. Done means
 
-**Group 2, replay (2d):** handled by E1, E2 and the cushion. The old timing code is retired.
+- Every alert kind has a recipe within the budget, enforced by `check.py`.
+- On the Pixoo: no loading screen, a start within about 0.4 s and no replay. That's checked on film once per family.
+- Team colours are right in every pairing on the colour sheets.
+- You've signed off on each family on the review page and on the Pixoo.
+- The old code is removed (`seg`/`beat` timelines, uploads for alerts, `DEVICE_SPEED`, `TEXT_HOLD`), and `docs/spec-changes.md` has a row per phase.
 
-**Group 4, shootout art:**
+## 7. Order of work
 
-- **Design:** the art goes through the full plan → contact sheet → sign-off process, building the skater and goalie from Matt's reference image.
-- **Where it's used:** the Phase 3 penalty-shot clip and card.
-
-## 7. Decisions for Matt (recommendation first)
-
-| # | Decision | Recommended | Alternatives |
-|---|---|---|---|
-| D1 | How long the card stays up | 4 s, then back to the slide | 3 s; 6 s |
-| D2 | Which alerts are card-only | the list in section 5 | add penalty or yellow cards to clips |
-| D3 | Clip speed | 100 ms (10 a second), if E1 confirms it | 125 ms if the device can't keep up |
-| D4 | Clip length cap | 16 motion frames (~2.2 s loading) | 12 (~1.7 s) for less loading |
-| D5 | Marking your fantasy players now colours are always the teams' | small teal "MINE" tag on the card | nothing; a teal outline on the card |
-| D6 | Opponent's fantasy players' plays | dropped, as now | card-only alert |
-
-## 8. Done means
-
-- Every alert kind has a recipe. All clips are ≤16 + 3 frames and all cards 2–4 pictures, enforced by `check.py`.
-- No alert replays. That's checked on the Pixoo for every family, filmed once per family.
-- The loading screen is ≤2.5 s for clip alerts and never shows for card-only ones.
-- Team colours are right in every pairing on the all-teams sheet.
-- Matt has signed off on each family on the review page and on the Pixoo.
-- The old timeline code is removed, and `docs/spec-changes.md` has a row per phase.
-
-## 9. Order of work
-
-1. Matt's OK on this plan and decisions D1–D6.
-2. Phase 0 experiments, with Matt filming. Record the results and adjust the numbers.
-3. Phase 1:
-   - the framework and the card template
-   - the group 2 colour rule
-   - the review page
-   - Receiving TD
-   - Matt's sign-off
-4. Phase 2, football: reviewed in two batches (touchdowns, then kicks and turnovers).
-5. Phase 3, hockey and soccer, including the group 4 shootout art (its own plan and sign-off first).
-6. Phase 4, baseball, basketball and the rest. Then remove the old code.
+1. Your call on D7 and OK on the revised D3 and D4.
+2. Phase 1: the framework, the card template, the colour rule, the review page and Receiving TD. Then your sign-off.
+3. Phase 2, football, in two batches: touchdowns, then kicks and turnovers.
+4. Phase 3, hockey and soccer. The group 4 shootout art gets its own plan and sign-off first.
+5. Phase 4, baseball, basketball and the rest. Then remove the old code.

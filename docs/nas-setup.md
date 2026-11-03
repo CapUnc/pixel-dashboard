@@ -36,7 +36,7 @@ NAS it talks to the real Pixoo.
 - To update: copy the new code over, then Container Manager → Project → pixel-display → **Build** (or Stop, then
   Build, then Start).
 - Point the grocery Shortcut at `http://<nas address>:8064/api/grocery`.
-- Then work through `docs/device-test-checklist.md`.
+- Then play a few alerts from the console (Settings → Test mode) and watch the board; the device's measured behaviour is in `docs/device-notes.md`.
 
 ## Not yet verified
 

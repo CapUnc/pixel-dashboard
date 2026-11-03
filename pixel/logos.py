@@ -55,7 +55,7 @@ def outline_color(src):
 
 
 def shrink(img, size, method='smooth8', colors=None):
-    """Logo -> size x size LED art, by one of several methods (compare them with docs/logo-options.png):
+    """Logo -> size x size LED art, by one of several methods (compared on Oct 27 mockups, in git history before 15e5d59):
     smooth8: smooth resize, 8 colors. smooth16: smooth resize, 16 colors (keeps whites apart from golds).
     average: smooth resize, every pixel its true averaged color. majority: each LED takes the most common
     color under it in the full-size logo (crisp edges, real colors, nothing blended)."""
@@ -117,7 +117,7 @@ def shrink(img, size, method='smooth8', colors=None):
     return out
 
 
-METHOD = 'average'  # Matt picked C (docs/logo-silhouettes.png): smooth, true colors
+METHOD = 'average'  # Matt picked C (Oct 27 mockups): smooth, true colors
 
 
 def _fetch(key, url, size, path):
