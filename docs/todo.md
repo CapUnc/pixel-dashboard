@@ -5,20 +5,18 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
 ## Waiting on Matt
 
 - **Review the alerts:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
-   - **Back for a look (changed 2026-11-03):** every kick (spin, labels, crossbar), every hockey goal (your new goalie), the three cards (the referee's legs), and the basketball win, milestone and big run (the ball drops through).
+   - **Back for a look (changed 2026-11-03):** every kick (spin, labels, crossbar), every hockey goal (your new goalie), the three cards (the referee's legs), the basketball win, milestone and big run (your shooter, the ball drops through), and both wins (lighter confetti).
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 
 ## Next
 
-12. **Lighter win animations** (planned 2026-11-03; waiting for "do 12").
-    - **The problem:** the two win alerts are the biggest GIFs: the basketball win is 82 KB (about 2 s to start) and the win is 41 KB (about 1 s). Their confetti is placed afresh every frame, so no two frames share anything and the GIF can't compress.
-    - **Fix:** the confetti moves on every other frame (half the pictures, the same fall), with about two thirds as many pieces. Both should land under 25 KB and start in about 0.3 s.
-    - **Review:** both come back for re-review. Everything else is under 45 KB, starting within about 1 s.
-
-13. **Smoother scrolling inside the GIF** (the part of 11 still open; waiting for "do 13").
-    - **Today:** every picture is a GIF, so there's no HOT flash. But scrolling names, lists and the Tonight list still move by the display sending a new picture about 4 times a second.
-    - **Fix:**
-      - **Text that scrolls** (`marquee`, `draw_scrolls`): render its whole loop ahead as one GIF at 10–20 frames a second and send it once, re-sending only when the slide or its data changes.
-      - **Paging lists:** each page becomes one frame of the GIF, at the page's timing.
-    - **Check:** filmed in slow motion against today, and a night logged (sent against fetched).
-
+14. **Slam dunk** (planned 2026-11-03; art first, then waiting for "do 14").
+    - **The look:** zoomed in on the rim, so the player is big (waist up, about 44 LEDs tall) and the rim fills half the screen.
+      - **The action (about 3 s):** he rises in from below with the ball, cocks it back behind his head, slams it through, and hangs on the rim as it bends and the net snaps. The ball drops out the bottom.
+      - **The card:** DUNK! (or ALLEY-OOP!), his name, then the score.
+    - **The art:** Matt makes it in Gemini from the prompt in chat: the player (6 frames) and the rim close-up (3 frames). He saves them to `assets/candidates/dunk/manual/`. I clean them on the drawing's own pixel grid, as with the shooter, and the team colours go in from the placeholders. Contact sheet and the review page before it goes live.
+    - **When it fires (Matt picks):** the feed types every dunk. There were 2–9 Wolves dunks a game across the five recorded games.
+      - **A. The flashy ones (recommended):** Wolves alley-oops and reverse dunks, about 1–2 a game.
+      - **B. Every Wolves dunk:** 2–9 a game, more alerts than any other basketball one.
+      - **C. Only in crunch time:** any Wolves dunk in the last 5 minutes of a close game.
+    - **Check:** a recorded game's dunks replayed, so they fire as picked and never twice.
