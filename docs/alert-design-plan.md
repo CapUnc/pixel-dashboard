@@ -4,7 +4,7 @@ Status, 2026-11-02:
 
 - **Device tests (Phase 0):** both rounds done. The full results are in [device-notes.md](device-notes.md).
 - **What changed because of them:** an earlier draft planned an uploaded clip followed by a card streamed as stills. The tests showed something better, so each alert is now **one GIF played from the Mac**.
-- **Waiting on Matt:** D7, the HOT flash. The revised D3 and D4 were approved on 2026-11-02.
+- **Decisions:** all made. D7 is (c) for now, with an overnight test of (b) planned (`docs/todo.md`, 5a).
 
 Groups 2 (colours) and 4 (shootout art) slot into Phases 1 and 3.
 
@@ -59,7 +59,7 @@ Entering GIF mode from normal stills shows the Pixoo's own red heart for about 5
 - **(a) and (c)** keep slides as stills: 3–4 updates a second for scrolling.
 - **(b)** sends a still slide as a one-frame GIF, and scrolling text, lists and the clock's seconds as short looping GIFs. That would make scrolling smoother than today. It needs its own plan and device check (slides change every ~30 s; the clock and live scores need regular refreshes).
 
-**Recommendation:** (c) now, and (b) as a later project if the blink bothers you on the real board.
+**Decided 2026-11-02: (c) now.** (b) gets an overnight test first (`docs/todo.md`, 5a). If it holds up, it becomes its own project.
 
 ## 3. Phase 1: framework, colours, review page, one alert
 
@@ -167,7 +167,7 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 | D4 | No frame cap per clip; about 120 frames and 25 KB per alert (start ≤0.4 s) | approved (revised 2026-11-02) |
 | D5 | Teal MINE tag for your fantasy players | approved |
 | D6 | Your opponent's fantasy players' plays stay dropped | approved |
-| D7 | The HOT flash: (a), (b) or (c) | **open**: (c) recommended |
+| D7 | The HOT flash | **(c)**, decided 2026-11-02. (b) is being tested overnight first |
 
 ## 6. Done means
 
@@ -179,7 +179,7 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 
 ## 7. Order of work
 
-1. Your call on D7.
+1. Decisions are all made (D7 is (c)). Optionally, run the (b) overnight test (5a) in parallel.
 2. Phase 1: the framework, the card template, the colour rule, the review page and Receiving TD. Then your sign-off.
 3. Phase 2, football, in two batches: touchdowns, then kicks and turnovers.
 4. Phase 3, hockey and soccer. The group 4 shootout art gets its own plan and sign-off first.

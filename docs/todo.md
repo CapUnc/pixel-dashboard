@@ -75,7 +75,37 @@ It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall a
 
 - **Device tests:** both rounds are done (filmed Nov 2).
 - **The plan is being revised:** each alert becomes one GIF played from the Mac. That means no loading screen, a start in about 0.2 s, its own timing per frame, and a reliable hand-back.
-- **One decision is open for Matt:** the brief red "HOT" flash as the Pixoo enters GIF mode (D7 in the plan).
+- **Decisions:** all made. D7 (the HOT flash) is option (c) for now.
+- **Next:** Phase 1 (the framework, card template, colour rule, review page and Receiving TD).
+
+### 5a. Overnight test of option (b): every picture as a GIF
+
+**The question:** can the Pixoo be left in GIF mode all the time? Every picture would go out as a GIF it fetches from the Mac, instead of being sent to it directly. That would remove the HOT flash for good, and allow smoother scrolling later. Today's tests only covered about a dozen GIFs. This would be thousands, all night.
+
+**How:**
+
+- **A test switch,** "GIF mode test", in Console → Settings → Device tests.
+  - **While it's on:** `Output.show` sends every changed picture as a one-frame GIF the Pixoo fetches (`PlayTFGif`, a fresh address each time), at the same rate as today (up to 4 a second while text scrolls). That's harsher than (b) would really be, since (b) would put a slide's motion inside one GIF. If this holds, (b) is safe.
+  - **Alerts during the test:** still play as now.
+- **Overnight**, quiet hours (1–8 AM) would normally stop all pictures. During the test, the rotation keeps being rendered and sent with the screen off. Whether the Pixoo processes pictures with its screen off is checked in the first few minutes.
+  - **If it doesn't process them:** run instead with the screen on at the lowest brightness (Matt's call), or during the day.
+- **Measured:**
+  - **Pixoo side:** the console logs every time the Pixoo fetches a GIF.
+  - **Our side:** the service logs every command.
+  - **Matching the two gives:**
+    - how long each picture takes to be fetched
+    - any **missed** picture (no fetch within 3 s)
+    - errors and timeouts
+    - the longest gap
+    - whether the Pixoo ever stops answering
+  - **Health check:** once a minute, a quick status request to the Pixoo.
+- **Safety:** after 5 misses or errors in 10 minutes, the switch turns itself off and the display goes back to normal pictures, logged. It also turns itself off at 9 AM.
+- **Results:** a morning report in `docs/device-notes.md` with counts, timing percentiles, misses, errors and the longest gap.
+  - **Matt's part:** a glance at the board at 8 AM to check it woke up and matches the console.
+  - **Optional:** 30 s of slow-motion film in the evening to check that no frame ever shows the HOT heart.
+- **Decides:**
+  - **Clean:** (b) is safe to build as its own project.
+  - **Misses or stalls:** keep (c).
 
 ## 6. Fantasy football: a decided matchup leaves the live view
 
