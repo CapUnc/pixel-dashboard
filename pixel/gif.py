@@ -14,6 +14,7 @@ class Refused(requests.RequestException):
 
 
 MAX_FRAME_MS = 1000  # the Pixoo cuts longer frames to about 1 s, so longer holds repeat the frame
+TWINS = 4  # palette entries kept free to mark those repeats (see make)
 STORE = {}  # n -> GIF bytes, the last 20, served at /alert.gif?n=...
 _n = [0]
 
@@ -43,7 +44,7 @@ def make(frames, durations, loop=True):
     for f in rgb:
         sheet.paste(f, (x, 0))
         x += f.width
-    shared = sheet.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
+    shared = sheet.quantize(colors=256 - TWINS, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
     pal = [f.quantize(palette=shared, dither=Image.Dither.NONE) for f in rgb]
     # Pillow folds a frame identical to the one before into it (one long frame), which would undo the split above.
     # A repeat gets one pixel of its brightest colour swapped for a twin a single step bluer or less blue: the same
@@ -53,12 +54,14 @@ def make(frames, durations, loop=True):
     for k in range(1, len(pal)):
         if pal[k].tobytes() != pal[k - 1].tobytes():
             continue
-        top = max(pal[k].getcolors(256), key=lambda c: sum(colours[c[1] * 3:c[1] * 3 + 3]))[1]
-        if top not in twins and len(colours) < 768:
+        present = sorted((c for _, c in pal[k].getcolors(256)), key=lambda c: -sum(colours[c * 3:c * 3 + 3]))
+        top = next((c for c in present if c in twins), None)
+        if top is None and len(twins) < TWINS:
+            top = present[0]
             r, g, b = colours[top * 3:top * 3 + 3]
             twins[top] = len(colours) // 3
             colours += [r, g, b ^ 1]
-        if top in twins:
+        if top is not None:
             at = pal[k].tobytes().find(bytes([top]))
             pal[k] = pal[k].copy()
             pal[k].putpixel((at % pal[k].width, at // pal[k].width), twins[top])

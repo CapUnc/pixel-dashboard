@@ -523,6 +523,9 @@ for _n, _a in SAMPLES.items():
 import io as _io
 _held = Image.open(_io.BytesIO(_gif.make([blank(), Image.new('RGB', (64, 64), (200, 0, 0))], [3000, 100])))
 assert _held.n_frames == 4 and _held.info['duration'] == 1000
+_fr, _ms, _ = anim.steps(SAMPLES['Basketball win'], blank())  # a full palette (the logo) still has room to mark them
+_held = Image.open(_io.BytesIO(_gif.make(_fr, _ms)))
+assert all((_held.seek(_i), _held.info['duration'])[1] <= 1000 for _i in range(_held.n_frames))
 
 # Kick result labels fit the screen: "52 YD FIELD GOAL" splits into FIELD GOAL / 52 YARDS
 assert anim.kick_label('52 YD FIELD GOAL') == ('FIELD GOAL', '52 YARDS')
