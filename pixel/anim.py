@@ -143,6 +143,17 @@ def toppled(img, x, y, rows, jersey, angle, flip=False):
     img.paste(spr, (round(x + w / 2 - side / 2), round(y + h - side / 2 - sink)), spr)
 
 
+def spun(img, cx, cy, rows, jersey, angle, flip=False):
+    """The sprite turned angle degrees about its middle, centred on (cx, cy): someone sent flying, tumbling as he
+    goes, still the full player (never swapped for a flat lying-down sprite)."""
+    w, h = max(map(len, rows)), len(rows)
+    side = 2 * max(w, h)
+    spr = Image.new('RGBA', (side, side))
+    art(ImageDraw.Draw(spr), side // 2 - w // 2, side // 2 - h // 2, rows, jersey, flip)
+    spr = spr.rotate(-angle, Image.NEAREST, center=(side // 2, side // 2))
+    img.paste(spr, (round(cx - side / 2), round(cy - side / 2)), spr)
+
+
 FB_TOP = [  # running right, ball tucked
     '.......OOOOO....',
     '......OJJWJJO...',
@@ -303,12 +314,12 @@ def run_play(off, dfn, ending, label):
         d = ImageDraw.Draw(img)
         field(d, off)
         shake = (1 if int(t * 40) % 2 else -1) if t < 0.15 else 0
-        u = min(1, t / 0.55)  # the defender goes up and back, then lands flat
-        if t < 0.55:
-            art(d, hit_x + 16 + 22 * u + shake, 32 - 16 * math.sin(u * math.pi), DIVE if t > 0.08 else squared, dfn,
-                flip=t <= 0.08)
-        else:
-            art(d, hit_x + 34, 52, DIVE, dfn, flip=True)
+        if t <= 0.08:  # squared up as they meet
+            art(d, hit_x + 16 + shake, 32, squared, dfn, flip=True)
+        else:  # shoved: launched up and back, tumbling, and gone past the top right corner, never seen landing
+            u = (t - 0.08) / 0.3
+            if u < 1.4:
+                spun(img, hit_x + 26 + 46 * u, 44 - 38 * u + 8 * u * u, squared, dfn, -320 * u, flip=True)
         rx = hit_x + 2 + (4 if t < 0.15 else 4 + 6 * (t - 0.15))  # shoulder down, then on his way
         fb_runner(d, rx + shake, 33 if t < 0.2 else 32, off, t)
         if t < 0.3:
@@ -320,8 +331,7 @@ def run_play(off, dfn, ending, label):
     def finish(img, t):
         d = ImageDraw.Draw(img)
         field(d, off)
-        art(d, hit_x + 34 - 24 * t, 52, DIVE, dfn, flip=True)  # left behind on the turf
-        fb_runner(d, hit_x + 9 + 30 * ease(t), 32, off, t)
+        fb_runner(d, hit_x + 9 + 30 * ease(t), 32, off, t)  # alone now: the defender went off the screen
         if t > 0.7:
             big(img, 4, label, YELLOW, 2)
 
@@ -387,7 +397,7 @@ def pass_play(off, dfn, ending, label, flight_view=True, only_arrive=False):
 
     def arrive(img, t):
         d = ImageDraw.Draw(img)
-        field(d, off)
+        field(d, off, end_zone=26 if only_arrive else 12)  # the new TD: a deep end zone, the catch made inside it
         rx = 30 + 12 * ease(t)
         cx = rx - 17 + (8 * ease((t - 0.45) / 0.15) if ending == 'pick' and t > 0.45 else 0)
         if ending == 'catch':
@@ -470,10 +480,12 @@ def td_return(alert):
         field(d, c, end_zone=21)  # closer in: a wider end zone, so he ends all the way in it
         x = LO - 14 + 57 * ease(t)
         dx = x - 26 + 10 * min(1, t * 1.6)
+        chaser = [r.replace('B', 'J') for r in FB_TOP] + LEGS[int(t * 14) % 2 if t < 0.45 else 1]
         if t < 0.45:
-            art(d, dx, 32, [r.replace('B', 'J') for r in FB_TOP] + LEGS[int(t * 14) % 2], other)
-        else:
-            art(d, dx + 2, 50, DIVE, other)
+            art(d, dx, 32, chaser, other)
+        else:  # dives at his heels and goes down face first, a real fall
+            fall = min(1, (t - 0.45) / 0.15)
+            toppled(img, dx - 6 * fall, 32, chaser, other, 88 * fall ** 2)
         fb_runner(d, x, 32, c, t)
         facing(img)
         if t > 0.75:
@@ -580,9 +592,10 @@ def safety(alert):
         if t < 0.5:
             art(d, cx, 32, FB_TOP + LEGS[int(t * 14) % 2], other, flip=True)
             art(d, dx, 32, no_ball + LEGS[int(t * 14 + 1) % 2], c)
-        else:  # the hit: both down in the end zone
-            art(d, cx - 6, 50, DIVE, other, flip=True)
-            art(d, cx - 22, 48, DIVE, c)
+        else:  # the hit: the tackler drives through him, and both go down in the end zone (a real fall, not flat sprites)
+            fall = min(1, (t - 0.5) / 0.12)
+            toppled(img, cx - 16, 32, FB_TOP + LEGS[1], other, 85 * fall ** 2, flip=True)  # knocked back, in the end zone
+            toppled(img, cx - 30 + 4 * fall, 32, no_ball + LEGS[1], c, 80 * fall ** 2)  # driving through him
             if t < 0.6:
                 for ox, oy in ((0, -4), (3, -2), (-3, -3), (1, 2)):
                     d.point((cx + ox, 46 + oy), YELLOW)

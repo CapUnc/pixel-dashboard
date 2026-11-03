@@ -77,10 +77,9 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
   - **Review page:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
 - **Feedback so far:**
   - **Receiving TD:** the cornerback now falls forward. That's done, and on the review page.
-  - **Rushing TD:** shove the defender off the screen so he's never seen on the ground. It's in the Phase 2 storyboard (`alert-design-plan.md`). How:
-    - drop today's landing and the "left behind on the turf" frames
-    - after the hit, he flies up and to the right, spinning (rotated as in the new falls), and is past the top-right corner within about 0.5 s
-    - the runner finishes alone into the end zone
+  - **Rushing TD:** shove the defender off the screen. Done: he tumbles off past the top-right corner and is never seen on the ground.
+  - **Receiving TD:** a deep end zone, so the catch and the pause happen inside it. Done.
+  - **Flat players in the Kick return TD and Safety:** done, both are real falls now.
   - **Field goals, extra points and blocked kicks:** the ball should stand up and down, the way a kicked ball looks from behind, not sideways like a pass. It's in the Phase 2 storyboard. How:
     - a `kicked_ball()` drawn as a tall ellipse (about 4 × 7 px close up, shrinking as it flies away) with a short lace, used by `kick()` and `blocked_kick()` instead of the pass ball
     - mocked up 2026-11-02 two ways, exactly upright (as asked, the default) or also tumbling end over end (it goes nearly round when an end points at us); Matt picks at the Phase 2 review
