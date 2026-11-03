@@ -352,6 +352,7 @@ SAMPLES = {
     'Run scored': _s('run_scored', 'baseball', 'RUN SCORES', '+1', runs=1),
     'Basketball win': _s('win', 'basketball', 'WIN', '112-108'),
     'Milestone': _s('milestone', 'basketball', '40 PTS', '', player='A.EDWARDS'),
+    'Slam dunk': _s('dunk', 'basketball', 'SLAM DUNK', '', player='A.EDWARDS'),  # to see it: no play sets it off yet
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
     'Win': _s('win', 'football', 'WIN', '21-17'),
     'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),

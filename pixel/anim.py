@@ -919,45 +919,68 @@ def hockey_goal(alert, with_goalie=True):
 GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
 HOOP = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'hoop' / '0.png'
 SHOOTER = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'shooter'
+DUNK = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'dunk'
 
 
 @lru_cache(maxsize=32)
 def shooter_frames(main, team_colors_raw):
     """Matt's jump shooter (drawn in Gemini, chosen 2026-11-03): gather, rise, release, 12 x 34 each. Magenta (the
     jersey and shorts) in his team's colour, cyan (the trim) in its second colour, else white. Black is see-through."""
+    return [team_sprite(SHOOTER / f'{k}.png', main, team_colors_raw) for k in range(3)]
+
+
+def team_sprite(path, main, team_colors_raw):
+    """One of Matt's Gemini players: magenta (the jersey and shorts) in his team's colour, cyan (the trim) in its
+    second colour, else white. Black is see-through."""
     raw = [c for c in team_colors_raw if c and len(c) == 6]
     alts = [team_color([c]) for c in raw[1:] + raw[:1]]
     trim = next((a for a in alts if sum(abs(x - y) for x, y in zip(a, main)) >= 120), (235, 235, 240))
     shade = lambda c, k: tuple(int(v * k) for v in c)  # noqa: E731
     cyan = lambda c: c[2] > 150 and c[0] < 160 and c != (255, 255, 255)  # noqa: E731  (cleanup left some blues)
+    src = Image.open(path).convert('RGB')
+    out = Image.new('RGBA', src.size)
+    for y in range(src.height):
+        for x in range(src.width):
+            c = src.getpixel((x, y))
+            if c == (0, 0, 0):
+                continue
+            if c == (255, 0, 255):
+                c = main
+            elif c in ((170, 0, 170), (120, 70, 200)):
+                c = shade(main, 0.65)
+            elif c == (0, 170, 170):
+                c = shade(trim, 0.7)
+            elif cyan(c):
+                c = trim
+            out.putpixel((x, y), c + (255,))
+    return out
+
+
+@lru_cache(maxsize=32)
+def dunker_frames(main, team_colors_raw):
+    """Matt's dunker (drawn in Gemini, 2026-11-03), shown at twice size for the close-up: rising with the ball,
+    cocked back, the slam, the follow-through, hanging, hanging and shouting."""
     frames = []
-    for k in range(3):
-        src = Image.open(SHOOTER / f'{k}.png').convert('RGB')
-        out = Image.new('RGBA', src.size)
-        for y in range(src.height):
-            for x in range(src.width):
-                c = src.getpixel((x, y))
-                if c == (0, 0, 0):
-                    continue
-                if c == (255, 0, 255):
-                    c = main
-                elif c in ((170, 0, 170), (120, 70, 200)):
-                    c = shade(main, 0.65)
-                elif c == (0, 170, 170):
-                    c = shade(trim, 0.7)
-                elif cyan(c):
-                    c = trim
-                out.putpixel((x, y), c + (255,))
-        frames.append(out)
+    for k in range(6):
+        f = team_sprite(DUNK / f'player{k}.png', main, team_colors_raw)
+        px = f.load()
+        edge = [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3] == 0 and any(
+            0 <= x + dx < f.width and 0 <= y + dy < f.height and px[x + dx, y + dy][3]
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for xy in edge:  # his black outline, solid (black is see-through), so the net doesn't show through him
+            px[xy] = INK + (255,)
+        frames.append(f.resize((54, 76), Image.NEAREST))
     return frames
 
 
-@lru_cache(maxsize=1)
-def hoop_layers():
+@lru_cache(maxsize=8)
+def hoop_layers(path=HOOP, flip=False):
     """Matt's hoop (chosen 2026-11-03) as (the whole hoop, its front layer, the rim's middle row). The front layer is
     what the ball goes behind once it's through: the front half of the orange rim and the net below it, within the
     rim's width. Black is see-through."""
-    src = Image.open(HOOP).convert('RGB')
+    src = Image.open(path).convert('RGB')
+    if flip:
+        src = src.transpose(Image.FLIP_LEFT_RIGHT)
     w, h = src.size
     orange = [(x, y) for y in range(h) for x in range(w) if (lambda c: c[0] > 200 and 70 < c[1] < 170 and c[2] < 100)(src.getpixel((x, y)))]
     top, bottom = min(y for _, y in orange), max(y for _, y in orange)
@@ -1774,6 +1797,47 @@ def swish(alert):
     return seg(jumper, 22) + seg(drop, 26) + beat(lambda img, t: drop(img, 1.0 - 0.02 * (int(t * 8) % 2)), 10)
 
 
+def dunk(alert):
+    """The slam dunk, close up on the rim (to see it; not tied to a play yet). He rises in from below with the ball,
+    cocks it back over the rim, throws it down through, and hangs on the bent rim while the net snaps and the ball
+    drops out the bottom. Matt's dunker and rim close-up (Gemini, 2026-11-03); the rim flipped so he faces it."""
+    c, _ = colors(alert)
+    poses = dunker_frames(c, tuple(alert['team'].get('colors') or ()))
+    rims = [hoop_layers(DUNK / f'rim{k}.png', True) for k in range(3)]
+    RX, RY = 10, -6  # the rim close-up's place: the ring on the right half, the backboard off the right edge
+
+    def scene(img, pose, at, rim=0, ball=None, through=False):
+        d = ImageDraw.Draw(img)
+        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
+        hoop, front, mid = rims[rim]
+        img.paste(hoop, (RX, RY), hoop)
+        if ball:
+            basketball(d, *ball, 6)
+        if through:  # the ball is through the ring: its front edge and the net in front of it
+            img.paste(front, (RX, RY), front)
+        img.paste(poses[pose], at, poses[pose])  # he's nearest: in front of the rim and the net
+
+    def rise(img, t):
+        u = ease(t)
+        scene(img, 0, (round(-20 + 8 * u), round(46 - 38 * u)))
+
+    def cock(img, t):
+        scene(img, 1, (-10, round(8 - 4 * math.sin(t * math.pi / 2))))
+
+    def slam(img, t):
+        scene(img, 2, (round(-6 + 10 * t), 4))
+
+    def down(img, t):  # thrown from his hand over the ring, then straight down through the net and out the bottom
+        u = min(1.0, t / 0.3)
+        bx, by = 16 + 28 * u, 8 + 10 * u + max(0.0, t - 0.3) / 0.7 * 52
+        scene(img, 3, (-12, 8 + round(4 * t)), rim=2 if t > 0.4 else 0, ball=(bx, by), through=by > RY + rims[0][2])
+
+    def hang(img, t):
+        swing = int(t * 6) % 2
+        scene(img, 4 + swing, (-2, RY + rims[1][2] - 1), rim=1 if t < 0.7 else 2 if int(t * 12) % 2 else 0)
+    return seg(rise, 12) + seg(cock, 7) + seg(slam, 3) + seg(down, 9) + seg(hang, 16)
+
+
 def milestone(alert):
     """A big night: the jump shot drops, then the number counts up to the milestone (40 PTS) with his name."""
     c, _ = colors(alert)
@@ -1913,6 +1977,8 @@ def frames_for(alert):
         return turnover(alert)
     if k == 'milestone':
         return milestone(alert)
+    if k == 'dunk':
+        return dunk(alert)
     if k == 'big_run':
         return big_run(alert)
     if k == 'fantasy_flip':
@@ -1935,11 +2001,12 @@ def _end(parts):
 
 CARD_AFTER = {'td_rush', 'td_return', 'td_defense', 'fg_good', 'extra_point', 'fg_miss', 'blocked', 'safety',
               'goal_hockey', 'empty_net', 'penalty', 'ps_goal', 'ps_save', 'goal_soccer', 'pk_goal', 'pk_save',
-              'pk_miss', 'own_goal', 'home_run', 'run_scored', 'walk_off'}  # plus turnovers (big_play TURNOVER)
+              'pk_miss', 'own_goal', 'home_run', 'run_scored', 'walk_off', 'dunk'}  # plus turnovers (big_play TURNOVER)
 LABELS = {'fg_good': 'GOOD!', 'extra_point': 'GOOD!', 'fg_miss': 'NO GOOD', 'blocked': 'BLOCKED!', 'goal_hockey': 'GOAL!',
           'empty_net': 'GOAL!', 'ps_goal': 'GOAL!', 'ps_save': 'SAVED!', 'goal_soccer': 'GOAL!', 'pk_goal': 'GOAL!',
           'pk_save': 'SAVED!', 'pk_miss': 'MISSED', 'own_goal': 'OWN GOAL', 'td_defense': 'TOUCHDOWN',
-          'home_run': 'HOME RUN', 'run_scored': 'RUN SCORES', 'walk_off': 'WALK-OFF', 'penalty': 'PENALTY'}
+          'home_run': 'HOME RUN', 'run_scored': 'RUN SCORES', 'walk_off': 'WALK-OFF', 'penalty': 'PENALTY',
+          'dunk': 'SLAM DUNK'}
 
 
 def card_alert(alert):
