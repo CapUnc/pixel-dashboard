@@ -21,8 +21,6 @@ SLEEPER_TO_ESPN = {'WAS': 'WSH'}
 OUT = {'Out', 'IR', 'Sus', 'PUP', 'NFI', 'COV'}  # injury statuses that mean the player won't play
 FILLER = {'THE', 'A', 'AN', 'TO', 'OF', 'MY', 'IM', 'YOUR', 'OUR', 'DA', 'EL', 'LA', 'LE', 'MR', 'DR', 'ST', 'TEAM',
           'AND', 'FOR', 'WITH'}
-SLOTS = {'FLEX': {'RB', 'WR', 'TE'}, 'SUPER_FLEX': {'QB', 'RB', 'WR', 'TE'}, 'REC_FLEX': {'WR', 'TE'},
-         'WRRB_FLEX': {'WR', 'RB'}}
 
 
 # ---------- Names ----------
@@ -189,34 +187,18 @@ def win_chance(a, b):
     return 0.5 * (1 + math.erf(diff / (sd * math.sqrt(2))))
 
 
-# ---------- Recap: last week's result, top scorer, bench points left on the table ----------
+# ---------- Recap: last week's result, top 3 scorers, where the score ranked that week ----------
 
-def best_lineup_points(player_ids, points, positions, people):
-    """Greedy best lineup: fill single-position slots with the top scorers, then flex slots."""
-    pool = sorted(player_ids, key=lambda pid: -points.get(pid, 0))
-    total = 0.0
-    slots = [s for s in positions if s != 'BN' and s != 'IR']
-    for slot in sorted(slots, key=lambda s: s in SLOTS):  # strict slots first
-        allowed = SLOTS.get(slot, {slot})
-        pick = next((pid for pid in pool if set(people.get(pid, {}).get('fantasy_positions') or []) & allowed), None)
-        if pick:
-            pool.remove(pick)
-            total += points.get(pick, 0)
-    return total
-
-
-def recap(league, matchups, my_roster, people, unavailable=()):
+def recap(matchups, my_roster, people):
     mine = next((m for m in matchups if m['roster_id'] == my_roster), None)
     if not mine or not mine.get('matchup_id'):
         return None
     opp = next(m for m in matchups if m['matchup_id'] == mine['matchup_id'] and m['roster_id'] != my_roster)
     points = mine.get('players_points') or {}
-    top = max(mine.get('starters') or ['0'], key=lambda pid: points.get(pid, 0))
-    pool = [pid for pid in mine.get('players') or [] if pid not in unavailable]  # IR and taxi can't start
-    best = best_lineup_points(pool, points, league['roster_positions'], people)
+    top = sorted((pid for pid in mine.get('starters') or [] if pid != '0'), key=lambda pid: -points.get(pid, 0))[:3]
     return {'me': mine['points'], 'opp': opp['points'], 'opp_roster': opp['roster_id'],
-            'top': player_name(people.get(top)), 'top_points': points.get(top, 0),
-            'bench': max(0.0, best - (mine['points'] or 0))}
+            'top': [(player_name(people.get(pid)), points.get(pid, 0)) for pid in top],
+            'rank': 1 + sum((m['points'] or 0) > (mine['points'] or 0) for m in matchups), 'teams': len(matchups)}
 
 
 # ---------- League lookup for the console ----------
@@ -324,8 +306,7 @@ def fetch_fantasy(settings):
                 warnings.append(f"{player_name(p)} {p['injury_status'].upper()}")
         last = None
         if week > 1:
-            last = recap(league, _get(f'{SLEEPER}/league/{lid}/matchups/{week - 1}') or [], me, people,
-                         set(my_roster.get('reserve') or []) | set(my_roster.get('taxi') or []))
+            last = recap(_get(f'{SLEEPER}/league/{lid}/matchups/{week - 1}') or [], me, people)
         mine = next(((a, b) if a['roster'] == me else (b, a) for a, b in pairs if me in (a['roster'], b['roster'])), None)
         over = bool(mine) and out['week_started'] and settled_over((lid, week), mine[0]['left'] == 0 == mine[1]['left'])
         out['leagues'].append({
@@ -355,8 +336,8 @@ def _sample_league(lid, name, me, nicks, week_scores):
     return {'id': lid, 'name': name, 'me': me, 'nick': dict(enumerate(nicks, 1)),
             'pairs': pairs, 'mine': mine,
             'standings': standings, 'playoff_teams': 6, 'warnings': ['J.JEFFERSON OUT', 'FLEX EMPTY'],
-            'recap': {'me': 112.58, 'opp': 98.4, 'opp_roster': 2, 'top': 'B.TUTEN', 'top_points': 24.7,
-                      'bench': 12.3}}
+            'recap': {'me': 112.58, 'opp': 98.4, 'opp_roster': 2, 'top': [('B.TUTEN', 24.7), ('J.SMITH-NJIGBA', 21.3),
+                      ('S.DARNOLD', 18.9)], 'rank': 3, 'teams': 12}}
 
 
 SAMPLE = {'week': 8, 'nfl_live': True, 'week_started': True, 'game_today': True, 'leagues': [

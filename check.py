@@ -249,7 +249,7 @@ assert football_situation({'possession': '16'}, L, R) == {'possession': 'left', 
 assert football_situation({'possession': '16', 'down': 1, 'distance': 10}, L, R)['down'] is None  # halftime leftovers
 
 # Fantasy: nicknames drop filler and number duplicates; win chance is symmetric
-from pixel.fantasy import nicknames, win_chance, player_name, best_lineup_points
+from pixel.fantasy import nicknames, win_chance, player_name
 assert nicknames({1: 'The Mayor', 2: 'To Infinity and Bijan', 3: 'Mayor of Flavortown', 4: 'Rootin Tootin'}) == \
     {1: 'MAYOR1', 2: 'BIJAN', 3: 'MAYOR2', 4: 'TOOTIN'}
 from pixel.fantasy import short_name, SHORT_WIDTH
@@ -260,10 +260,13 @@ assert player_name({'first_name': 'Harold', 'last_name': 'Fannin Jr.', 'position
 a, b = {'proj': 110, 'sd': 10}, {'proj': 100, 'sd': 10}
 assert abs(win_chance(a, b) + win_chance(b, a) - 1) < 1e-9 and win_chance(a, b) > 0.7
 assert win_chance({'proj': 90, 'sd': 0}, {'proj': 80, 'sd': 0}) == 1.0  # all games over: it's decided
-people = {'q': {'fantasy_positions': ['QB']}, 'r1': {'fantasy_positions': ['RB']}, 'r2': {'fantasy_positions': ['RB']},
-          'w': {'fantasy_positions': ['WR']}}
-assert best_lineup_points(['q', 'r1', 'r2', 'w'], {'q': 10, 'r1': 20, 'r2': 15, 'w': 5}, ['QB', 'RB', 'FLEX', 'BN'],
-                          people) == 45  # RB slot takes r1, FLEX takes r2 over the WR
+# Recap: his top 3 starters, best first (empty slots skipped), and his score's place among every team that week
+from pixel.fantasy import recap
+_m = [{'roster_id': r, 'matchup_id': (r + 1) // 2, 'points': p, 'starters': ['a', 'b', '0', 'c', 'd'] if r == 1 else [],
+       'players_points': {'a': 5, 'b': 20, 'c': 12, 'd': 30}} for r, p in [(1, 90), (2, 80), (3, 120), (4, 95)]]
+_rc = recap(_m, 1, {'d': {'first_name': 'Dee', 'last_name': 'Jones'}})
+assert [p for _, p in _rc['top']] == [30, 20, 12] and _rc['top'][0][0] == 'D.JONES'
+assert (_rc['rank'], _rc['teams'], _rc['opp_roster']) == (3, 4, 2)
 
 # Game over only when ESPN says Final; then the summary replaces the live slide right away
 from pixel.games import parse_game

@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 from . import household, icons
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
-from .games import CHAMPIONSHIPS, TEAMS, close_late, team_active
+from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
 from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
@@ -1011,8 +1011,9 @@ def fantasy_standings(i):
 
 
 def fantasy_recap(i):
-    """Last week's result, top scorer, and points left on the bench. Tuesday only: the week ends with Monday
-    night's game and Sleeper finalizes it overnight, so that's its first 24 hours."""
+    """Last week's result, his top 3 scorers, his record and where his score ranked in the league that week.
+    Tuesday only: the week ends with Monday night's game and Sleeper finalizes it overnight, so that's its first
+    24 hours."""
     def slide(ctx):
         data, lg = _league(ctx, i)
         if not lg or not lg['recap'] or data['week_started'] or ctx.now.weekday() != 1:
@@ -1026,10 +1027,14 @@ def fantasy_recap(i):
         draw_text(img, (0, 25), f"{r['me']:.1f}", TEAL)
         draw_centered(img, 25, '-', GRAY)
         draw_right(img, W - 1, 25, f"{r['opp']:.1f}", CORAL)
-        marquee(img, ctx, (0, 34), W, r['top'], WHITE)
-        draw_text(img, (0, 40), f"TOP {r['top_points']:.1f}", GRAY)
-        draw_text(img, (0, 51), 'BENCH', GRAY)
-        draw_right(img, W - 1, 51, f"+{r['bench']:.1f}", YELLOW)
+        for y, (name, pts) in zip((34, 40, 46), r['top']):
+            pts = f'{pts:.1f}'
+            marquee(img, ctx, (0, y), W - text_width(pts) - 2, name, WHITE)
+            draw_right(img, W - 1, y, pts, GRAY)
+        t = next((t for t in lg['standings'] if t['roster'] == lg['me']), None)
+        if t:
+            draw_text(img, (0, 53), f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else ''), WHITE)
+        draw_right(img, W - 1, 53, f"{ordinal(r['rank'])} OF {r['teams']}", YELLOW)
         return img
     return slide
 
