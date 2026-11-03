@@ -4,9 +4,7 @@ Status, 2026-11-02:
 
 - **Device tests (Phase 0):** both rounds done. The full results are in [device-notes.md](device-notes.md).
 - **What changed because of them:** an earlier draft planned an uploaded clip followed by a card streamed as stills. The tests showed something better, so each alert is now **one GIF played from the Mac**.
-- **Waiting on Matt:**
-  - **D7:** the HOT flash.
-  - **OK on the revised D3/D4:** frame speed and length, now that the 16-frame limit is gone.
+- **Waiting on Matt:** D7, the HOT flash. The revised D3 and D4 were approved on 2026-11-02.
 
 Groups 2 (colours) and 4 (shootout art) slot into Phases 1 and 3.
 
@@ -165,8 +163,8 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 |---|---|---|
 | D1 | The card stays up 4 s, then back to the slide | approved |
 | D2 | The card-only list above | approved |
-| D3 | Action at 50–100 ms a frame (10–20 frames a second), the card cycle at about 250 ms | **revised**: was a fixed 100 ms. Needs your OK |
-| D4 | No frame cap per clip; about 120 frames and 25 KB per alert (start ≤0.4 s) | **revised**: was 16 frames because of uploads. Needs your OK |
+| D3 | Action at 50–100 ms a frame (10–20 frames a second), the card cycle at about 250 ms | approved (revised 2026-11-02) |
+| D4 | No frame cap per clip; about 120 frames and 25 KB per alert (start ≤0.4 s) | approved (revised 2026-11-02) |
 | D5 | Teal MINE tag for your fantasy players | approved |
 | D6 | Your opponent's fantasy players' plays stay dropped | approved |
 | D7 | The HOT flash: (a), (b) or (c) | **open**: (c) recommended |
@@ -181,7 +179,7 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 
 ## 7. Order of work
 
-1. Your call on D7 and OK on the revised D3 and D4.
+1. Your call on D7.
 2. Phase 1: the framework, the card template, the colour rule, the review page and Receiving TD. Then your sign-off.
 3. Phase 2, football, in two batches: touchdowns, then kicks and turnovers.
 4. Phase 3, hockey and soccer. The group 4 shootout art gets its own plan and sign-off first.
