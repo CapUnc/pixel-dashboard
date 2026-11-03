@@ -2,6 +2,8 @@
 Every alert is something the data confirms; when a detail is missing the alert falls back to a plain version
 (a missed field goal with no reason listed is just "NO GOOD")."""
 import re
+import time
+from datetime import datetime
 
 
 ORD = {1: '1ST', 2: '2ND', 3: '3RD', 4: '4TH'}
@@ -206,6 +208,36 @@ def milestones(raw, game, fired):
     return out
 
 
+DUNK_GAP = 300  # seconds: at most one dunk alert this often (Matt's pick, 2026-11-03); dunks in between are skipped
+
+
+def dunk(p, raw, game, state):
+    """A made dunk by our team (the left side, as with milestones), once per play: the slam dunk, or the alley-oop
+    for an alley-oop dunk, with the dunker's name from the box score. At most one every DUNK_GAP seconds of the
+    plays' own clock; a dunk inside the gap is skipped, not saved for later."""
+    kind = (p.get('type') or {}).get('text') or ''
+    if 'Dunk' not in kind or not p.get('scoringPlay') or p.get('id') in state.setdefault('dunks', set()) \
+            or str((p.get('team') or {}).get('id')) != str(game['left']['id']):
+        return []
+    state['dunks'].add(p.get('id'))  # once each, fired or skipped
+    try:
+        when = datetime.fromisoformat(p['wallclock'].replace('Z', '+00:00')).timestamp()
+    except (KeyError, ValueError, AttributeError):
+        when = time.time()
+    if when - state.get('dunk_at', -DUNK_GAP) < DUNK_GAP:
+        return []
+    state['dunk_at'] = when
+    who = str(((p.get('participants') or [{}])[0].get('athlete') or {}).get('id'))
+    name = ''
+    for team in (((raw or {}).get('summary') or {}).get('boxscore') or {}).get('players') or []:
+        for a in team['statistics'][0]['athletes'] if team.get('statistics') else []:
+            if str(a['athlete'].get('id')) == who:
+                name = _name(a['athlete'].get('shortName') or a['athlete'].get('displayName'))
+    alley = 'Alley Oop' in kind
+    return [_alert('dunk', game, game['left'], 'ALLEY-OOP' if alley else 'SLAM DUNK', '',
+                   player=name or _name(p.get('text')), alley=alley, text=p.get('text'))]
+
+
 def detect(prev, game, raw, state):
     """New alerts since the last poll. state: this game's memory (seen plays, what already fired).
     The first look at a game only remembers what's there: no alerts for plays from before we started."""
@@ -224,6 +256,7 @@ def detect(prev, game, raw, state):
     if first:
         if sport == 'basketball':
             milestones(raw, game, state['fired'])  # remember milestones already reached
+            state['dunks'] = {p.get('id') for p in plays if 'Dunk' in ((p.get('type') or {}).get('text') or '')}
         state['close'] = close_late(game) if game['state'] == 'in' else True
         state['label'] = game.get('label')
         return []
@@ -265,6 +298,8 @@ def detect(prev, game, raw, state):
             abbr = state['pat'].pop(p['id'])
             out += point_after(p, game, game['left']['id'] if game['left']['abbr'] == abbr else game['right']['id'])
     if sport == 'basketball':
+        for p in plays:  # every play, every poll: ESPN often relabels a layup or tip as a dunk a few minutes later
+            out += dunk(p, raw, game, state)
         out += milestones(raw, game, state['fired'])
     if sport == 'football' and game.get('red_zone') and not (prev or {}).get('red_zone'):
         poss = game['left'] if game.get('possession') == 'left' else game['right']
@@ -358,7 +393,8 @@ SAMPLES = {
                         stats={'PTS': 24, 'REB': 12, 'AST': 6}),
     'Triple-double': _s('milestone', 'basketball', 'TRIPLE-DOUBLE', '', player='J.RANDLE',
                         stats={'PTS': 21, 'REB': 11, 'AST': 10}),
-    'Slam dunk': _s('dunk', 'basketball', 'SLAM DUNK', '', player='A.EDWARDS'),  # to see it: no play sets it off yet
+    'Slam dunk': _s('dunk', 'basketball', 'SLAM DUNK', '', player='A.EDWARDS'),
+    'Alley-oop': _s('dunk', 'basketball', 'ALLEY-OOP', '', player='R.GOBERT', alley=True),
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
     'Win': _s('win', 'football', 'WIN', '21-17'),
     'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),

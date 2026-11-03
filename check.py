@@ -404,6 +404,22 @@ if rec.exists():
     kinds = [a['kind'] for a in feed.alerts]
     assert kinds.count('td_pass') == 2 and 'two_point' in kinds and kinds[-1] == 'win', kinds
 
+# Wolves dunks (Nov 2 vs MIL): all three made ones, two of them relabelled from a layup and a tip shot minutes
+# later; none for the blocked one or Milwaukee's miss; the gap skips the rest rather than saving them
+rec = Path('data/recordings/nba/2026-11-02-MIL-at-MIN.jsonl.gz')
+if rec.exists():
+    from pixel import alerts as _A
+    from pixel.recorder import read
+    for _gap, _want in ((_A.DUNK_GAP, ['ALLEY-OOP', 'SLAM DUNK', 'SLAM DUNK']), (3 * 3600, ['ALLEY-OOP'])):
+        _A.DUNK_GAP, _keep = _gap, _A.DUNK_GAP
+        feed = G.GameFeed('t', 'basketball/nba', 'basketball', ours='MIN')
+        for poll in read(rec):
+            feed.parse(poll['raw'])
+        _A.DUNK_GAP = _keep
+        dunks = [a for a in feed.alerts if a['kind'] == 'dunk']
+        assert [a['label'] for a in dunks] == _want, dunks
+        assert dunks[0]['alley'] and dunks[0]['player'] == 'R. GOBERT'
+
 # Household: trash night (and a delayed week), countdown wording, holidays, New Year's Eve
 from datetime import date as _date
 assert H.trash_night(datetime(2026, 11, 1, 18, 0, tzinfo=TZ), None)

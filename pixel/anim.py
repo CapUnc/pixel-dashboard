@@ -2204,8 +2204,8 @@ def frames_for(alert):
         return turnover(alert)
     if k == 'milestone':
         return milestone(alert)
-    if k == 'dunk':
-        return dunk(alert)
+    if k == 'dunk':  # a Wolves dunk; an alley-oop dunk plays the passer's lob first
+        return alley_oop(alert) if alert.get('alley') else dunk(alert)
     if k == 'big_run':
         return big_run(alert)
     if k == 'fantasy_flip':
@@ -2232,8 +2232,8 @@ CARD_AFTER = {'td_rush', 'td_return', 'td_defense', 'fg_good', 'extra_point', 'f
 LABELS = {'fg_good': 'GOOD!', 'extra_point': 'GOOD!', 'fg_miss': 'NO GOOD', 'blocked': 'BLOCKED!', 'goal_hockey': 'GOAL!',
           'empty_net': 'GOAL!', 'ps_goal': 'GOAL!', 'ps_save': 'SAVED!', 'goal_soccer': 'GOAL!', 'pk_goal': 'GOAL!',
           'pk_save': 'SAVED!', 'pk_miss': 'MISSED', 'own_goal': 'OWN GOAL', 'td_defense': 'TOUCHDOWN',
-          'home_run': 'HOME RUN', 'run_scored': 'RUN SCORES', 'walk_off': 'WALK-OFF', 'penalty': 'PENALTY',
-          'dunk': 'SLAM DUNK'}
+          'home_run': 'HOME RUN', 'run_scored': 'RUN SCORES', 'walk_off': 'WALK-OFF', 'penalty': 'PENALTY'}
+# (a dunk's card keeps its own label: SLAM DUNK or ALLEY-OOP)
 
 
 def card_alert(alert):
