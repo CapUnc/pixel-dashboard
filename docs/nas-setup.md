@@ -24,10 +24,18 @@ NAS it talks to the real Pixoo.
    ICLOUD_USER=...
    ICLOUD_APP_PASSWORD=...
    SHORTCUT_TOKEN=...
+   SPOTIFY_CLIENT_ID=...
+   SPOTIFY_CLIENT_SECRET=...
    ```
 4. Container Manager → **Project** → **Create** → name it `pixel-display`, path = the project folder, source =
    "Use existing docker-compose.yml". It builds the image and starts the container.
 5. Open `http://<nas address>:8064` on your phone. The live view should match the Pixoo.
+6. **Spotify:** its sign-in only works from a browser on the machine running the display, so sign in once on the
+   Mac (Console → Settings → Spotify → Connect), then copy `data/spotify.json` from the Mac to the NAS's `data/`
+   folder and restart the container.
+7. **Turn off the Mac's copy** so two displays don't fight over the Pixoo:
+   `launchctl bootout gui/$(id -u)/local.pixel-dashboard` on the Mac (and delete
+   `~/Library/LaunchAgents/local.pixel-dashboard.plist` so it doesn't come back at login).
 
 ## After
 
@@ -38,8 +46,16 @@ NAS it talks to the real Pixoo.
 - Point the grocery Shortcut at `http://<nas address>:8064/api/grocery`.
 - Then play a few alerts from the console (Settings → Test mode) and watch the board; the device's measured behaviour is in `docs/device-notes.md`.
 
+## Networking
+
+The container uses host networking (`network_mode: host` in `compose.yaml`). Alert GIFs are played by telling the
+Pixoo a web address on the display's console to fetch them from, and with Docker's default network the display
+would only know its private container address, which the Pixoo can't reach. If the auto-detected address is ever
+wrong (several network cards), set `CONSOLE_HOST=<nas address>` in `.env`.
+
 ## Not yet verified
 
-The image hasn't been built yet (no Docker on the Mac it was written on). If the first build fails, the log in
-Container Manager says why; the likely spots are the Tk library the pixoo package imports, and OpenCV's
-system libraries.
+The image hasn't been built yet: there's no Docker on the Mac it was written on (checked 2026-11-02). If the
+first build fails, the log in Container Manager says why; the likely spots are the Tk library the pixoo package
+imports, and OpenCV's system libraries. The quickest check is to build it once, on the NAS or with Docker Desktop
+on the Mac, before the move.

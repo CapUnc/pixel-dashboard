@@ -5,6 +5,7 @@ Started from the console; the display pauses while one runs. Results go to the l
 import io
 import json
 import logging
+import os
 import socket
 import time
 
@@ -96,7 +97,10 @@ def e4(out):
 
 
 def lan_ip(target):
-    """This Mac's address on the Pixoo's network (no packet is sent)."""
+    """This machine's address on the Pixoo's network (no packet is sent), for GIFs the Pixoo fetches from the
+    console. CONSOLE_HOST overrides it (in a container without host networking it would be the container's)."""
+    if os.environ.get('CONSOLE_HOST'):
+        return os.environ['CONSOLE_HOST']
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect((target, 80))
