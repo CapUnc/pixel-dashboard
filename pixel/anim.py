@@ -914,6 +914,30 @@ def hockey_goal(alert, with_goalie=True):
 
 
 GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
+HOOP = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'hoop' / '0.png'
+
+
+@lru_cache(maxsize=1)
+def hoop_layers():
+    """Matt's hoop (chosen 2026-11-03) as (the whole hoop, its front layer, the rim's middle row). The front layer is
+    what the ball goes behind once it's through: the front half of the orange rim and the net below it, within the
+    rim's width. Black is see-through."""
+    src = Image.open(HOOP).convert('RGB')
+    w, h = src.size
+    orange = [(x, y) for y in range(h) for x in range(w) if (lambda c: c[0] > 200 and 70 < c[1] < 170 and c[2] < 100)(src.getpixel((x, y)))]
+    top, bottom = min(y for _, y in orange), max(y for _, y in orange)
+    left, right = min(x for x, _ in orange), max(x for x, _ in orange)
+    mid = (top + bottom) // 2
+    hoop, front = Image.new('RGBA', (w, h)), Image.new('RGBA', (w, h))
+    for y in range(h):
+        for x in range(w):
+            c = src.getpixel((x, y))
+            if c == (0, 0, 0):
+                continue
+            hoop.putpixel((x, y), c + (255,))
+            if left <= x <= right and (y > bottom or (y >= mid and (x, y) in orange)):
+                front.putpixel((x, y), c + (255,))
+    return hoop, front, mid
 
 
 @lru_cache(maxsize=64)
@@ -1692,41 +1716,18 @@ def swish(alert):
             basketball(d, px + 11 + 50 * u, py - 3 - 40 * math.sin(u * math.pi * 0.6), 4)
 
     def drop(img, t):
-        """A real basket from the front: the backboard filling the top (its shooter's square running off the top,
-        as it would this close), the rim mounted on the board's lower part with the board showing just below it,
-        the net hanging in front of the board. The ball drops straight through."""
+        """Matt's hoop (drawn in Gemini, cleaned to 60 x 56 LEDs): the ball drops in front of the backboard and the
+        back of the rim, then behind the front of the rim and the net strands, through and out the bottom."""
         d = ImageDraw.Draw(img)
         d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
-        d.rectangle([LO, LO, HI, 37], fill=(222, 225, 230))  # the backboard
-        d.line([(LO, 38), (HI, 38)], fill=(120, 125, 135))  # its bottom edge
-        d.line([(LO, 39), (HI, 39)], fill=(70, 75, 85))
-        d.rectangle([13, LO - 4, 51, 28], outline=RED)  # the shooter's square, its top off the screen
-        d.rectangle([13, LO - 4, 51, 28], outline=None)
-        d.line([(13, 29), (51, 29)], fill=RED)
-        rim, ry = 16, 30  # half the rim's width (about twice the ball across) and where its back edge sits
-        d.rectangle([29, ry + 2, 35, 37], fill=(150, 155, 165))  # the bracket: rim to board, short
-        bx, by = 32, -10 + 80 * t  # the ball drops straight through
-        d.arc([32 - rim, ry - 4, 32 + rim, ry + 4], 180, 360, fill=(200, 80, 20), width=2)  # back of the rim
-        if by < ry + 4:
-            basketball(d, bx, by, 8)
-        inside = ry + 4 <= by <= ry + 36
-        top_y, bottom_y = ry + 3, ry + 24
-        strand = lambda k: (32 - rim + 2 + k * (2 * rim - 4) / 8, 32 - rim * 0.6 + k * rim * 1.2 / 8)  # noqa: E731
-        for k in range(9):  # the net, tapering; pushed out while the ball's in it and snapping after
-            top, bottom = strand(k)
-            bulge = (k - 4) * (0.6 if inside else 0) + (math.sin(t * 40 + k) if 0.55 < t else 0)
-            d.line([(top, top_y), (bottom + bulge, bottom_y)], fill=(225, 225, 230))
-        for y in (ry + 9, ry + 15, ry + 21):  # the mesh across
-            w = rim - 2 - (y - top_y) * 0.3
-            d.line([(32 - w, y), (32 + w, y)], fill=(150, 150, 165))
-        if by >= ry + 4:
-            basketball(d, bx, by, 8)
-            for k in range(1, 9, 2):  # the front strands over the ball
-                top, bottom = strand(k)
-                d.line([(top, top_y), (bottom, bottom_y)], fill=(225, 225, 230))
-        d.arc([32 - rim, ry - 2, 32 + rim, ry + 6], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
+        hoop, front, mid = hoop_layers()
+        img.paste(hoop, (LO, LO), hoop)
+        bx, by = 32, -10 + 80 * t
+        basketball(d, bx, by, 8)
+        if by >= LO + mid:  # through the rim: its front edge and the net are in front of the ball now
+            sway = (1 if int(t * 30) % 2 else -1) if 0.55 < t < 0.8 else 0  # the net snaps as it goes
+            img.paste(front, (LO + sway, LO), front)
 
-    # the drop ends with the ball in the net as it snaps, then holds there (it never falls out and comes back)
     # the ball drops through the net and out the bottom, no pause; then a moment on the empty net, still swaying
     return seg(jumper, 22) + seg(drop, 26) + beat(lambda img, t: drop(img, 1.0 - 0.02 * (int(t * 8) % 2)), 10)
 

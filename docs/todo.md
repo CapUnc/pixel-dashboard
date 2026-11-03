@@ -4,7 +4,6 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
 
 ## Waiting on Matt
 
-- **A new basketball hoop:** make one in Gemini with the prompt from 2026-11-03 and drop it in `assets/candidates/hoop/manual/`. Then I clean it to the grid and put it into the basketball close-up (win, milestone, big run), with the ball passing behind the net strands.
 - **Review the alerts:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
    - **Back for a look (changed 2026-11-03):** every kick (spin, labels, crossbar), every hockey goal (your new goalie), the three cards (the referee's legs), and the basketball win, milestone and big run (the ball drops through).
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
