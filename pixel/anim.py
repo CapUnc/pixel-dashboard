@@ -1402,15 +1402,21 @@ def home_run(alert):
         ballpark(d, 24, 20)
         d.rectangle([LO, 50, HI, HI], fill=DIRT)
         d.rectangle([26, 57, 38, 58], fill=WHITE)  # the plate, edge-on
-        bx, by = 6, 31
+        bx, by = 6 + (7 * min(1.0, (t - 0.8) / 0.2) if t > 0.8 else 0), 31  # after the drop: first steps to first
         art(d, bx, by, BATTER, c)
-        hx, hy = bx + 12, by + 12
+        hx, hy = 6 + 12, by + 12  # where his hands were for the swing
         # the swing as key positions: (time, hands dx, hands dy, bat angle; 0 points at the pitcher, -90 up)
         keys = [(0.0, 0, 0, -115), (0.36, 0, 0, -115), (0.42, -2, -1, -130),  # ready, then the load
                 (0.46, 2, 2, -172),  # hands drive forward, the barrel drops flat behind them
                 (0.52, 4, 3, 0),  # through the zone: level at the pitcher on contact
-                (0.58, 4, 0, -55), (0.68, 2, -4, -200), (1.0, 2, -4, -200)]  # extension, then the wrap
-        for (t0, x0, y0, a0), (t1, x1, y1, a1) in zip(keys, keys[1:]):
+                (0.58, 4, -1, -55), (0.66, 2, -6, -100), (1.0, 2, -6, -100)]  # extension, a one-handed finish up high
+        if t > 0.7:  # he lets the bat go: it tumbles once and lands on the dirt beside the plate, a little bounce
+            u = min(1.0, (t - 0.7) / 0.18)
+            fx, fy = hx + 2 - 9 * u, hy - 6 + (57 - hy + 6) * u * u
+            if u >= 1 and t < 0.94:
+                fy -= 2 * math.sin(math.pi * (t - 0.88) / 0.06) if t < 0.94 else 0
+            bat(d, fx, fy, -100 - 260 * u if u < 1 else 180)
+        for (t0, x0, y0, a0), (t1, x1, y1, a1) in zip(keys if t <= 0.7 else [], keys[1:]):
             if t <= t1:
                 u = (t - t0) / (t1 - t0) if t1 > t0 else 1
                 px, py = hx + x0 + (x1 - x0) * u, hy + y0 + (y1 - y0) * u
@@ -1544,9 +1550,27 @@ def walk_off(alert):
     """The winning run slides in, the team mobs the plate, then WALK-OFF WIN with confetti."""
     c, _ = colors(alert)
 
-    def pile(img, t):
-        mob(img, t, c)
-        ImageDraw.Draw(img).rectangle([LO, LO, HI, 14], fill=(8, 12, 40))
+    other = colors(alert)[1]
+
+    def pile(img, t):  # the same scene as the slide: the catcher jogs off, the team runs in and jumps around him
+        d = ImageDraw.Draw(img)
+        plate_scene(d)
+        art(d, 40, 33, UMP_SAFE, (40, 40, 50))
+        cx = 36 + 34 * ease(min(1.0, t / 0.3))
+        if cx < HI:
+            bb_runner(d, cx, 31, other, t)  # the catcher, gone off the right
+        if t < 0.15:
+            art(d, 12, 45, SLIDER, c)  # still on the plate, then up
+        else:
+            bb_runner(d, 14, 31 - abs(math.sin(t * 9)) * 6, c, t)
+        for k in range(4):  # teammates in from the left, then jumping around him, each on his own beat
+            target = -4 + k * 13 + (6 if k > 1 else 0)
+            x = -22 + (target + 22) * ease(min(1.0, max(0.0, t - 0.08) / 0.35))
+            hop = abs(math.sin(t * 9 + k * 1.3)) * 7 if t > 0.45 else 0
+            bb_runner(d, x, 31 - hop, c, t + k * 0.25)
+        if t > 0.5:
+            confetti(img, t, [c, YELLOW, WHITE], seed=4)
+        d.rectangle([LO, LO, HI, 14], fill=(8, 12, 40))
         big(img, 3, 'WALK-OFF', YELLOW if int(t * 12) % 2 else WHITE, 2)
 
     def win_(img, t):
