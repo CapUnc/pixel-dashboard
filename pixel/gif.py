@@ -8,6 +8,11 @@ import socket
 import requests
 from PIL import Image
 
+
+class Refused(requests.RequestException):
+    """The Pixoo answered but wouldn't play the GIF (as opposed to not answering at all)."""
+
+
 MAX_FRAME_MS = 1000  # the Pixoo cuts longer frames to about 1 s, so longer holds repeat the frame
 STORE = {}  # n -> GIF bytes, the last 20, served at /alert.gif?n=...
 _n = [0]
@@ -53,5 +58,5 @@ def play(pixoo_ip, port, data):
     answer = requests.post(f'http://{pixoo_ip}/post', timeout=5,
                            json={'Command': 'Device/PlayTFGif', 'FileType': 2, 'FileName': url}).json()
     if answer.get('error_code') != 0:
-        raise requests.RequestException(f'PlayTFGif refused: {answer}')
+        raise Refused(f'PlayTFGif refused: {answer}')
     return n

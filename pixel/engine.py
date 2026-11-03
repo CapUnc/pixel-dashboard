@@ -224,7 +224,6 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
-GIF_AFTER = 20  # seconds slides go as GIFs after an alert, so one right behind it starts without the HOT flash (D7 (c))
 START_DELAY = 0.2  # seconds the Pixoo takes to fetch and start an alert GIF (measured 0.1-0.4)
 
 
@@ -276,7 +275,7 @@ class Output:
         self.down_since, self.error = None, ''  # when pushes started failing, and why (for the console)
         self.probed_at = self.synced_at = 0.0
         self.port = 8064  # the console's, for GIFs the Pixoo fetches; set by main
-        self.gif_until = 0.0  # until then slides go as GIFs too (just after an alert)
+        self.still_until = 0.0  # until then pictures go as plain stills (after the Pixoo refused a GIF)
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text drawn in. The Pixoo's own text is no use here: its
@@ -296,10 +295,10 @@ class Output:
             if self.simulated:  # push every tick so the Tk window stays responsive
                 self._push(view if screen_on else blank())
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
-                if devtest.GIF_TEST.on:  # the overnight test (todo 5a): the picture goes as a GIF it fetches
+                if devtest.GIF_TEST.on:  # the overnight test: the picture goes as a GIF it fetches, logged
                     devtest.GIF_TEST.push(self, view, self.port)
-                elif time.monotonic() < self.gif_until:
-                    self._push_gif(view)
+                elif time.monotonic() >= self.still_until and self._push_gif(view):
+                    pass  # every picture as a GIF the Pixoo fetches: it never leaves GIF mode, so no HOT flash
                 else:
                     self._sync_id()
                     self._push(view)
@@ -373,7 +372,6 @@ class Output:
             data = gif.make(frames, durations)
             n = gif.play(self.pixoo.ip_address, self.port, data)
             start = time.monotonic() + START_DELAY
-            self.gif_until = start + hand_back / 1000 + GIF_AFTER
             self.last_bytes, self.last_push = None, start + hand_back / 1000 - 0.25  # nothing on top meanwhile
             log.info('alert %s: GIF %d, %d frames, %d bytes, sent in %.2f s, hand back in %.1f s',
                      label or '?', n, len(frames), len(data), time.monotonic() - started, hand_back / 1000)
@@ -387,8 +385,17 @@ class Output:
             return None
 
     def _push_gif(self, img):
-        """A slide picture as a one-frame GIF: after an alert, so the next one starts GIF to GIF (no HOT flash)."""
-        gif.play(self.pixoo.ip_address, self.port, gif.make([img], [1000]))
+        """A picture as a one-frame GIF the Pixoo fetches (to do 11). The Pixoo then never leaves GIF mode, so its HOT
+        flash only ever shows once, at start-up. Measured overnight: 3,215 of 3,216 fetched, typically in 0.06 s.
+        If it refuses one, pictures go as plain stills for 10 minutes (False); a dropped connection is raised, as
+        for any push."""
+        try:
+            gif.play(self.pixoo.ip_address, self.port, gif.make([img], [1000]))
+            return True
+        except gif.Refused as e:
+            log.warning('pixoo refused a GIF, sending plain pictures for 10 minutes: %s', e)
+            self.still_until = time.monotonic() + 600
+            return False
 
     def _push(self, img):
         self.pixoo.draw_image(img)
