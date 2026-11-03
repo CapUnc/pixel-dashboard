@@ -186,3 +186,15 @@ Recording started just after A1, so A1 is in the log only (accepted, still pushe
 - **So far, GIF mode itself has never missed a picture.** The test now counts a drop like this as an outage, not a failure (`devtest.GifTest`), and needs a full night to answer the question.
 - **Also found:** the Pixoo reports the next picture id (one past the last picture). The once-a-minute id check had treated that as drift and "lined up" every minute. It's fixed; one ahead now counts as in step.
 
+### Overnight GIF-mode test (5a), second run, 2026-11-03 01:56–09:00
+
+**Clean.** It ran the whole night and stopped at 9 AM as planned.
+
+- **Pictures:** 3,216 sent as one-frame GIFs (every changed picture, at up to 4 a second while text scrolled, screen off in quiet hours). 3,215 were fetched.
+- **Speed:** typically 0.064 s from command to fetch, 90th percentile 0.14 s, 99th 0.23 s, worst 0.71 s.
+- **Reliability:** no errors, no Wi-Fi outages, no skips. All 423 health checks answered.
+- **The one miss** (02:39:56): the Pixoo took 1.6 s to accept the command, then never fetched that picture. The next one, 4 s later, was fine. On the board that's the previous picture staying up 4 s longer, not a blank or a flash.
+- **Longest gap between fetches:** 31.8 s, a still slide doing nothing, which is normal.
+
+**Conclusion:** the Pixoo can stay in GIF mode for good. Option (b) (every picture as a GIF, so no HOT flash ever and smoother motion) is safe to build. Planned as `docs/todo.md` group 11.
+

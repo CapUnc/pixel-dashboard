@@ -2,8 +2,11 @@
 (75 ms a frame, 3 seconds a segment). Teams fill colour slots, so one animation works for any team.
 Players are hand-drawn letter maps (art()) in the style of Matt's reference images."""
 import math
+from functools import lru_cache
+from pathlib import Path
 import random
 import re
+import zlib
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
@@ -534,12 +537,20 @@ def uprights(d, flash=False):
 
 
 BLOCK_AT = 0.33  # how far into the kick the blocker gets there: the ball all but at the bar, headed in
-CROSSBAR_AT = 0.36  # when a kick that hits the crossbar meets it
+CROSSBAR_AT = 0.7  # when a kick that hits the crossbar comes down onto it
 
 
-def kicked_ball(d, x, y, scale):
-    """A kicked football seen from behind: standing up and down, laces showing, not lying sideways like a pass."""
-    rx, ry = 2 * scale, 3.5 * scale
+def kick_label(label):
+    """'52 YD FIELD GOAL' -> ('FIELD GOAL', '52 YARDS'): too wide for the screen on one line."""
+    m = re.match(r'(\d+) YD (.+)', label or '')
+    return (m[2], f'{m[1]} YARDS') if m else (label, '')
+
+
+def kicked_ball(d, x, y, scale, turn=0.0):
+    """A kicked football seen from behind: standing up and down, laces showing, not lying sideways like a pass,
+    and tumbling end over end: tall, then nearly round as an end turns toward us, then tall again (turn: radians)."""
+    rx = 2 * scale
+    ry = rx + (1.5 * scale) * abs(math.cos(turn))
     d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=BROWN, outline=INK)
     if ry >= 2.5:
         d.line([(x, y - 1), (x, y + 1)], fill=WHITE)
@@ -550,6 +561,8 @@ def kick(alert, label, outcome):
     HIT CROSSBAR, MISS or BLOCKED. Every kick starts the same, ball rising straight at the posts, so nobody can
     tell how it ends until it does; BLOCKED: a defender dives in from off the left edge and gets a hand on it."""
     c, other = colors(alert)
+
+    side = -1 if zlib.crc32(str(alert.get('text') or alert.get('player') or label).encode()) % 2 else 1  # crossbar
 
     def fly(img, t):
         d = ImageDraw.Draw(img)
@@ -581,23 +594,31 @@ def kick(alert, label, outcome):
                 y = 94.1 * t * t - 94.1 * t + 56
             else:
                 y = 44 - (3 * math.sin(math.pi * (t - 0.85) / 0.1) if t < 0.95 else 0)  # one small bounce
-        elif outcome == 'HIT CROSSBAR' and t > CROSSBAR_AT:  # straight into the bar: doink, back up and toward us
-            k = (t - CROSSBAR_AT) / (1 - CROSSBAR_AT)
-            y = 30 - 14 * k + 40 * k * k
-            size = 4 - 2 * CROSSBAR_AT + 1.2 * k  # coming back: a little bigger
-            if t < CROSSBAR_AT + 0.05:
-                for px, py in ((-4, -2), (4, -2), (-3, -4), (3, -4), (0, -5)):
-                    d.point((32 + px, 29 + py), YELLOW)
+        elif outcome == 'HIT CROSSBAR' and t > 0.55:  # up well above the bar, then down onto it, then off to the side
+            top = 56 - 44 * ease(0.55)
+            if t < CROSSBAR_AT:
+                y = top + (27 - top) * ((t - 0.55) / (CROSSBAR_AT - 0.55)) ** 2  # dropping onto the top of the bar
+            else:
+                k = (t - CROSSBAR_AT) / (1 - CROSSBAR_AT)
+                x = 32 + side * 30 * k  # off the bar and away past an upright
+                y = 27 - 9 * k + 45 * k * k
+                if t < CROSSBAR_AT + 0.05:
+                    for px, py in ((-4, -2), (4, -2), (-3, -4), (3, -4), (0, -5)):
+                        d.point((32 + px, 28 + py), YELLOW)
+            size = 4 - 2 * min(t, CROSSBAR_AT)
         elif outcome == 'HIT UPRIGHT' and t > 0.6:  # doink off the right upright
             y = 56 - 44 * ease(0.6) + (t - 0.6) * 60
             x = 42 - (t - 0.6) * 15
-        kicked_ball(d, x, y, size / 2)
+        kicked_ball(d, x, y, size / 2, t * 14)  # end over end, about three times a second
     result = 'GOOD!' if outcome == 'good' else 'BLOCKED!' if outcome == 'BLOCKED' else 'NO GOOD'
 
     def say(img, t):
         if t > 0.25 or int(t * 16) % 2:
             big(img, 14, result, GREEN if outcome == 'good' else RED, 3)
-        big(img, 34, label, other if outcome == 'BLOCKED' else c, 2)  # a block is the other team's moment
+        what, dist = kick_label(label)
+        big(img, 34, what, other if outcome == 'BLOCKED' else c, 2)  # a block is the other team's moment
+        if dist and outcome == 'good':
+            small(img, 48, dist, WHITE)
         if outcome == 'BLOCKED' and alert.get('player'):
             small(img, 48, alert['player'], WHITE)
         elif outcome not in ('good', 'BLOCKED') and alert.get('reason'):
@@ -872,15 +893,9 @@ def hockey_goal(alert, with_goalie=True):
         d.rectangle([x1 - 1, y0, x1, y1], fill=NET_RED)
         d.rectangle([x0, y0, x1, y0 + 1], fill=NET_RED)
         goal_lamp(d, 27, 11, hit, t)  # the goal light on top of the net
-        if with_goalie:
-            art(d, 19, 21, HK_GOALIE_SAD if t > 0.8 else HK_GOALIE, other)
-            d.line([(22, 37), (28, 47)], fill=STICK, width=2)  # stick from the blocker down to the ice
-            d.rectangle([28, 46, 35, 47], fill=STICK)
-            if 0.45 < t < 0.75:  # his catching glove comes up on his arm, a moment too late
-                rise = min(1.0, (t - 0.45) / 0.12)
-                gx, gy = 40, round(32 - 7 * rise)
-                d.line([(38, 36), (gx + 3, gy + 7)], fill=other, width=2)  # the arm
-                art(d, gx, gy, HK_GLOVE, other)
+        if with_goalie:  # Matt's goalie (drawn in Gemini, cleaned to the grid), in his team's colours
+            g = goalie_front(other, tuple(alert['other'].get('colors') or ()))
+            img.paste(g, (19, 21 + (1 if t > 0.8 else 0)), g)  # slumps a pixel when beaten
         u = min(1, t / 0.62)
         if with_goalie:  # a shot: up over the glove into the top corner
             px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
@@ -896,6 +911,30 @@ def hockey_goal(alert, with_goalie=True):
     # hold on the beaten goalie, head down, puck in the net, the light still flashing
     freeze = beat(shot, 20, flash=True) if with_goalie else beat(shot, flash=True)
     return seg(shot, 32) + freeze + banner(dict(alert, label='GOAL!'), c, lines)
+
+
+GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
+
+
+@lru_cache(maxsize=64)
+def goalie_front(main, team_colors_raw):
+    """The head-on goalie (assets/approved/hockey/goalie_front, chosen by Matt 2026-11-03): magenta parts (jersey,
+    chest) in his team's colour as the alert shows it, cyan parts (pads, blocker, glove) in its second colour if that's
+    usable and stands apart (or its main colour when the jersey has gone to white), else classic white pads. Black
+    stays see-through."""
+    src = Image.open(GOALIE_FRONT).convert('RGB')
+    raw = [c for c in team_colors_raw if c and len(c) == 6]
+    alts = [team_color([c]) for c in raw[1:] + raw[:1]]  # its second colour, else its main one (a white jersey)
+    pad = next((a for a in alts if a != WHITE and sum(abs(x - y) for x, y in zip(a, main)) >= 120), (225, 228, 235))
+    shade = lambda c, k: tuple(int(v * k) for v in c)  # noqa: E731
+    swap = {(255, 0, 255): main, (170, 0, 170): shade(main, 0.65),
+            (0, 255, 255): pad, (0, 170, 170): shade(pad, 0.7), (40, 120, 60): shade(pad, 0.7)}
+    out = Image.new('RGBA', src.size)
+    for xy in ((x, y) for y in range(src.height) for x in range(src.width)):
+        c = src.getpixel(xy)
+        if c != (0, 0, 0):
+            out.putpixel(xy, swap.get(c, c) + (255,))
+    return out
 
 
 HK_GLOVE = [  # the goalie's catching glove, palm out: brown leather, the cuff in his team colour
@@ -1174,7 +1213,7 @@ REF = [  # the referee, one arm straight up with the card
 
 
 STANDING = KEEPER_HEAD + [r.replace('Y', 'F').replace('y', 'f') for r in KEEPER_BODY]  # a field player (no gloves)
-REF_RAISE = REF + KEEPER_BODY[10:]  # the referee with his arm up (and legs), same height as STANDING
+REF_RAISE = REF  # the referee with his arm up: 27 rows with his own legs, the same height as STANDING
 REF_KIT = (85, 85, 95)  # grey: black would vanish into the night
 
 
@@ -1197,8 +1236,8 @@ def card(alert, red, second=False):
                 u = (t - 0.38) / 0.12
                 d.rectangle([rx + 16, ry + 15 - 8 * u, rx + 17, ry + 21 - 8 * u], fill=(40, 40, 45))
         else:
-            art(d, rx, ry - 3, REF_RAISE, REF_KIT)
-            cx, cy = rx + 14, ry - 13  # in his raised hand
+            art(d, rx, ry, REF_RAISE, REF_KIT)  # feet on the same line as while he walked
+            cx, cy = rx + 14, ry - 10  # in his raised hand
             if t < 0.58:
                 d.rectangle([cx + 2, cy, cx + 3, cy + 9], fill=(40, 40, 45))  # still edge-on
             else:  # turned to face us
@@ -1680,7 +1719,8 @@ def swish(alert):
         d.arc([32 - rim, ry - 2, 32 + rim, ry + 6], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
 
     # the drop ends with the ball in the net as it snaps, then holds there (it never falls out and comes back)
-    return seg(jumper, 22) + seg(lambda img, t: drop(img, 0.7 * t), 22) + beat(lambda img, t: drop(img, 0.7 * t), 12)
+    # the ball drops through the net and out the bottom, no pause; then a moment on the empty net, still swaying
+    return seg(jumper, 22) + seg(drop, 26) + beat(lambda img, t: drop(img, 1.0 - 0.02 * (int(t * 8) % 2)), 10)
 
 
 def milestone(alert):
