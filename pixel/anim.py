@@ -1120,7 +1120,12 @@ def soccer_goal(alert, kind='goal'):
         x, y = 32 + (tx - 32) * u, 62 + (ty - 62) * u
         if kind == 'pk_save' and t > 0.4:  # he reads it: a full-stretch dive to the corner, gloves first
             dv = ease(min(1, (t - 0.4) / 0.32))
-            spun(img, 32 + (tx - 8 - 32) * dv, 36 + (ty + 7 - 36) * dv, KEEPER_UP, other, 70 * dv)
+            fall = ease(min(1.0, max(0.0, t - 0.72) / 0.16))  # then down onto the grass on his side
+            spun(img, 32 + (tx - 8 - 32) * dv + 2 * fall, 36 + (ty + 7 - 36) * dv + (41 - ty - 7) * fall, KEEPER_UP,
+                 other, 70 * dv + 22 * fall)
+            if 0.86 < t < 0.94:  # the landing
+                for px in (-12, -7, 6, 11):
+                    d.point((tx - 6 + px, 49), (170, 170, 150))
             if t > 0.72:  # palmed away: off past the post
                 v = (t - 0.72) / 0.28
                 x, y = tx + 18 * v, ty - 6 * v + 10 * v * v
@@ -1168,21 +1173,44 @@ REF = [  # the referee, one arm straight up with the card
 ] + KEEPER_BODY[10:]
 
 
+STANDING = KEEPER_HEAD + [r.replace('Y', 'F').replace('y', 'f') for r in KEEPER_BODY]  # a field player (no gloves)
+REF_RAISE = REF + KEEPER_BODY[10:]  # the referee with his arm up (and legs), same height as STANDING
+REF_KIT = (85, 85, 95)  # grey: black would vanish into the night
+
+
 def card(alert, red, second=False):
-    """The referee pulls the card and holds it up; a second yellow turns into the red."""
-    def show_card(color):
-        def show(img, t):
-            d = ImageDraw.Draw(img)
-            ballpark(d, 50, 20)
-            rise = ease(min(1, t / 0.4))
-            art(d, 14, 23 + 8 * (1 - rise), REF, (85, 85, 95))  # grey kit: black would vanish into the night
-            cy = 23 + 8 * (1 - rise) - 9  # the card, up in his hand
-            d.rectangle([28, cy, 34, cy + 9], fill=color, outline=INK)
-            small(img, 4, 'RED CARD' if color == RED else 'YELLOW CARD', color)
-            if t > 0.5:
-                small(img, 55, alert.get('player', ''), WHITE)
-        return seg(show, 30) + beat(show)
-    return (show_card(YELLOW) if second else []) + show_card(RED if red else YELLOW)
+    """Every card starts the same, so nobody knows which it is: the player stands there in his team's colours, the
+    referee walks up, reaches into his pocket and brings the card out edge-on, raises it, and only then does it turn
+    to face us, yellow or red; a second yellow shows the yellow, then the red follows in his other hand."""
+    c, _ = colors(alert)
+    first = YELLOW if second or not red else RED
+
+    def scene(img, t):
+        d = ImageDraw.Draw(img)
+        ballpark(d, 50, 20)
+        art(d, 6, 24, STANDING, c)  # the player, waiting
+        walk = ease(min(1.0, t / 0.35))
+        rx, ry = HI + 2 - (HI + 2 - 30) * walk, 24 - (abs(math.sin(t * 22)) if t < 0.35 else 0)
+        if t < 0.5:
+            art(d, rx, ry, STANDING, REF_KIT)
+            if t > 0.38:  # into the back pocket: the card comes out edge-on, a dark sliver, so you can't see which
+                u = (t - 0.38) / 0.12
+                d.rectangle([rx + 16, ry + 15 - 8 * u, rx + 17, ry + 21 - 8 * u], fill=(40, 40, 45))
+        else:
+            art(d, rx, ry - 3, REF_RAISE, REF_KIT)
+            cx, cy = rx + 14, ry - 13  # in his raised hand
+            if t < 0.58:
+                d.rectangle([cx + 2, cy, cx + 3, cy + 9], fill=(40, 40, 45))  # still edge-on
+            else:  # turned to face us
+                d.rectangle([cx, cy, cx + 6, cy + 9], fill=first, outline=INK)
+            if second and t > 0.78:  # the red follows in his other hand
+                d.line([(rx + 5, ry + 13), (rx + 2, ry - 2)], fill=REF_KIT, width=2)
+                d.rectangle([rx - 2, ry - 12, rx + 4, ry - 3], fill=RED, outline=INK)
+        if t > 0.6:
+            label = '2ND YELLOW' if second else 'RED CARD' if red else 'YELLOW CARD'
+            small(img, 4, label, RED if (second and t > 0.78) or (red and not second) else YELLOW)
+            small(img, 55, alert.get('player', ''), WHITE)
+    return seg(scene, 40) + beat(scene, 16)
 
 
 # ---------- Baseball, basketball ----------
