@@ -1060,7 +1060,7 @@ def soccer_goal(alert, kind='goal'):
         d.rectangle([LO, LO, HI, HI], fill=(8, 8, 12))
         d.rectangle([LO, 50, HI, HI], fill=GRASS)
         hit = beaten and t > 0.72
-        tx, ty = {'pk_save': (38, 24), 'pk_miss': (58, 3), 'own_goal': (14, 30)}.get(kind, (49, 19))
+        tx, ty = {'pk_miss': (58, 3), 'own_goal': (14, 30)}.get(kind, (49, 19))  # a save heads for the same corner
         for x in range(9, 56, 5):  # the net; it bulges back where the ball went in
             dx = 1 if hit and abs(x - tx) < 7 else 0
             d.line([(x + dx, 15), (x + dx, 49)], fill=(80, 80, 85))
@@ -1071,13 +1071,20 @@ def soccer_goal(alert, kind='goal'):
         d.rectangle([57, 12, 59, 50], fill=WHITE)
         for x in range(LO, HI, 3):  # tufts
             d.point((x, 49 - (x * 7) % 3 // 2), (60, 170, 70))
-        if kind == 'pk_save' and t > 0.45:
-            art(d, 22, 23, KEEPER_UP, other)
-        else:
-            art(d, 22, 23, KEEPER_SAD if beaten and t > 0.8 else KEEPER, other)
         u = ease(min(1, t / 0.72))
         x, y = 32 + (tx - 32) * u, 62 + (ty - 62) * u
+        if kind == 'pk_save' and t > 0.4:  # he reads it: a full-stretch dive to the corner, gloves first
+            dv = ease(min(1, (t - 0.4) / 0.32))
+            spun(img, 32 + (tx - 8 - 32) * dv, 36 + (ty + 7 - 36) * dv, KEEPER_UP, other, 70 * dv)
+            if t > 0.72:  # palmed away: off past the post
+                v = (t - 0.72) / 0.28
+                x, y = tx + 18 * v, ty - 6 * v + 10 * v * v
+        else:
+            art(d, 22, 23, KEEPER_SAD if beaten and t > 0.8 else KEEPER, other)
         soccer_ball(d, x, y, max(2, round(7 - 5 * u)))  # shrinks with depth
+        if kind == 'pk_save' and 0.72 < t < 0.8:  # the touch
+            for px, py in ((-3, -3), (3, -3), (0, -4), (-4, 1)):
+                d.point((tx + px, ty + py), YELLOW)
         if hit and t < 0.9:  # the net takes it: a burst of lines
             for a in range(8):
                 ang = a * math.pi / 4
@@ -1547,25 +1554,25 @@ def swish(alert):
         d.rectangle([22, LO, 42, 8], outline=RED)
         d.rectangle([30, 10, 34, 15], fill=GRAY)  # the bracket
         bx, by = 32, -10 + 80 * t  # the ball drops straight through
-        d.arc([12, 14, 52, 22], 180, 360, fill=(200, 80, 20), width=2)  # back of the rim
+        rim = 16  # half the rim's width: about twice the ball across, as on a real hoop (was 20)
+        d.arc([32 - rim, 14, 32 + rim, 22], 180, 360, fill=(200, 80, 20), width=2)  # back of the rim
         if by < 18:
             basketball(d, bx, by, 8)
         inside = 18 <= by <= 50
-        for k in range(9):  # the net, pushed out while the ball's in it and snapping after
-            top = 14 + k * 4.5
+        strand = lambda k: (32 - rim + 2 + k * (2 * rim - 4) / 8, 32 - rim * 0.6 + k * rim * 1.2 / 8)  # noqa: E731
+        for k in range(9):  # the net, tapering; pushed out while the ball's in it and snapping after
+            top, bottom = strand(k)
             bulge = (k - 4) * (0.6 if inside else 0) + (math.sin(t * 40 + k) if 0.55 < t else 0)
-            bottom = 21 + k * 2.75 + bulge
-            d.line([(top, 21), (bottom, 46)], fill=(225, 225, 230))
-        for y in (28, 35, 42):  # the mesh across
-            w = 19 - (y - 21) * 0.32
+            d.line([(top, 21), (bottom + bulge, 44)], fill=(225, 225, 230))
+        for y in (28, 34, 40):  # the mesh across
+            w = rim - 2 - (y - 21) * 0.26
             d.line([(32 - w, y), (32 + w, y)], fill=(170, 170, 180))
         if by >= 18:
             basketball(d, bx, by, 8)
-            for k in range(9):  # the front strands over the ball
-                if k % 2:
-                    top = 14 + k * 4.5
-                    d.line([(top, 21), (21 + k * 2.75, 46)], fill=(225, 225, 230))
-        d.arc([12, 16, 52, 24], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
+            for k in range(1, 9, 2):  # the front strands over the ball
+                top, bottom = strand(k)
+                d.line([(top, 21), (bottom, 44)], fill=(225, 225, 230))
+        d.arc([32 - rim, 16, 32 + rim, 24], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
 
     # the drop ends with the ball in the net as it snaps, then holds there (it never falls out and comes back)
     return seg(jumper, 22) + seg(lambda img, t: drop(img, 0.7 * t), 22) + beat(lambda img, t: drop(img, 0.7 * t), 12)
