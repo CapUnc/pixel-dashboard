@@ -552,7 +552,7 @@ def kicked_ball(d, x, y, scale, turn=0.0):
     rx = 2 * scale
     ry = rx + (1.5 * scale) * abs(math.cos(turn))
     d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=BROWN, outline=INK)
-    if ry >= 2.5:
+    if ry >= 2.5 and math.cos(turn) > 0.3:  # the laces only while their side is toward us
         d.line([(x, y - 1), (x, y + 1)], fill=WHITE)
 
 
@@ -895,7 +895,7 @@ def hockey_goal(alert, with_goalie=True):
         goal_lamp(d, 27, 11, hit, t)  # the goal light on top of the net
         if with_goalie:  # Matt's goalie (drawn in Gemini, cleaned to the grid), in his team's colours
             g = goalie_front(other, tuple(alert['other'].get('colors') or ()))
-            img.paste(g, (19, 21 + (1 if t > 0.8 else 0)), g)  # slumps a pixel when beaten
+            img.paste(g, (18, 20 + (1 if t > 0.8 else 0)), g)  # slumps a pixel when beaten (the outline adds 1 all round)
         u = min(1, t / 0.62)
         if with_goalie:  # a shot: up over the glove into the top corner
             px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
@@ -929,11 +929,18 @@ def goalie_front(main, team_colors_raw):
     shade = lambda c, k: tuple(int(v * k) for v in c)  # noqa: E731
     swap = {(255, 0, 255): main, (170, 0, 170): shade(main, 0.65),
             (0, 255, 255): pad, (0, 170, 170): shade(pad, 0.7), (40, 120, 60): shade(pad, 0.7)}
-    out = Image.new('RGBA', src.size)
-    for xy in ((x, y) for y in range(src.height) for x in range(src.width)):
-        c = src.getpixel(xy)
-        if c != (0, 0, 0):
-            out.putpixel(xy, swap.get(c, c) + (255,))
+    out = Image.new('RGBA', (src.width + 2, src.height + 2))
+    solid = set()
+    for y in range(src.height):
+        for x in range(src.width):
+            c = src.getpixel((x, y))
+            if c != (0, 0, 0):
+                out.putpixel((x + 1, y + 1), swap.get(c, c) + (255,))
+                solid.add((x + 1, y + 1))
+    for x, y in solid:  # a dark outline all round, so a white or grey goalie stands out from the grey netting
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if (nx, ny) not in solid and 0 <= nx < out.width and 0 <= ny < out.height:
+                out.putpixel((nx, ny), INK + (255,))
     return out
 
 
@@ -1213,7 +1220,8 @@ REF = [  # the referee, one arm straight up with the card
 
 
 STANDING = KEEPER_HEAD + [r.replace('Y', 'F').replace('y', 'f') for r in KEEPER_BODY]  # a field player (no gloves)
-REF_RAISE = REF  # the referee with his arm up: 27 rows with his own legs, the same height as STANDING
+REF_RAISE = REF[:6] + REF[5:13] + REF[12:15] + REF[14:]  # arm up; one more row of hair and two of torso, so his
+# head and body match STANDING's height (REF alone is 3 rows shorter below the raised arm); 30 rows, drawn 3 higher
 REF_KIT = (85, 85, 95)  # grey: black would vanish into the night
 
 
@@ -1236,8 +1244,8 @@ def card(alert, red, second=False):
                 u = (t - 0.38) / 0.12
                 d.rectangle([rx + 16, ry + 15 - 8 * u, rx + 17, ry + 21 - 8 * u], fill=(40, 40, 45))
         else:
-            art(d, rx, ry, REF_RAISE, REF_KIT)  # feet on the same line as while he walked
-            cx, cy = rx + 14, ry - 10  # in his raised hand
+            art(d, rx, ry - 3, REF_RAISE, REF_KIT)  # the same height as walking, feet on the same line
+            cx, cy = rx + 14, ry - 13  # in his raised hand
             if t < 0.58:
                 d.rectangle([cx + 2, cy, cx + 3, cy + 9], fill=(40, 40, 45))  # still edge-on
             else:  # turned to face us
