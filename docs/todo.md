@@ -1,6 +1,6 @@
 # To do
 
-Each group can be picked up on its own ("do 2b", "do 6").
+Each group can be picked up on its own ("do 2b", "do 6"). Every new feature request is researched first and added here as a plan, then built when Matt says "do N".
 
 - **Done:** 1 (board freezes) and 3 (basketball lineup warnings).
 - **In progress:** 5, the alert redesign. Both rounds of device tests are done, and the plan is being revised around GIFs played from the Mac.
