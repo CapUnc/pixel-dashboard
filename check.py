@@ -199,8 +199,9 @@ ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
 
 # Tonight (fantasy basketball): points white while playing, green or red when final against tonight's projection
 from pixel.slides import _hoops_value, GREEN as _G, RED as _R
-_hv = lambda **k: _hoops_value(dict({'out': False, 'state': 'post', 'pts': 30.0, 'proj': 25.0, 'played': 1.0}, **k))[1]
-assert (_hv(), _hv(pts=20.0), _hv(state='in', played=0.5), _hv(proj=0.0)) == (_G, _R, None, None)
+_hv = lambda mine=True, **k: _hoops_value(dict({'out': False, 'state': 'post', 'pts': 30.0, 'proj': 25.0, 'played': 1.0}, **k), mine)[1]
+assert (_hv(), _hv(False), _hv(pts=20.0), _hv(state='in', played=0.5)) == (_G, _R, _G, None)  # final: whose, not projection
+assert _hoops_value({'out': False, 'state': 'pre', 'pts': None, 'proj': 31.0})[1] != _G  # before tip-off: dim projection
 # ...and it shows only the top players that fit on one screen, never scrolling
 from pixel.slides import LIST_ROWS, SLIDES as _SL
 assert LIST_ROWS == 7

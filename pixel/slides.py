@@ -1061,15 +1061,14 @@ def _hoops(ctx, i):
     return data['leagues'][i] if data and i < len(data['leagues']) else None
 
 
-def _hoops_value(r):
+def _hoops_value(r, mine=True):
     """What a player row shows: OUT before the game, the projection (dim) before tip-off, then points: white while
-    his game is on, and once it's final green if he beat tonight's projection, red if he fell short."""
+    his game is on, and once it's final green for Matt's players, red for his opponent's."""
     if r['out'] and r['state'] == 'pre':
         return 'OUT', RED
     if r['pts'] is None:
         return f"{r['proj']:.0f}", DIM
-    beat = big_beat(r, 1.0) if r['state'] == 'post' else 0  # only the sign matters here
-    return f"{r['pts']:.0f}", GREEN if beat > 0 else RED if beat < 0 else None
+    return f"{r['pts']:.0f}", (GREEN if mine else RED) if r['state'] == 'post' else None
 
 
 def hoops_matchup(i):
@@ -1091,7 +1090,7 @@ def hoops_matchup(i):
         rows = []
         for r, c in sorted(played, key=lambda rc: -(rc[0]['pts'] or 0)) if played else both:
             def draw(img, y, r=r, c=c):
-                value, color = _hoops_value(r)
+                value, color = _hoops_value(r, c == TEAL)
                 draw_right(img, W - 1, y, value, color or WHITE)
                 draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c if played else tuple(v // 2 + 40 for v in c))
             rows.append((ROW, draw))
