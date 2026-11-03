@@ -1645,31 +1645,39 @@ def swish(alert):
             basketball(d, px + 11 + 50 * u, py - 3 - 40 * math.sin(u * math.pi * 0.6), 4)
 
     def drop(img, t):
+        """A real basket from the front: the backboard filling the top (its shooter's square running off the top,
+        as it would this close), the rim mounted on the board's lower part with the board showing just below it,
+        the net hanging in front of the board. The ball drops straight through."""
         d = ImageDraw.Draw(img)
         d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
-        d.rectangle([8, LO, 56, 9], fill=WHITE)  # the bottom of the backboard and its square
-        d.rectangle([22, LO, 42, 8], outline=RED)
-        d.rectangle([30, 10, 34, 15], fill=GRAY)  # the bracket
+        d.rectangle([LO, LO, HI, 37], fill=(222, 225, 230))  # the backboard
+        d.line([(LO, 38), (HI, 38)], fill=(120, 125, 135))  # its bottom edge
+        d.line([(LO, 39), (HI, 39)], fill=(70, 75, 85))
+        d.rectangle([13, LO - 4, 51, 28], outline=RED)  # the shooter's square, its top off the screen
+        d.rectangle([13, LO - 4, 51, 28], outline=None)
+        d.line([(13, 29), (51, 29)], fill=RED)
+        rim, ry = 16, 30  # half the rim's width (about twice the ball across) and where its back edge sits
+        d.rectangle([29, ry + 2, 35, 37], fill=(150, 155, 165))  # the bracket: rim to board, short
         bx, by = 32, -10 + 80 * t  # the ball drops straight through
-        rim = 16  # half the rim's width: about twice the ball across, as on a real hoop (was 20)
-        d.arc([32 - rim, 14, 32 + rim, 22], 180, 360, fill=(200, 80, 20), width=2)  # back of the rim
-        if by < 18:
+        d.arc([32 - rim, ry - 4, 32 + rim, ry + 4], 180, 360, fill=(200, 80, 20), width=2)  # back of the rim
+        if by < ry + 4:
             basketball(d, bx, by, 8)
-        inside = 18 <= by <= 50
+        inside = ry + 4 <= by <= ry + 36
+        top_y, bottom_y = ry + 3, ry + 24
         strand = lambda k: (32 - rim + 2 + k * (2 * rim - 4) / 8, 32 - rim * 0.6 + k * rim * 1.2 / 8)  # noqa: E731
         for k in range(9):  # the net, tapering; pushed out while the ball's in it and snapping after
             top, bottom = strand(k)
             bulge = (k - 4) * (0.6 if inside else 0) + (math.sin(t * 40 + k) if 0.55 < t else 0)
-            d.line([(top, 21), (bottom + bulge, 44)], fill=(225, 225, 230))
-        for y in (28, 34, 40):  # the mesh across
-            w = rim - 2 - (y - 21) * 0.26
-            d.line([(32 - w, y), (32 + w, y)], fill=(170, 170, 180))
-        if by >= 18:
+            d.line([(top, top_y), (bottom + bulge, bottom_y)], fill=(225, 225, 230))
+        for y in (ry + 9, ry + 15, ry + 21):  # the mesh across
+            w = rim - 2 - (y - top_y) * 0.3
+            d.line([(32 - w, y), (32 + w, y)], fill=(150, 150, 165))
+        if by >= ry + 4:
             basketball(d, bx, by, 8)
             for k in range(1, 9, 2):  # the front strands over the ball
                 top, bottom = strand(k)
-                d.line([(top, 21), (bottom, 44)], fill=(225, 225, 230))
-        d.arc([32 - rim, 16, 32 + rim, 24], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
+                d.line([(top, top_y), (bottom, bottom_y)], fill=(225, 225, 230))
+        d.arc([32 - rim, ry - 2, 32 + rim, ry + 6], 0, 180, fill=(255, 110, 30), width=2)  # the front of the rim
 
     # the drop ends with the ball in the net as it snaps, then holds there (it never falls out and comes back)
     return seg(jumper, 22) + seg(lambda img, t: drop(img, 0.7 * t), 22) + beat(lambda img, t: drop(img, 0.7 * t), 12)

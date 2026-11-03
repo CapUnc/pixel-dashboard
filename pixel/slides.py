@@ -938,13 +938,12 @@ def fantasy_matchup(i, live):
 
 
 ROW = 6
+LIST_ROWS = (FULL_H - 13) // ROW  # rows that fit under a list's two-line header: 7
 
 
-def list_slide(ctx, title, subtitle, rows, up=False):
+def list_slide(ctx, title, subtitle, rows):
     """A pinned two-line header (league name, then what the list is) over a list that scrolls down one row a
-    second after a 3-second pause, then holds at the bottom. up: start at the bottom instead, scroll up after a
-    1-second pause and rest on the top from halfway through (for ranked lists: the eye lands on the leaders).
-    rows: [(height, draw(img, y))]."""
+    second after a 3-second pause, then holds at the bottom. rows: [(height, draw(img, y))]."""
     img = new()
     draw_centered(img, 0, title, GRAY)
     if callable(subtitle):
@@ -960,10 +959,7 @@ def list_slide(ctx, title, subtitle, rows, up=False):
         y += h
     extra = -(-(total - (FULL_H - top)) // ROW) * ROW  # whole rows, so the top row is never cut
     offset = 0
-    if extra > 0 and up:
-        speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] / 2 - 1))  # at the top by halfway
-        offset = extra - min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 1) * speed) // ROW * ROW)
-    elif extra > 0:
+    if extra > 0:
         speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
         offset = min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 3) * speed) // ROW * ROW)
     img.paste(sheet.crop((0, offset, W, offset + FULL_H - top)), (0, top))
@@ -1099,7 +1095,7 @@ def hoops_matchup(i):
                 draw_right(img, W - 1, y, value, color or WHITE)
                 draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c if played else tuple(v // 2 + 40 for v in c))
             rows.append((ROW, draw))
-        return list_slide(ctx, 'TONIGHT', totals, rows, up=True)
+        return list_slide(ctx, 'TONIGHT', totals, rows[:LIST_ROWS])  # the top ones that fit: no scrolling
     return slide
 
 

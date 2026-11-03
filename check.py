@@ -198,15 +198,12 @@ assert not SLIDES['fantasy0_live'][0](ctx) and SLIDES['fantasy0'][0](ctx)
 ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
 
 # Tonight (fantasy basketball): points white while playing, green or red when final against tonight's projection
-from pixel.slides import _hoops_value, list_slide, ROW, GREEN as _G, RED as _R
+from pixel.slides import _hoops_value, GREEN as _G, RED as _R
 _hv = lambda **k: _hoops_value(dict({'out': False, 'state': 'post', 'pts': 30.0, 'proj': 25.0, 'played': 1.0}, **k))[1]
 assert (_hv(), _hv(pts=20.0), _hv(state='in', played=0.5), _hv(proj=0.0)) == (_G, _R, None, None)
-# ...and the list starts at the bottom, scrolls up, and rests on the top from halfway through
-_cols = [(10 * i + 20, 0, 0) for i in range(20)]
-_rows = [(ROW, lambda img, y, c=c: ImageDraw.Draw(img).rectangle([0, y, 5, y + ROW - 1], fill=c)) for c in _cols]
-_lc = lambda t: list_slide(SimpleNamespace(settings={'seconds_per_slide': 30}, elapsed=t), 'T', 'S', _rows, up=True)
-_first = lambda t: _lc(t).getpixel((2, 13))  # the colour of the top visible row
-assert _first(0) == _cols[20 - 7] and _first(16) == _first(29) == _cols[0], (_first(0), _first(16))
+# ...and it shows only the top players that fit on one screen, never scrolling
+from pixel.slides import LIST_ROWS, SLIDES as _SL
+assert LIST_ROWS == 7
 
 # Win chance: newest play by sequence (ESPN's list can be out of order), dropped when the feed lags the scoreboard
 from pixel.games import current_win_prob

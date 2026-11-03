@@ -29,7 +29,7 @@ TZ = ZoneInfo('America/Chicago')
 DATA = Path(__file__).resolve().parent.parent / 'data'
 
 DEFAULTS = {
-    'seconds_per_slide': 30, 'live_share': 90, 'brightness': 70, 'display_on': True,
+    'seconds_per_slide': 30, 'live_share': 80, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
     'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'daily_scene': False, 'spotify': True,  # features
@@ -161,7 +161,7 @@ class Scheduler:
         return img
 
     def _live_turn(self, ctx):
-        """While a game is live, k of every k+1 slots go to live slides (90% share -> 9 of 10)."""
+        """While a game is live, k of every k+1 slots go to live slides (80% share -> 4 of 5)."""
         share = ctx.settings['live_share'] / 100
         k = round(share / (1 - share))
         if self.slot % (k + 1) == k:
@@ -338,7 +338,7 @@ class Output:
         theirs = requests.post(f'http://{self.pixoo.ip_address}/post', json={'Command': 'Draw/GetHttpGifId'},
                                timeout=5).json().get('PicId')
         ours = self.pixoo._Pixoo__counter
-        if isinstance(theirs, int) and theirs != ours:
+        if isinstance(theirs, int) and theirs not in (ours, ours + 1):  # it reports the next id: one ahead is in step
             log.info('pixoo picture id was %s, ours %s: lined up', theirs, ours)
             self.pixoo._Pixoo__counter = theirs
 
