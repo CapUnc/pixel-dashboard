@@ -915,6 +915,38 @@ def hockey_goal(alert, with_goalie=True):
 
 GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
 HOOP = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'hoop' / '0.png'
+SHOOTER = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'shooter'
+
+
+@lru_cache(maxsize=32)
+def shooter_frames(main, team_colors_raw):
+    """Matt's jump shooter (drawn in Gemini, chosen 2026-11-03): gather, rise, release, 12 x 34 each. Magenta (the
+    jersey and shorts) in his team's colour, cyan (the trim) in its second colour, else white. Black is see-through."""
+    raw = [c for c in team_colors_raw if c and len(c) == 6]
+    alts = [team_color([c]) for c in raw[1:] + raw[:1]]
+    trim = next((a for a in alts if sum(abs(x - y) for x, y in zip(a, main)) >= 120), (235, 235, 240))
+    shade = lambda c, k: tuple(int(v * k) for v in c)  # noqa: E731
+    cyan = lambda c: c[2] > 150 and c[0] < 160 and c != (255, 255, 255)  # noqa: E731  (cleanup left some blues)
+    frames = []
+    for k in range(3):
+        src = Image.open(SHOOTER / f'{k}.png').convert('RGB')
+        out = Image.new('RGBA', src.size)
+        for y in range(src.height):
+            for x in range(src.width):
+                c = src.getpixel((x, y))
+                if c == (0, 0, 0):
+                    continue
+                if c == (255, 0, 255):
+                    c = main
+                elif c in ((170, 0, 170), (120, 70, 200)):
+                    c = shade(main, 0.65)
+                elif c == (0, 170, 170):
+                    c = shade(trim, 0.7)
+                elif cyan(c):
+                    c = trim
+                out.putpixel((x, y), c + (255,))
+        frames.append(out)
+    return frames
 
 
 @lru_cache(maxsize=1)
@@ -1707,14 +1739,20 @@ def swish(alert):
         rink_back(d, 50, 30)
         d.rectangle([LO, 50, HI, HI], fill=(190, 135, 75))  # the floor
         d.line([(LO, 50), (HI, 50)], fill=(230, 180, 110))
-        rise = math.sin(min(1, t / 0.7) * math.pi) * 7
-        px, py = 16, 23 - rise
-        art(d, px, py, BB_SHOOTER, c)
-        if t < 0.45:  # on his fingertips
-            basketball(d, px + 11, py - 3, 4)
-        else:  # up and away toward the hoop, off the top right
-            u = (t - 0.45) / 0.55
-            basketball(d, px + 11 + 50 * u, py - 3 - 40 * math.sin(u * math.pi * 0.6), 4)
+        # Matt's shooter: the gather (ball at his chest), the rise (ball over his head), the release at the top of
+        # the jump, the follow-through as the ball goes off toward the hoop
+        gather, rising, release = shooter_frames(c, tuple(alert['team'].get('colors') or ()))
+        rise = math.sin(min(1.0, max(0.0, t - 0.25) / 0.6) * math.pi) * 6
+        px, py = 18, round(17 - rise)
+        pose = gather if t < 0.25 else rising if t < 0.55 else release
+        img.paste(pose, (px, py), pose)
+        if t < 0.25:
+            basketball(d, px + 11, py + 13, 4)  # at his chest
+        elif t < 0.55:
+            basketball(d, px + 7, py - 2, 4)  # up over his head
+        else:  # released: up and away toward the hoop, off the top right
+            u = (t - 0.55) / 0.45
+            basketball(d, px + 10 + 40 * u, py + 3 - 18 * u - 4 * math.sin(u * math.pi), 4)
 
     def drop(img, t):
         """Matt's hoop (drawn in Gemini, cleaned to 60 x 56 LEDs): the ball drops in front of the backboard and the
