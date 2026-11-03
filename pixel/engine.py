@@ -275,6 +275,7 @@ class Output:
         self.retry_at = 0.0
         self.down_since, self.error = None, ''  # when pushes started failing, and why (for the console)
         self.probed_at = self.synced_at = 0.0
+        self.port = 8064  # the console's, for GIFs the Pixoo fetches; set by main
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text drawn in. The Pixoo's own text is no use here: its
@@ -294,8 +295,11 @@ class Output:
             if self.simulated:  # push every tick so the Tk window stays responsive
                 self._push(view if screen_on else blank())
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
-                self._sync_id()
-                self._push(view)
+                if devtest.GIF_TEST.on:  # the overnight test (todo 5a): the picture goes as a GIF it fetches
+                    devtest.GIF_TEST.push(self, view, self.port)
+                else:
+                    self._sync_id()
+                    self._push(view)
                 self.last_bytes, self.last_push = raw, time.monotonic()
             if self.down_since:
                 log.info('pixoo back after %.0f s', time.time() - self.down_since)
@@ -421,7 +425,7 @@ class Engine:
                                   household=self.store, muted=self.muted)
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
             nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
-            if self.quiet:
+            if self.quiet and not devtest.GIF_TEST.on:  # the GIF-mode test keeps sending, screen off
                 self.slide, img = None, blank()
             elif nye:  # New Year's Eve takes the whole screen from 11:50 PM
                 self.slide, img = 'nye', place(nye)
@@ -432,7 +436,7 @@ class Engine:
             self.fantasy_flips()
             self.severe_overlay()
             img = self.play_alert(img)
-            scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
+            scrolls = [] if self.quiet and not devtest.GIF_TEST.on else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
             view = img.copy()
             draw_scrolls(view, scrolls, ctx.elapsed)
             if view.tobytes() != self.view.tobytes():
@@ -588,6 +592,7 @@ class Engine:
             'device_tests': [{'name': k, 'title': t, 'how': how, 'last': self.device_results.get(k)}
                              for k, (t, how, _) in devtest.TESTS.items()],
             'device_test_running': self.device_test,
+            'gif_test': devtest.GIF_TEST.summary(),
             'pixoo': {'down_since': getattr(getattr(self, 'output', None), 'down_since', None),
                       'error': getattr(getattr(self, 'output', None), 'error', '')},
         }
@@ -600,6 +605,14 @@ class Engine:
             if getattr(getattr(self, 'output', None), 'simulated', True):
                 raise ValueError('device tests need the real Pixoo (PIXOO_IP)')
             self.device_test = body['name']
+            return
+        if do == 'gif_test':  # todo 5a: every slide picture as a GIF the Pixoo fetches, overnight
+            if getattr(getattr(self, 'output', None), 'simulated', True):
+                raise ValueError('the GIF-mode test needs the real Pixoo (PIXOO_IP)')
+            if body.get('on'):
+                devtest.GIF_TEST.start(DATA / 'gif_test.jsonl')
+            else:
+                devtest.GIF_TEST.stop('stopped from the console')
             return
         if do == 'restart':  # the console's Restart: answer first, then start over
             threading.Timer(0.5, restart_process).start()

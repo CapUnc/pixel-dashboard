@@ -211,6 +211,10 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="row" style="min-height:0"><h2>Device tests</h2><span class="muted" id="devRunning"></span></div>
       <p class="muted">Start recording the Pixoo on your phone, then press the button below. It runs the next batch of tests, about 2 minutes, and ends on an END card: stop recording there. The display pauses meanwhile.</p>
       <div class="btns"><button type="button" class="btn devRun" data-name="ALL2">Run batch 2 for filming</button></div>
+      <div class="row" style="align-items:flex-start;gap:12px"><div style="flex:1"><b>GIF-mode test (overnight)</b>
+        <div class="muted">Every slide picture goes to the Pixoo as a GIF it fetches, all night, screen off in quiet hours. Stops itself at 9 AM or if things go wrong.</div>
+        <div class="muted" id="gifTestStatus" style="font-size:12px"></div></div>
+        <button type="button" class="btn" id="gifTestBtn" style="flex:0;padding:10px 16px">Start</button></div>
       <details><summary class="muted" style="cursor:pointer">Batch 1, single tests and last results</summary>
         <div class="btns"><button type="button" class="btn devRun" data-name="ALL">Run batch 1 again</button></div>
         <div id="devTests"></div></details>
@@ -300,6 +304,13 @@ function render() {
       b.disabled = !!s.device_test_running;
       b.onclick = () => act({do: 'device_test', name: b.dataset.name});
     });
+  }
+  if (s.gif_test) {  // todo 5a
+    const g = s.gif_test;
+    $('#gifTestBtn').textContent = g.on ? 'Stop' : 'Start';
+    $('#gifTestBtn').onclick = () => act({do: 'gif_test', on: !g.on});
+    $('#gifTestStatus').textContent = !g.started ? '' : `${g.on ? 'Running since' : 'Ran from'} ${g.started} (${g.hours} h${g.reason ? ', stopped: ' + g.reason : ''}): `
+      + `${g.sent} sent, ${g.fetched} fetched, ${g.skipped} skipped, ${g.misses} missed, ${g.errors} errors; fetch ${g.fetch_s_p50 ?? '-'} s typical, ${g.fetch_s_max ?? '-'} s worst; longest gap ${g.longest_gap_s ?? '-'} s`;
   }
   const down = s.pixoo && s.pixoo.down_since;  // the board isn't getting pictures: this view isn't what it shows
   $('#pixooDown').style.display = down ? '' : 'none';

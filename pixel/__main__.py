@@ -45,6 +45,7 @@ def main():
     web.serve(engine, int(os.environ.get('CONSOLE_PORT', 8064)))
     out = Output(os.environ.get('PIXOO_IP'))  # Tk simulator must live on the main thread on macOS
     engine.output = out  # the console shows whether the Pixoo is answering
+    out.port = int(os.environ.get('CONSOLE_PORT', 8064))
     while True:
         if engine.device_test:  # a Phase 0 test from the console: it has the Pixoo to itself while it runs
             port = int(os.environ.get('CONSOLE_PORT', 8064))
@@ -59,6 +60,7 @@ def main():
                 engine.overlay['until'] = until
             engine.animation = None
         out.show(view, engine.screen_on, engine.settings['brightness'])
+        devtest.GIF_TEST.check(engine.now())
         time.sleep(0.05 if engine.overlay else 0.25)  # alerts play at 75 ms a frame
 
 

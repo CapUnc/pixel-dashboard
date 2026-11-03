@@ -306,3 +306,127 @@ def run(name, out, port=8064):
             f.write(json.dumps(entry) + '\n')
     out.last_bytes = None  # the display picks up again from a clean slate
     return entry
+
+
+# ---------- 5a: overnight GIF-mode test (docs/todo.md) ----------
+
+class GifTest:
+    """While on, every slide picture goes to the Pixoo as a one-frame GIF it fetches from the console (PlayTFGif),
+    at the display's normal rate, so a night shows whether the Pixoo can stay in GIF mode for good (option (b)).
+    Both sides are logged to data/gif_test.jsonl: each command, and each fetch the Pixoo makes. A picture never
+    fetched while no later one was is a miss; one passed over because a newer one came first is a skip.
+    Turns itself off after 5 misses or errors in 10 minutes, after 3 failed health checks in a row, and at 9 AM."""
+    LIMIT, WINDOW, MISS_AFTER, OFF_AT = 5, 600, 3.0, 9
+
+    def __init__(self):
+        self.on, self.reason, self.out, self.log = False, '', None, None
+        self.reset()
+
+    def reset(self):
+        self.started = self.ended = None
+        self.n, self.pending, self.newest = 0, {}, 0
+        self.sent = self.fetched = self.skips = self.errors = self.health_fails = 0
+        self.misses, self.recent_bad, self.latencies, self.gaps = [], [], [], []
+        self.last_fetch = self.health_at = None
+        self.store = {}  # n -> GIF bytes (the last 200)
+
+    def start(self, path):
+        self.reset()
+        self.on, self.reason, self.started = True, '', time.time()
+        self.log = open(path, 'a')
+        self._write({'event': 'start'})
+        log.info('GIF-mode test on')
+
+    def stop(self, reason):
+        if not self.on:
+            return
+        self.on, self.reason, self.ended = False, reason, time.time()
+        self._write({'event': 'stop', 'reason': reason, **self.summary()})
+        self.log.close()
+        log.info('GIF-mode test off (%s): %s', reason, json.dumps(self.summary()))
+        if self.out:
+            self.out.last_bytes = None  # back to normal pictures from the next push
+
+    def _write(self, entry):
+        self.log.write(json.dumps({'t': round(time.time(), 3), **entry}) + '\n')
+        self.log.flush()
+
+    def push(self, out, img, port):
+        """Send one picture as a GIF; called by Output.show instead of a normal push."""
+        self.out = out
+        self.n += 1
+        n = self.n
+        self.store[n] = make_gif([img], [1000])
+        self.store.pop(n - 200, None)
+        url = f'http://{lan_ip(out.pixoo.ip_address)}:{port}/live.gif?n={n}'
+        t = time.monotonic()
+        try:
+            answer = requests.post(f'http://{out.pixoo.ip_address}/post', timeout=5,
+                                   json={'Command': 'Device/PlayTFGif', 'FileType': 2, 'FileName': url}).json()
+            err = answer.get('error_code')
+        except requests.RequestException as e:
+            err = str(e)
+        took = round(time.monotonic() - t, 3)
+        self.sent += 1
+        self.pending[n] = time.time()
+        if err not in (0, None):
+            self.errors += 1
+            self.recent_bad.append(time.time())
+        self._write({'event': 'sent', 'n': n, 'request_s': took, 'error': err if err else None})
+
+    def fetched_gif(self, n):
+        """The Pixoo fetching picture n (from the console's /live.gif route): returns the GIF."""
+        now = time.time()
+        sent = self.pending.pop(n, None)
+        if sent is not None:
+            self.fetched += 1
+            self.latencies.append(now - sent)
+            if self.last_fetch:
+                self.gaps.append(now - self.last_fetch)
+            self.last_fetch, self.newest = now, max(self.newest, n)
+            for older in [k for k in self.pending if k < n]:  # passed over for this newer one
+                del self.pending[older]
+                self.skips += 1
+            if self.on:
+                self._write({'event': 'fetched', 'n': n, 'latency_s': round(now - sent, 3)})
+        return self.store.get(n)
+
+    def check(self, now_local):
+        """Called every tick: count misses, run the health check, and turn off when it should."""
+        if not self.on:
+            return
+        now = time.time()
+        for n, sent in list(self.pending.items()):
+            if now - sent > self.MISS_AFTER and self.newest < n:
+                del self.pending[n]
+                self.misses.append(n)
+                self.recent_bad.append(now)
+                self._write({'event': 'miss', 'n': n})
+        if self.out and (self.health_at is None or now - self.health_at >= 60):
+            self.health_at = now
+            try:
+                ok = requests.post(f'http://{self.out.pixoo.ip_address}/post', timeout=5,
+                                   json={'Command': 'Channel/GetAllConf'}).json().get('error_code') == 0
+            except (requests.RequestException, ValueError):
+                ok = False
+            self.health_fails = 0 if ok else self.health_fails + 1
+            self._write({'event': 'health', 'ok': ok})
+        self.recent_bad = [t for t in self.recent_bad if now - t < self.WINDOW]
+        if len(self.recent_bad) >= self.LIMIT:
+            self.stop(f'{len(self.recent_bad)} misses or errors in 10 minutes')
+        elif self.health_fails >= 3:
+            self.stop('the Pixoo failed 3 health checks in a row')
+        elif now_local.hour == self.OFF_AT and now - self.started > 3600:
+            self.stop('9 AM')
+
+    def summary(self):
+        lat = sorted(self.latencies)
+        pct = lambda p: round(lat[min(len(lat) - 1, int(p * len(lat)))], 3) if lat else None  # noqa: E731
+        return {'on': self.on, 'reason': self.reason, 'started': self.started and time.strftime('%H:%M', time.localtime(self.started)),
+                'hours': round(((self.ended or time.time()) - self.started) / 3600, 2) if self.started else 0,
+                'sent': self.sent, 'fetched': self.fetched, 'skipped': self.skips, 'misses': len(self.misses),
+                'errors': self.errors, 'fetch_s_p50': pct(.5), 'fetch_s_p90': pct(.9), 'fetch_s_p99': pct(.99),
+                'fetch_s_max': round(lat[-1], 3) if lat else None, 'longest_gap_s': round(max(self.gaps), 1) if self.gaps else None}
+
+
+GIF_TEST = GifTest()

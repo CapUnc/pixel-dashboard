@@ -492,3 +492,21 @@ _hw = SimpleNamespace(feeds={'hoops': SimpleNamespace(data={'leagues': [{'name':
     _row('SHARPE', starter=False),  # on IR (or the bench): doesn't matter
     _row('CURRY')]}]})})  # a starter, out, nothing counted yet: this one costs points
 assert hoops_warnings(_hw)[0]['warnings'] == ['CURRY OUT'], hoops_warnings(_hw)
+
+# GIF-mode test (todo 5a): a picture overtaken by a newer fetched one is a skip; one never fetched is a miss
+import tempfile
+from pixel import devtest as _dt
+_post, _lan = _dt.requests.post, _dt.lan_ip
+_dt.requests.post = lambda *a, **k: SimpleNamespace(json=lambda: {'error_code': 0})
+_dt.lan_ip = lambda ip: '127.0.0.1'
+_gt = _dt.GifTest()
+_gt.start(Path(tempfile.mkdtemp()) / 'g.jsonl')
+_fo = SimpleNamespace(pixoo=SimpleNamespace(ip_address='x'), last_bytes=1)
+for _ in range(3):
+    _gt.push(_fo, new(), 8064)
+assert _gt.fetched_gif(2) and _gt.skips == 1 and _gt.fetched == 1  # 1 passed over for 2
+_gt.pending[3] -= 10  # 3 never fetched, nothing newer was: a miss
+_gt.check(datetime(2026, 11, 2, 23, 0, tzinfo=TZ))
+assert _gt.misses == [3] and _gt.on
+_gt.stop('test')
+_dt.requests.post, _dt.lan_ip = _post, _lan
