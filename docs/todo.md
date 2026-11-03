@@ -5,7 +5,7 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
 - **Done:** 1 (board freezes) and 3 (basketball lineup warnings).
 - **In progress:** 5, the alert redesign. Both rounds of device tests are done, and the plan is being revised around GIFs played from the Mac.
 - **Builds on 5:** 2 (colours) and 4 (shootout art).
-- **Any time:** 6 and 7, small fantasy fixes that don't depend on the animation work.
+- **Any time:** 6, 7 and 8, small fantasy fixes that don't depend on the animation work.
 
 ## 1. The board freezes while the console keeps going (done 2026-11-02)
 
@@ -129,3 +129,34 @@ It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall a
   - Render the Tonight slide at elapsed 0, 1, 5, 10, 15 and 25 s as a contact sheet: bottom first, top by halfway, top held.
   - Add a `check.py` test that the scroll is at the bottom at 0 s and at the top from halfway on.
   - Then watch it once in the console live view.
+
+## 8. Fantasy basketball "Tonight" list: mark players whose game is over
+
+**What Matt wants:** a small, clean marker on the Tonight list for a player whose game is finished, easy to see without taking much room.
+
+**Today:** each row (`hoops_matchup` in `pixel/slides.py`) is one 6-px line, with the name on the left in teal (Matt) or coral (his opponent) and the points on the right in white. The row already carries its game's state (`pre`, `in` or `post`, from ESPN via `fetch_hoops`), so no new data is needed.
+
+**Options**, mocked up at LED size on 2026-11-02:
+
+| | Marker | Room it takes | Notes |
+|---|---|---|---|
+| A | Dim the whole finished row | none | too dim to read on the LEDs, and dim already means "not started" before tip-off |
+| **B** | **A small green tick (5 × 4 px) just left of the points** | 7 px, on finished rows only | clearest meaning; long names lose about 2 letters on those rows |
+| C | Finished points turn green | none | clean, but the meaning isn't obvious without being told |
+| D | A small red dot at the left of players still playing; finished rows have none | 4 px on every row | marks live players instead of finished ones |
+
+**Recommended: B, the tick.**
+
+**Plan:**
+
+- **8a. The tick.**
+  - Draw a 5 × 4 px green tick (the same green as the beat arrows) 2 px left of the points on rows whose game is `post`.
+  - The name's room shrinks by 7 px on those rows only (`_fit`), so the tick never overlaps a name.
+  - Live and pre-game rows are unchanged.
+- **8b. Where it shows:** the live Tonight list, and the after-games Tonight list if one is showing. Not the pre-game list, which has no finished games.
+- **8c. Check it.**
+  - Make a contact sheet of the Tonight slide with sample data mixing finished and live players, including the longest names.
+  - Add a `check.py` test that a `post` row draws the tick and an `in` row doesn't.
+  - Watch it once in the console live view during a game night.
+- **8d. Fits with group 7** (scroll up, rest on the top). Both touch the Tonight slide, so they're best done together.
+
