@@ -341,14 +341,31 @@ def run_play(off, dfn, ending, label):
         shake = (1 if int(t * 40) % 2 else -1) if t < 0.12 else 0
         art(d, hit_x + 4 + shake, 32 + (4 if t > 0.4 else 0), no_ball + LEGS[0], off)  # stood up, ball gone
         u = min(1, t / 0.45)  # the ball squirts out, up and forward, and bounces
+        bx_end = hit_x + 14 + 22
         bx = hit_x + 14 + 22 * u
         by = 44 - 18 * math.sin(u * math.pi) if t < 0.45 else 56 - 3 * abs(math.sin((t - 0.45) * 25)) * (1 - t)
-        dive = min(1, max(0, t - 0.35) / 0.3)  # the defender turns and dives on it, falling faster as he goes
+        # the defender: squared up, then a real dive for the ball (feet off the ground, an arc, chest first onto it),
+        # a puff of dust as he lands, then up with it, both arms raised
+        w, h = max(map(len, squared)), len(squared)
+        stand = (hit_x + 15 + w / 2, 32 + h / 2)
+        land = (bx_end - 3, 49)
         if t < 0.35:
             art(d, hit_x + 15, 32, squared, dfn, flip=True)
-        else:
-            toppled(img, hit_x + 13 - 4 * ease(dive), 32, squared, dfn, 88 * dive ** 2)  # lands on the ball
-        football(d, bx, by, t * 3)
+            football(d, bx, by, t * 3)
+        elif t < 0.6:
+            u = (t - 0.35) / 0.25
+            football(d, bx, by, t * 3)
+            spun(img, stand[0] + (land[0] - stand[0]) * u, stand[1] + (land[1] - stand[1]) * u - 8 * math.sin(math.pi * u),
+                 squared, dfn, 85 * ease(u))
+        elif t < 0.7:  # on it
+            spun(img, land[0], land[1], squared, dfn, 85)
+            if t < 0.66:
+                for px, py in ((-12, 6), (-8, 7), (10, 6), (14, 7), (-4, 8), (6, 8)):
+                    d.point((land[0] + px, land[1] + py), (170, 170, 150))
+        else:  # up with it
+            ux, uy = land[0] - 9, 32
+            art(d, ux, uy, FB_BLOCK, dfn)
+            football(d, ux + 16, uy - 2, 0)
         if t < 0.25:
             impact(d, hit_x + 17, 44, t)
         if t > 0.72:
@@ -594,8 +611,9 @@ def safety(alert):
             art(d, dx, 32, no_ball + LEGS[int(t * 14 + 1) % 2], c)
         else:  # the hit: the tackler drives through him, and both go down in the end zone (a real fall, not flat sprites)
             fall = min(1, (t - 0.5) / 0.12)
-            toppled(img, cx - 16, 32, FB_TOP + LEGS[1], other, 85 * fall ** 2, flip=True)  # knocked back, in the end zone
-            toppled(img, cx - 30 + 4 * fall, 32, no_ball + LEGS[1], c, 80 * fall ** 2)  # driving through him
+            toppled(img, cx - 14, 32, FB_TOP + LEGS[1], other, 85 * fall ** 2, flip=True)  # knocked flat on his back
+            toppled(img, cx - 24 + 3 * fall, 32, no_ball + LEGS[1], c, 48 * fall ** 2)  # driving into him, still up on
+            # his knees at an angle: two bodies, not one flat heap
             if t < 0.6:
                 for ox, oy in ((0, -4), (3, -2), (-3, -3), (1, 2)):
                     d.point((cx + ox, 46 + oy), YELLOW)
@@ -1656,6 +1674,7 @@ def frames_for(alert):
 
 # ---------- The new alerts: one GIF each (docs/alert-design-plan.md) ----------
 
+CARD_ONLY = {'two_point': 'CONVERSION'}  # alerts that are just the card (with this detail line if they have none)
 CARD_MS, CARD_SECONDS, CUSHION_MS = 250, 4.0, 1000  # card pictures; how long the card stays (D1); see steps()
 OLD_HOLD_MS = 2000  # alerts not redesigned yet: their last frame held this long, as before
 
@@ -1699,7 +1718,19 @@ def alert_card(alert, variant):
 def recipe(alert):
     """[(draw, t, ms)] for alerts that have been redesigned: the action at its own pace, a beat on the key moment,
     then the card cycling for CARD_SECONDS. None for the rest (they keep their old timeline for now)."""
-    if alert['kind'] == 'td_pass':
+    if alert['kind'] in CARD_ONLY:  # no play to show (a 2-pt try could be a run or a pass): the card drops in
+        alert = dict(alert, sub=alert.get('sub') or CARD_ONLY[alert['kind']])
+        first = alert_card(alert, 0)
+
+        def drop(k):
+            def draw(img, t):
+                card_img = img.copy()
+                first(card_img, 0)
+                off = round(-64 * (1 - ease(k / 5)))
+                img.paste(card_img.crop((0, -off, 64, 64)) if off else card_img, (0, 0))
+            return draw
+        steps = [(drop(k), 0, 60) for k in range(6)]
+    elif alert['kind'] == 'td_pass':
         c, other = colors(alert)
         action = pass_play(c, other, 'catch', alert['label'], flight_view=False, only_arrive=True)
         steps = [(fn, t, 60) for fn, t in action]  # 26 frames: about 1.6 s
