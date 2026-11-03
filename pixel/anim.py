@@ -378,7 +378,7 @@ def run_play(off, dfn, ending, label):
 def td_run(alert, label):
     """He takes it up the field, lowers his shoulder and runs straight over a defender, then into the end zone."""
     c, other = colors(alert)
-    return run_play(c, other, 'truck', label) + celebrate(alert, label)
+    return run_play(c, other, 'truck', label) + _end(celebrate(alert, label))
 
 
 def pass_play(off, dfn, ending, label, flight_view=True, only_arrive=False, run_in=False):
@@ -519,8 +519,8 @@ def td_return(alert):
     opening = pass_play(other, c, 'pick', '', run_in=True) if alert.get('sub') == 'PICK SIX' else \
         run_play(other, c, 'fumble', '') if alert.get('sub') == 'FUMBLE RETURN' else []  # how the ball changed hands
     if alert.get('sub') == 'PICK SIX':  # kept within the Pixoo's 60 frames at every other frame: from the pick
-        return opening + seg(score, 24) + celebrate(alert, 'TOUCHDOWN')  # straight to the score
-    return opening + seg(burst, 30) + seg(score, 24) + beat(score) + celebrate(alert, 'TOUCHDOWN')
+        return opening + seg(score, 24) + _end(celebrate(alert, 'TOUCHDOWN'))  # straight to the score
+    return opening + seg(burst, 30) + seg(score, 24) + _end(beat(score) + celebrate(alert, 'TOUCHDOWN'))
 
 
 def uprights(d, flash=False):
@@ -625,7 +625,7 @@ def kick(alert, label, outcome):
             small(img, 48, outcome, WHITE)
         elif alert.get('sub') and label != alert.get('sub'):
             small(img, 48, alert['sub'], WHITE)
-    return seg(fly, 40) + beat(fly) + seg(say, 30)
+    return seg(fly, 40) + _end(beat(fly) + seg(say, 30))
 
 
 def blocked_kick(alert, label):
@@ -638,7 +638,7 @@ def turnover(alert):
     the ball changes hands. Then who took it."""
     c, other = colors(alert)  # c: the defense that took it
     play = pass_play(other, c, 'int', '', run_in=True) if alert.get('sub') == 'INTERCEPTION' else run_play(other, c, 'fumble', '')
-    return play + banner(alert, c, [alert.get('sub', ''), alert.get('player', '')])
+    return play + _end(banner(alert, c, [alert.get('sub', ''), alert.get('player', '')]))
 
 
 def safety(alert):
@@ -670,7 +670,7 @@ def safety(alert):
         big(img, 12, 'SAFETY', c, 3)
         big(img, 36, '+2', YELLOW, 3)
         small(img, 54, alert['team']['abbr'], c)
-    return seg(tackle, 32) + beat(tackle) + seg(stamp, 30)
+    return seg(tackle, 32) + _end(beat(tackle) + seg(stamp, 30))
 
 
 def banner(alert, color=None, lines=None, flash=True):
@@ -910,7 +910,7 @@ def hockey_goal(alert, with_goalie=True):
     lines = [alert['sub'], tag, alert.get('player', '')]
     # hold on the beaten goalie, head down, puck in the net, the light still flashing
     freeze = beat(shot, 20, flash=True) if with_goalie else beat(shot, flash=True)
-    return seg(shot, 32) + freeze + banner(dict(alert, label='GOAL!'), c, lines)
+    return seg(shot, 32) + freeze + _end(banner(dict(alert, label='GOAL!'), c, lines))
 
 
 GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
@@ -1046,7 +1046,7 @@ def penalty(alert):
         small(img, 32, alert.get('sub', ''), WHITE)
         small(img, 41, f'{minutes}:00', YELLOW)
         small(img, 50, alert.get('sub2', ''), YELLOW)
-    return seg(skate, 40) + beat(skate) + seg(show)
+    return seg(skate, 40) + beat(skate) + _end(seg(show))
 
 
 def penalty_shot(alert, scored):
@@ -1089,7 +1089,8 @@ def penalty_shot(alert, scored):
             px, py = bx + (gx + 1 - bx) * u, by + (gy + 8 - by) * u  # into the glove
         d.rectangle([px, py, px + 1, py], fill=PUCK)
         goal_lamp(d, nx + 1, ny - 6, scored and t > 0.8, t, LAMP_SMALL, clear=False)  # the goal light on the net
-    return seg(play, 34) + beat(play, 20, flash=True) + banner(alert, c if scored else other, [alert.get('sub'), alert.get('player', '')])
+    return seg(play, 34) + beat(play, 20, flash=True) + \
+        _end(banner(alert, c if scored else other, [alert.get('sub'), alert.get('player', '')]))
 
 
 # ---------- Soccer ----------
@@ -1217,8 +1218,8 @@ def soccer_goal(alert, kind='goal'):
             big(img, 27, 'GOAL!', YELLOW, 3)
             small(img, 45, alert.get('sub') or f"{alert['team']['abbr']} SCORES", WHITE)
             small(img, 53, alert.get('player', ''), c)
-        return out + seg(party)
-    return out + banner(alert, c, [alert['team']['abbr'], alert.get('player', '')])
+        return out + _end(seg(party))
+    return out + _end(banner(alert, c, [alert['team']['abbr'], alert.get('player', '')]))
 
 
 REF = [  # the referee, one arm straight up with the card
@@ -1547,7 +1548,7 @@ def home_run(alert):
             small(img, 48, f"{round(int(feet[1]) * min(1, t * 2.5))} FT", WHITE)  # counts up
         if 'left' in alert:
             small(img, 56, score_text(alert), GRAY)
-    return seg(swing, 30) + seg(carry, 32) + beat(carry) + seg(party)
+    return seg(swing, 30) + seg(carry, 32) + _end(beat(carry) + seg(party))
 
 
 def plate_scene(d):
@@ -1598,7 +1599,7 @@ def run_scored(alert):
         big(img, 32, f"{alert['team']['abbr']} +{n}", c, 2)
         if 'left' in alert:
             small(img, 50, score_text(alert), WHITE)
-    return seg(slide, 34) + beat(slide) + seg(score, 24)
+    return seg(slide, 34) + _end(beat(slide) + seg(score, 24))
 
 
 def mob(img, t, c, seed=5):
@@ -1650,7 +1651,7 @@ def walk_off(alert):
         big(img, 26, 'WIN!', c, 3)
         if 'left' in alert:
             small(img, 50, score_text(alert), WHITE)
-    return run_scored(alert)[:48] + seg(pile) + seg(win_, 30)  # the slide and its beat, then the pile
+    return run_scored(alert)[:48] + seg(pile) + _end(seg(win_, 30))  # the slide and its beat, then the pile
 
 
 BB_SHOOTER = [  # side-on facing right, rising on the jump shot, both hands up under the ball
@@ -1881,6 +1882,42 @@ def frames_for(alert):
 
 # ---------- The new alerts: one GIF each (docs/alert-design-plan.md) ----------
 
+_ACTION_ONLY = [False]  # while True, the old animations leave out their own text endings (see recipe())
+
+
+def _end(parts):
+    """An old animation's closing text (a banner, a stamp, fireworks and the score): left out when the new card
+    takes its place."""
+    return [] if _ACTION_ONLY[0] else parts
+
+
+CARD_AFTER = {'td_rush', 'td_return', 'td_defense', 'fg_good', 'extra_point', 'fg_miss', 'blocked', 'safety',
+              'goal_hockey', 'empty_net', 'penalty', 'ps_goal', 'ps_save', 'goal_soccer', 'pk_goal', 'pk_save',
+              'pk_miss', 'own_goal', 'home_run', 'run_scored', 'walk_off'}  # plus turnovers (big_play TURNOVER)
+LABELS = {'fg_good': 'GOOD!', 'extra_point': 'GOOD!', 'fg_miss': 'NO GOOD', 'blocked': 'BLOCKED!', 'goal_hockey': 'GOAL!',
+          'empty_net': 'GOAL!', 'ps_goal': 'GOAL!', 'ps_save': 'SAVED!', 'goal_soccer': 'GOAL!', 'pk_goal': 'GOAL!',
+          'pk_save': 'SAVED!', 'pk_miss': 'MISSED', 'own_goal': 'OWN GOAL', 'td_defense': 'TOUCHDOWN',
+          'home_run': 'HOME RUN', 'run_scored': 'RUN SCORES', 'walk_off': 'WALK-OFF', 'penalty': 'PENALTY'}
+
+
+def card_alert(alert):
+    """The alert as its card shows it: the label, who (the player, or what kind of kick), and a detail line that fits."""
+    k = alert['kind']
+    a = dict(alert, label=LABELS.get(k, alert.get('label') or ''))
+    if k in ('fg_good', 'extra_point', 'fg_miss'):
+        what, dist = kick_label(alert.get('sub') if k == 'fg_good' else '')
+        a.update(player='EXTRA POINT' if k == 'extra_point' else what or 'FIELD GOAL',
+                 sub=dist or alert.get('reason') or (f"{alert['yards']} YARDS" if alert.get('yards') else ''))
+    elif k == 'blocked':  # the blocking team's moment
+        a.update(team=alert['other'], other=alert['team'], player=alert.get('player') or alert['other']['abbr'],
+                 sub=alert.get('sub') or 'KICK')
+    elif k == 'big_play':  # a turnover: INTERCEPTION or FUMBLE, by whom
+        a.update(label=alert.get('sub') or 'TURNOVER', sub='')
+    elif k == 'walk_off':
+        a.update(sub='WIN!')
+    return a
+
+
 CARD_ONLY = {'two_point': 'CONVERSION'}  # alerts that are just the card (with this detail line if they have none)
 CARD_MS, CARD_SECONDS, CUSHION_MS = 250, 4.0, 1000  # card pictures; how long the card stays (D1); see steps()
 OLD_HOLD_MS = 2000  # alerts not redesigned yet: their last frame held this long, as before
@@ -1942,6 +1979,15 @@ def recipe(alert):
         action = pass_play(c, other, 'catch', alert['label'], flight_view=False, only_arrive=True, run_in=True)
         steps = [(fn, t, 60) for fn, t in action]  # the run-in and the catch: about 2.4 s
         steps.append((action[-1][0], action[-1][1], 800))  # beat: the catch made, in the end zone
+    elif alert['kind'] in CARD_AFTER or (alert['kind'] == 'big_play' and alert.get('label') == 'TURNOVER'):
+        _ACTION_ONLY[0] = True  # the approved action as it is, without its old text ending
+        try:
+            action = frames_for(alert)
+        finally:
+            _ACTION_ONLY[0] = False
+        steps = [(fn, t, FRAME_MS) for fn, t in action]
+        steps.append((action[-1][0], action[-1][1], 800))  # beat: the key moment held
+        alert = card_alert(alert)
     else:
         return None
     variants = [alert_card(alert, v) for v in range(4)]

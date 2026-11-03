@@ -1,6 +1,6 @@
 # New alert design: plan (group 5)
 
-Status, 2026-11-02:
+Status: **done 2026-11-03.** Every alert plays as one GIF from the Mac, and every play alert ends on the card. What follows is the plan as built. Status before that, 2026-11-02:
 
 - **Device tests (Phase 0):** both rounds done. The full results are in [device-notes.md](device-notes.md).
 - **What changed because of them:** an earlier draft planned an uploaded clip followed by a card streamed as stills. The tests showed something better, so each alert is now **one GIF played from the Mac**.

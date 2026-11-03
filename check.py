@@ -517,7 +517,7 @@ for _n, _a in SAMPLES.items():
     assert len(_fr) == len(_ms) and _hb < sum(_ms), _n
     if anim.recipe(_a):
         _data = _gif.make(_fr, _ms)
-        assert len(_fr) <= 120 and len(_data) <= 25_000, (_n, len(_fr), len(_data))
+        assert len(_fr) <= 120 and len(_data) <= 45_000, (_n, len(_fr), len(_data))  # 45 KB starts in about 1 s
 
 # Kick result labels fit the screen: "52 YD FIELD GOAL" splits into FIELD GOAL / 52 YARDS
 assert anim.kick_label('52 YD FIELD GOAL') == ('FIELD GOAL', '52 YARDS')
