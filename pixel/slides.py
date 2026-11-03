@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 from . import household, icons
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
-from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
+from .games import CHAMPIONSHIPS, TEAMS, close_late, team_active
 from .logos import logo
 from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 
@@ -879,24 +879,24 @@ def fantasy_result(ctx, lg, me, opp):
 
 
 def _matchup_preview(lg, me, opp):
-    """Before the week's first kickoff: each team's record and place, projected points, average per week, and the
+    """Before the week's first kickoff: each team's record, projected points, average per week, and the
     win chance. Nothing about players left to play: they all are."""
     img = new()
     d = ImageDraw.Draw(img)
-    table = {t['roster']: (n, t) for n, t in enumerate(lg['standings'], 1)}
+    table = {t['roster']: t for t in lg['standings']}
 
     def record(roster):
-        n, t = table.get(roster, (0, {'wins': 0, 'losses': 0, 'ties': 0, 'pf': 0}))
+        t = table.get(roster, {'wins': 0, 'losses': 0, 'ties': 0, 'pf': 0})
         games = t['wins'] + t['losses'] + t['ties']
         wl = f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else '')
-        return wl, ordinal(n) if n else '', t['pf'] / games if games else 0
+        return wl, t['pf'] / games if games else 0
 
-    (mwl, mrank, mavg), (owl, orank, oavg) = record(me['roster']), record(opp['roster'])
+    (mwl, mavg), (owl, oavg) = record(me['roster']), record(opp['roster'])
     draw_centered(img, 1, _league_title(lg), GRAY)
     draw_text(img, (0, 9), lg['nick'][me['roster']], TEAL)
     draw_right(img, W - 1, 9, lg['nick'][opp['roster']], CORAL)
-    draw_text(img, (0, 17), f'{mwl} {mrank}', WHITE)
-    draw_right(img, W - 1, 17, f'{owl} {orank}', WHITE)
+    draw_text(img, (0, 17), mwl, WHITE)
+    draw_right(img, W - 1, 17, owl, WHITE)
     draw_centered(img, 28, 'PROJ', GRAY)
     draw_text(img, (0, 25), f"{me['proj']:.0f}", TEAL, 2)
     draw_right(img, W - 1, 25, f"{opp['proj']:.0f}", CORAL, 2)
@@ -989,18 +989,20 @@ def list_slide(ctx, title, subtitle, rows):
 
 
 def fantasy_standings(i):
-    """Standings with the playoff line; Matt's row in teal. Only on days without NFL games."""
+    """Standings with the playoff line; Matt's row in teal, this week's opponent's in red (none without a
+    matchup: a playoff bye, the season over). Only on days without NFL games."""
     def slide(ctx):
         data, lg = _league(ctx, i)
         if not lg or data.get('game_today'):
             return None
         rows = []
+        opp = lg['mine'][1]['roster'] if lg['mine'] else None
         for rank, t in enumerate(lg['standings'], 1):
-            mine = t['roster'] == lg['me']
+            mark = TEAL if t['roster'] == lg['me'] else RED if t['roster'] == opp else None
             record = f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t['ties'] else '')
-            def draw(img, y, rank=rank, t=t, mine=mine, record=record):
-                draw_text(img, (0, y), f"{rank} {lg['nick'][t['roster']]}", TEAL if mine else WHITE)
-                draw_right(img, W - 1, y, record, TEAL if mine else GRAY)
+            def draw(img, y, rank=rank, t=t, mark=mark, record=record):
+                draw_text(img, (0, y), f"{rank} {lg['nick'][t['roster']]}", mark or WHITE)
+                draw_right(img, W - 1, y, record, mark or GRAY)
             rows.append((ROW, draw))
             if rank == lg['playoff_teams']:  # playoff cut
                 rows.append((3, lambda img, y: [ImageDraw.Draw(img).point((x, y), DIM) for x in range(0, W, 2)]))

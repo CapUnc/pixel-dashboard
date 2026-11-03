@@ -197,6 +197,24 @@ decided['nfl_live'] = False
 assert not SLIDES['fantasy0_live'][0](ctx) and SLIDES['fantasy0'][0](ctx)
 ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
 
+# Fantasy standings: Matt's row teal, this week's opponent's red, none red without a matchup;
+# the preview shows each side's record without the league place
+from pixel.slides import TEAL as _T, RED as _RD, _matchup_preview, text_width as _tw
+_fd = copy.deepcopy(fantasy_sample)
+_fd['game_today'] = False
+ctx.feeds['fantasy'] = SimpleNamespace(data=_fd)
+_row = lambda img, y: {img.getpixel((x, yy)) for x in range(60) for yy in range(y, y + 5)}
+_img = SLIDES['standings1'][0](ctx)  # league 1: Matt is roster 1, playing roster 2, rows 1 and 2 at y 13 and 19
+assert _T in _row(_img, 13) and _RD in _row(_img, 19) and _RD not in _row(_img, 25)
+_fd['leagues'][1]['mine'] = None
+assert _RD not in _row(SLIDES['standings1'][0](ctx), 19)
+_lg = fantasy_sample['leagues'][0]
+_img = _matchup_preview(_lg, *_lg['mine'])
+_lit = [x for x in range(60) for y in range(17, 22) if _img.getpixel((x, y)) != (0, 0, 0)]
+_o = next(t for t in _lg['standings'] if t['roster'] == _lg['mine'][1]['roster'])
+assert max(_lit) - min(x for x in _lit if x > 30) + 1 == _tw(f"{_o['wins']}-{_o['losses']}")
+ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
+
 # Tonight (fantasy basketball): points white while playing, green or red when final against tonight's projection
 from pixel.slides import _hoops_value, GREEN as _G, RED as _R
 _hv = lambda mine=True, **k: _hoops_value(dict({'out': False, 'state': 'post', 'pts': 30.0, 'proj': 25.0, 'played': 1.0}, **k), mine)[1]
