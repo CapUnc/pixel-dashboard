@@ -6,7 +6,8 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
 
 - **Review the alerts:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
    - **Back for a look:** both wins (lighter confetti, changed after you approved them).
-- **The slam dunk:** on the review page (your dunker and rim). Say what it's for once you've seen it: the 10-assist alley-oop in 15, another milestone, or nothing.
+- **The slam dunk:** on the review page (your dunker and rim, dunking from behind the basket; the GIF is in `exports/`). Say what it's for: the 10-assist alley-oop in 15, a real-dunk alert (the feed names every dunk and its type), another milestone, or nothing.
+- **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 
 ## Next
