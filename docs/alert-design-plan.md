@@ -126,7 +126,7 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 | Pick six | cornerback jumps the route, catches it, turns the other way (the right end zone) | PICK SIX |
 | Field goal or extra point good | the ball, **standing up and down** as a kicked ball does from behind (not lying sideways like a pass; Matt 2026-11-02), splits the uprights; the uprights flash | GOOD! |
 | Field goal no good | same kick and upright ball, the miss shaped by the reason (wide left or right, short, upright, crossbar) | NO GOOD + reason |
-| Blocked kick | hand up, the (upright) ball deflects | BLOCKED! |
+| Blocked kick | the same kick as every field goal (no tell) until a normal-sized defender dives in from off the left edge, gets a hand on it below the bar, the ball pops down and away, he drops out of view. **Built 2026-11-02** in today's format; it moves to the GIF recipe with the rest of the kicks | BLOCKED! |
 | Safety | carrier wrapped up in his own end zone | SAFETY |
 | Turnover (INT or fumble) | ball picked off or popped loose, the defense recovers | INTERCEPTION or FUMBLE |
 | Big play, red zone | card only | BIG PLAY / RED ZONE |

@@ -499,15 +499,35 @@ def uprights(d, flash=False):
     d.rectangle([42, 4, 44, 31], fill=color)
 
 
+BLOCK_AT = 0.3  # how far into the kick the blocker gets there: the ball is still below the bar, headed in
+
+
 def kick(alert, label, outcome):
-    """Field goal or extra point. outcome: good, WIDE LEFT, WIDE RIGHT, SHORT, HIT UPRIGHT, HIT CROSSBAR, MISS."""
+    """Field goal or extra point, from behind the kicker. outcome: good, WIDE LEFT, WIDE RIGHT, SHORT, HIT UPRIGHT,
+    HIT CROSSBAR, MISS or BLOCKED. Every kick starts the same, ball rising straight at the posts, so nobody can
+    tell how it ends until it does; BLOCKED: a defender dives in from off the left edge and gets a hand on it."""
     c, other = colors(alert)
 
     def fly(img, t):
         d = ImageDraw.Draw(img)
         uprights(d, flash=outcome == 'good' and t > 0.7 and int(t * 20) % 2 == 0)
         x, y, size = 32, 56 - 44 * ease(t), 4 - 2 * t  # flies away from us and shrinks
-        if outcome == 'WIDE LEFT':
+        if outcome == 'BLOCKED':
+            hit_y = 56 - 44 * ease(BLOCK_AT)
+            # the blocker, laid out with his arms reaching right: in from off the left edge, his hands meet the ball
+            # at BLOCK_AT, then he carries on across and drops out of view
+            dx = (t - BLOCK_AT) * 400  # fast: from off the edge to the ball in about 0.2 s
+            sx = 32 - 22 + dx if t <= BLOCK_AT else 32 - 22 + (t - BLOCK_AT) * 120
+            sy = hit_y - 3 + (0 if t <= BLOCK_AT else 90 * (t - BLOCK_AT) ** 2)
+            if t > BLOCK_AT:  # swatted: back down toward us and off to the right, tumbling
+                u = min(1.0, (t - BLOCK_AT) / 0.3)
+                x, y, size = 32 + 34 * u, hit_y + 50 * u * u, 4 - 2 * BLOCK_AT + u
+            if t > BLOCK_AT - 0.09:
+                art(d, sx, sy, DIVE, other)
+            if BLOCK_AT <= t < BLOCK_AT + 0.08:  # the smack
+                for px, py in ((-3, -3), (3, -3), (-4, 1), (4, 1), (0, -4)):
+                    d.point((32 + px, hit_y + py), YELLOW)
+        elif outcome == 'WIDE LEFT':
             x -= 18 * t ** 2
         elif outcome == 'WIDE RIGHT':
             x += 18 * t ** 2
@@ -519,13 +539,15 @@ def kick(alert, label, outcome):
             y = 56 - 44 * ease(0.6) + (t - 0.6) * 60
             x = 32 + (10 if outcome == 'HIT UPRIGHT' else 0) - (t - 0.6) * 15
         football(d, x, y, t, size / 2)  # turning over as it goes
-    result = 'GOOD!' if outcome == 'good' else 'NO GOOD'
+    result = 'GOOD!' if outcome == 'good' else 'BLOCKED!' if outcome == 'BLOCKED' else 'NO GOOD'
 
     def say(img, t):
         if t > 0.25 or int(t * 16) % 2:
             big(img, 14, result, GREEN if outcome == 'good' else RED, 3)
-        big(img, 34, label, c, 2)
-        if outcome != 'good' and alert.get('reason'):
+        big(img, 34, label, other if outcome == 'BLOCKED' else c, 2)  # a block is the other team's moment
+        if outcome == 'BLOCKED' and alert.get('player'):
+            small(img, 48, alert['player'], WHITE)
+        elif outcome not in ('good', 'BLOCKED') and alert.get('reason'):
             small(img, 48, outcome, WHITE)
         elif alert.get('sub') and label != alert.get('sub'):
             small(img, 48, alert['sub'], WHITE)
@@ -533,48 +555,8 @@ def kick(alert, label, outcome):
 
 
 def blocked_kick(alert, label):
-    """The kick goes up in slow motion... and an enormous defender rises out of nowhere and swats it away."""
-    c, other = colors(alert)
-    no_ball = [r.replace('B', 'J') for r in FB_TOP]
-
-    def block(img, t):
-        d = ImageDraw.Draw(img)
-        field(d, c, end_zone=0)
-        d.rectangle([24, 57, 26, 59], fill=(250, 140, 30))  # the tee
-        kx = LO - 12 + 16 * min(1, t / 0.15)
-        art(d, kx, 32, no_ball + LEGS[0 if t < 0.15 else 1], c)  # the kicker, then his follow-through
-        slow = 0.15 <= t < 0.6
-        if slow:
-            draw_text(img, (LO + 1, LO + 1), 'SLOW-MO', GRAY)
-        # the giant: up from below the right edge, both arms up, peaking as the ball gets there
-        rise = math.sin(min(1, max(0, (t - 0.25) / 0.35)) * math.pi / 2)  # up, and he hangs there after the swat
-        gx, gy = 26, HI + 2 - 58 * rise
-        if t > 0.25:
-            art(d, gx, gy, FB_BLOCK, other, scale=2)
-        hand = (gx + 4, gy + 2)
-        if t < 0.15:
-            bx, by = 25, 56
-        elif t < 0.6:  # floating up, slowly, laces turning lazily
-            u = (t - 0.15) / 0.45
-            bx, by = 25 + (hand[0] - 25) * u, 56 + (hand[1] + 2 - 56) * u
-        else:  # SMACK: back the way it came, fast
-            u = min(1, (t - 0.6) / 0.25)
-            bx, by = hand[0] - 30 * u, hand[1] + 2 + 40 * u * u
-        football(d, bx, by, t * (0.3 if slow else 1))
-        if 0.6 <= t < 0.7:  # the smack
-            for dx, dy in ((-4, -3), (-5, 1), (-2, -5), (1, -5), (-4, 4)):
-                d.point((hand[0] + dx, hand[1] + dy), YELLOW)
-        if t > 0.72:
-            d.rectangle([LO, LO, HI, 13], fill=(8, 12, 40))
-            big(img, 3, 'BLOCKED!', RED if int(t * 16) % 2 else WHITE, 2)
-
-    def say(img, t):
-        if t > 0.25 or int(t * 16) % 2:
-            big(img, 14, 'BLOCKED!', RED, 3)
-        big(img, 34, label, colors(alert)[1], 2)
-        if alert.get('player'):
-            small(img, 48, alert['player'], WHITE)
-    return seg(block, 40) + beat(block) + seg(say, 30)
+    """The same kick as every field goal, until a defender dives in from the side and blocks it."""
+    return kick(alert, label, 'BLOCKED')
 
 
 def turnover(alert):
