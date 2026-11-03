@@ -10,16 +10,12 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
 
 ## Next
 
-14. **Slam dunk** (planned 2026-11-03; art first, then waiting for "do 14").
+14. **Slam dunk, to see it** (planned 2026-11-03; art first, then waiting for "do 14").
     - **The look:** zoomed in on the rim, so the player is big (waist up, about 44 LEDs tall) and the rim fills half the screen.
       - **The action (about 3 s):** he rises in from below with the ball, cocks it back behind his head, slams it through, and hangs on the rim as it bends and the net snaps. The ball drops out the bottom.
       - **The card:** DUNK! (or ALLEY-OOP!), his name, then the score.
     - **The art:** Matt makes it in Gemini from the prompt in chat: the player (6 frames) and the rim close-up (3 frames). He saves them to `assets/candidates/dunk/manual/`. I clean them on the drawing's own pixel grid, as with the shooter, and the team colours go in from the placeholders. Contact sheet and the review page before it goes live.
-    - **When it fires (Matt picks):** the feed types every dunk. There were 2–9 Wolves dunks a game across the five recorded games.
-      - **A. The flashy ones (recommended):** Wolves alley-oops and reverse dunks, about 1–2 a game.
-      - **B. Every Wolves dunk:** 2–9 a game, more alerts than any other basketball one.
-      - **C. Only in crunch time:** any Wolves dunk in the last 5 minutes of a close game.
-    - **Check:** a recorded game's dunks replayed, so they fire as picked and never twice.
+    - **What it's for:** a look first, on the review page. It isn't tied to any alert yet. Once Matt has seen it, he may use it for a milestone (the 10-assist alley-oop in 15, say), or for nothing.
 
 15. **Rebound, assist and double-double milestones** (planned 2026-11-03; waiting for sign-off, then "do 15").
     - **Today:** 10 rebounds, 10 assists, double-doubles and triple-doubles already fire (Wolves players, once each a game). But they all play the jump shot, then count up to the number.
