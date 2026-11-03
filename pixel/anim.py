@@ -876,8 +876,11 @@ def hockey_goal(alert, with_goalie=True):
             art(d, 19, 21, HK_GOALIE_SAD if t > 0.8 else HK_GOALIE, other)
             d.line([(22, 37), (28, 47)], fill=STICK, width=2)  # stick from the blocker down to the ice
             d.rectangle([28, 46, 35, 47], fill=STICK)
-            if 0.45 < t < 0.75:  # the glove goes up, a moment too late
-                d.rectangle([40, 27, 44, 31], fill=WHITE, outline=INK)
+            if 0.45 < t < 0.75:  # his catching glove comes up on his arm, a moment too late
+                rise = min(1.0, (t - 0.45) / 0.12)
+                gx, gy = 40, round(32 - 7 * rise)
+                d.line([(38, 36), (gx + 3, gy + 7)], fill=other, width=2)  # the arm
+                art(d, gx, gy, HK_GLOVE, other)
         u = min(1, t / 0.62)
         if with_goalie:  # a shot: up over the glove into the top corner
             px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
@@ -895,6 +898,16 @@ def hockey_goal(alert, with_goalie=True):
     return seg(shot, 32) + freeze + banner(dict(alert, label='GOAL!'), c, lines)
 
 
+HK_GLOVE = [  # the goalie's catching glove, palm out: brown leather, the cuff in his team colour
+    '.OOOOO.',
+    'OBBBBBO',
+    'OBMhMBO',
+    'OBhhhBO',
+    'OBMhMBO',
+    'OBBBBBO',
+    '.OJJJO.',
+    '..OOO..',
+]
 PB_BOARD, PB_RAIL, PB_BOX, PB_GLASS = (196, 200, 210), (95, 100, 115), (18, 24, 38), (120, 170, 205)
 PB_ADS = [(4, 10, (200, 40, 40)), (18, 9, (40, 90, 200)), (51, 9, (230, 170, 30))]  # x, width, colour
 
@@ -934,15 +947,18 @@ def penalty(alert):
         sy = 40 - 20 * up + 1 * sit  # seated: head and shoulders show above the boards
         legs = HK_STRIDE[int(t * 12) % 2 if t < 0.45 else 1]
         inside = up > 0.5
-        if inside:  # behind the boards: drawn first, the boards then cover his legs (and the ice below them)
+        # back to front: the doorway (dark while open), him once he's inside, the boards either side of the
+        # doorway, then the door itself, so through the open doorway you see all of him until it shuts
+        if door > 0:
+            d.rectangle([dl, top, dr, bottom + 1], fill=PB_BOX)
+        if inside:
             art(d, sx, sy, HK_SKATER + legs, c)
-            d.rectangle([LO, ice, HI, HI], fill=RINK_ICE)
+            d.rectangle([LO, ice, HI, HI], fill=RINK_ICE)  # his skates stop at the threshold
+        if door == 0:
+            boards(d, dl, dr)
         boards(d, LO, dl - 1)
         boards(d, dr + 1, HI)
-        if door < 1:  # the closed part of the doorway
-            boards(d, dl, dr)
-        if door > 0:  # open: the dark doorway, and the door swung toward us on its hinge
-            d.rectangle([dl, top, dr, bottom + 1], fill=PB_BOX)
+        if door > 0:  # the door, swung toward us on its hinge
             w = round((dr - dl) * math.cos(door * math.pi * 0.42))
             out = round(4 * math.sin(door * math.pi * 0.42))  # nearer to us, so it reaches lower
             d.polygon([(dl, top), (dl + w, top + out // 2), (dl + w, bottom + 1 + out), (dl, bottom + 1)],
@@ -987,9 +1003,13 @@ def penalty_shot(alert, scored):
         sx = LO - 14 + 18 * ease(min(1, t / 0.6))  # skates in and shoots from the hash marks, well short of the goalie
         sy = 35 + (int(math.sin(t * 18) * 1.5) if t < 0.6 else 0)  # dekes
         art(d, sx, sy, HK_SKATER + HK_STRIDE[int(t * 12) % 2 if t < 0.6 else 0], c)
-        d.line([(sx + 15, sy + 12), (sx + 19, sy + 21)], fill=STICK, width=2)
-        d.line([(sx + 19, sy + 21), (sx + 23, sy + 21)], fill=STICK, width=2)
-        bx, by = sx + 24, sy + 21  # the blade
+        hx, hy = sx + 15, sy + 12  # his hands on the stick
+        keys = [(0.0, 65), (0.52, 65), (0.6, 125), (0.62, 62), (0.66, 30), (1.0, -25)]  # stick angle: 0 right, 90 down
+        ang = next(a0 + (a1 - a0) * (t - t0) / (t1 - t0) for (t0, a0), (t1, a1) in zip(keys, keys[1:]) if t <= t1)
+        ex, ey = hx + 10 * math.cos(math.radians(ang)), hy + 10 * math.sin(math.radians(ang))
+        d.line([(hx, hy), (ex, ey)], fill=STICK, width=2)  # the shaft
+        d.line([(ex, ey), (ex + 4, ey)], fill=STICK, width=2)  # the blade
+        bx, by = ex + 5, ey  # where the puck sits on the blade
         u = ease(min(1, max(0, t - 0.62) / 0.14))  # same shot either way; only where it ends differs
         if t < 0.62:
             px, py = bx, by + (int(t * 18) % 2)  # puck on the blade, side to side
