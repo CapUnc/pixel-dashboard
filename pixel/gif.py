@@ -29,7 +29,16 @@ def make(frames, durations, loop=True):
             ms -= MAX_FRAME_MS
         fs.append(f)
         ds.append(max(20, round(ms)))
-    pal = [f.convert('RGB').quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE) for f in fs]
+    # One palette for every frame (from all of them side by side): with a palette per frame the same colour gets a
+    # new index each frame, so nothing counts as unchanged and every frame is stored whole
+    rgb = [f.convert('RGB') for f in fs]
+    sheet = Image.new('RGB', (sum(f.width for f in rgb), max(f.height for f in rgb)))
+    x = 0
+    for f in rgb:
+        sheet.paste(f, (x, 0))
+        x += f.width
+    shared = sheet.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
+    pal = [f.quantize(palette=shared, dither=Image.Dither.NONE) for f in rgb]
     buf = io.BytesIO()
     pal[0].save(buf, 'GIF', save_all=True, append_images=pal[1:], duration=ds, **({'loop': 0} if loop else {}))
     return buf.getvalue()

@@ -78,9 +78,12 @@ def fireworks(img, t, palette, spots=((14, 16), (32, 10), (50, 16))):
 
 
 def confetti(img, t, palette, seed=7):
+    """Falling confetti. It moves on every other frame with 30 pieces: frames that repeat cost the GIF almost
+    nothing, so the win alerts start fast (group 12)."""
     d = ImageDraw.Draw(img)
     rnd = random.Random(seed)
-    for _ in range(45):
+    t = int(t * 20) / 20
+    for _ in range(30):
         x0, speed, c = rnd.uniform(LO, HI), rnd.uniform(25, 60), rnd.choice(palette)
         y = LO - 5 + (t * speed + rnd.uniform(0, 60)) % 64
         x = x0 + 2 * math.sin(t * 9 + x0)
@@ -1806,6 +1809,7 @@ def win(alert):
     mark = logo(alert['team'], alert.get('league', 'team'), 30) if alert['team'].get('logo') else None
 
     def show(img, t):
+        t = int(t * 20) / 20  # the logo's bob on the confetti's beat, so every other frame repeats
         confetti(img, t, [c, team_color(alert['team']['colors'][1:] or alert['team']['colors']), WHITE, YELLOW])
         if mark:  # the team's logo, big, with WIN! under it
             bob = int(abs(math.sin(t * 6)) * 2)
