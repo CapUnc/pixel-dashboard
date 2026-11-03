@@ -6,6 +6,7 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
 - **In progress:** 5, the alert redesign. Phase 1 is built and waiting for Matt's sign-off; 5a, the overnight GIF-mode test, started 2026-11-02 at 21:21.
 - **Waiting on Matt:** the Phase 1 sign-off (review page), 4 (shootout art plan), and 1g (a Docker build on the NAS or the Mac).
 - **Any time:** 9, a small change to the Tonight list.
+- **Planned, waiting for Matt's OK:** 10, fixes from his notes on the alert review page.
 
 ## 1. The board freezes while the console keeps going (done 2026-11-02)
 
@@ -147,4 +148,21 @@ This replaces group 8's rule, which coloured finished games by beat or miss agai
   - **Projection:** no longer decides the colour here. HOT and LOCK? still use it.
 - **9b. Tests:** replace group 8's colour test in `check.py` with: Matt's player final is green, the opponent's final is red, a live game is white, and pre-game is dim.
 - **9c. Check it:** a contact sheet with live data, mocked up 2026-11-02 against the current version. Add a `docs/spec-changes.md` row that replaces group 8's colour rule.
+
+## 10. Fixes from the alert review notes (planned 2026-11-02, waiting for Matt's OK)
+
+**What it covers:** Matt left notes on 20 alerts on the review page. The plan to fix all of them is [review-fixes-plan.md](review-fixes-plan.md).
+
+**Shared pieces:**
+
+- the upright kicked ball
+- a real diving blocker
+- one pass-play scene with a run-in, used by the Receiving TD, Pick six and Interception
+- the hoop and backboard redesign
+- one referee scene for all soccer cards
+- a proper hockey goalie glove
+
+**Then per alert:** rushing TD, fumble, crossbar, short, no-reason, blocked kick, big play wording, red zone name, penalty box layering, penalty shot stick, PK save landing, home run bat drop, walk-off celebration.
+
+**Done in 6 batches,** each going back on the review page.
 
