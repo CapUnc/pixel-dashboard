@@ -100,8 +100,8 @@ def football(p, game, scorer):
         out.append(_alert('big_play', game, defense, 'TURNOVER', what, player=by[1].upper() if by else '', text=text))
     elif yards >= 20 and kind in ('Rush', 'Pass Reception'):
         catch = re.search(r' to ([A-Z][\w.\'-]+)', text) if kind == 'Pass Reception' else None
-        out.append(_alert('big_play', game, offense, 'BIG PLAY', f'{yards} YARDS', yards=yards,
-                          player=catch[1].upper() if catch else _name(text)))
+        out.append(_alert('big_play', game, offense, 'BIG PLAY', f"{yards} YD {'RUN' if kind == 'Rush' else 'RECEPTION'}",
+                          yards=yards, play=kind, player=catch[1].upper() if catch else _name(text)))
     for a in out:
         a.setdefault('text', text)
     return out
@@ -325,7 +325,8 @@ SAMPLES = {
     'Extra point': _s('extra_point', 'football', 'EXTRA POINT'),
     '2-point conversion': _s('two_point', 'football', '2-PT GOOD'),
     'Safety': _s('safety', 'football', 'SAFETY', '+2'),
-    'Big play (your player)': dict(_s('big_play', 'football', 'BIG PLAY', '38 YARDS', player='J.JEFFERSON'), fantasy='mine'),
+    'Big play (your player)': dict(_s('big_play', 'football', 'BIG PLAY', '38 YD RECEPTION', player='J.JEFFERSON',
+                                      play='Pass Reception', yards=38), fantasy='mine'),
     'Turnover': _s('big_play', 'football', 'TURNOVER', 'INTERCEPTION', player='H.SMITH'),
     'Fumble': _s('big_play', 'football', 'TURNOVER', 'FUMBLE', player='B.CASHMAN'),
     'Red zone': dict(_s('red_zone', 'football', 'RED ZONE', 'GB 14', player='J.ADDISON'), fantasy='mine'),

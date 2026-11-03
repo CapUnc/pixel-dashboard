@@ -489,6 +489,8 @@ class Engine:
                             a['player'] = p['name']
                             return whose
                     elif p['name'] and p['name'] in text:
+                        if a.get('play') == 'Pass Reception' and p['name'] != a.get('player'):  # his QB threw it
+                            a['sub'] = f"{a.get('yards', '')} YD PASS"
                         a['player'] = p['name']
                         return whose
         return None
