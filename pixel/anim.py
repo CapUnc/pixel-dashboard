@@ -541,6 +541,7 @@ def uprights(d, flash=False):
 
 BLOCK_AT = 0.33  # how far into the kick the blocker gets there: the ball all but at the bar, headed in
 CROSSBAR_AT = 0.7  # when a kick that hits the crossbar comes down onto it
+UPRIGHT_AT = 0.6  # when a kick that hits an upright gets to it
 
 
 def kick_label(label):
@@ -562,14 +563,15 @@ def kicked_ball(d, x, y, scale, turn=0.0):
 def kick(alert, label, outcome):
     """Field goal or extra point, from behind the kicker. outcome: good, WIDE LEFT, WIDE RIGHT, SHORT, HIT UPRIGHT,
     HIT CROSSBAR, MISS or BLOCKED. Every kick starts the same, ball rising straight at the posts, so nobody can
-    tell how it ends until it does; BLOCKED: a defender dives in from off the left edge and gets a hand on it."""
+    tell how it ends until it does (except HIT UPRIGHT: off line from the kick, so the doink isn't a jump); BLOCKED: a defender dives in from off the left edge and gets a hand on it."""
     c, other = colors(alert)
 
     side = -1 if zlib.crc32(str(alert.get('text') or alert.get('player') or label).encode()) % 2 else 1  # crossbar
 
     def fly(img, t):
         d = ImageDraw.Draw(img)
-        doink = outcome == 'HIT CROSSBAR' and CROSSBAR_AT <= t < CROSSBAR_AT + 0.04
+        doink = (outcome == 'HIT CROSSBAR' and CROSSBAR_AT <= t < CROSSBAR_AT + 0.04
+                 or outcome == 'HIT UPRIGHT' and UPRIGHT_AT <= t < UPRIGHT_AT + 0.04)
         uprights(d, flash=(outcome == 'good' and t > 0.7 and int(t * 20) % 2 == 0) or doink)
         x, y, size = 32, 56 - 44 * ease(t), 4 - 2 * t  # flies away from us and shrinks
         if outcome == 'BLOCKED':
@@ -609,9 +611,16 @@ def kick(alert, label, outcome):
                     for px, py in ((-4, -2), (4, -2), (-3, -4), (3, -4), (0, -5)):
                         d.point((32 + px, 28 + py), YELLOW)
             size = 4 - 2 * min(t, CROSSBAR_AT)
-        elif outcome == 'HIT UPRIGHT' and t > 0.6:  # doink off the right upright
-            y = 56 - 44 * ease(0.6) + (t - 0.6) * 60
-            x = 42 - (t - 0.6) * 15
+        elif outcome == 'HIT UPRIGHT':  # off line from the kick, drifting right onto the post, then doink and down
+            if t < UPRIGHT_AT:
+                x = 32 + 9.5 * t / UPRIGHT_AT
+            else:
+                k = t - UPRIGHT_AT
+                x, y = 41.5 - 15 * k, 56 - 44 * ease(UPRIGHT_AT) + 60 * k
+                size = 4 - 2 * UPRIGHT_AT
+                if k < 0.05:
+                    for px, py in ((2, -3), (2, 3), (-2, -4), (-2, 4)):
+                        d.point((43 + px, 19 + py), WHITE)
         kicked_ball(d, x, y, size / 2, t * 14)  # end over end, about three times a second
     result = 'GOOD!' if outcome == 'good' else 'BLOCKED!' if outcome == 'BLOCKED' else 'NO GOOD'
 
@@ -1742,27 +1751,28 @@ def mob(img, t, c, seed=5):
 
 
 def walk_off(alert):
-    """The winning run slides in, the team mobs the plate, then WALK-OFF WIN with confetti."""
+    """The winning run slides in; the catcher and the ump slide off, and the team runs in from both sides to mob
+    the plate (Matt's notes, 2026-11-03); then WALK-OFF WIN with confetti."""
     c, _ = colors(alert)
 
     other = colors(alert)[1]
 
-    def pile(img, t):  # the same scene as the slide: the catcher jogs off, the team runs in and jumps around him
-        d = ImageDraw.Draw(img)
+    def pile(img, t):  # the same scene as the slide: the catcher and the ump slide off as they are, and the team
+        d = ImageDraw.Draw(img)  # runs in from both sides and jumps around him
         plate_scene(d)
-        art(d, 40, 33, UMP_SAFE, (40, 40, 50))
-        cx = 36 + 34 * ease(min(1.0, t / 0.3))
-        if cx < HI:
-            bb_runner(d, cx, 31, other, t)  # the catcher, gone off the right
+        off = 40 * ease(min(1.0, t / 0.2))  # quick, off the right, no running
+        if 40 + off < HI:
+            art(d, 40 + off, 33, UMP_SAFE, (40, 40, 50))
+        if 36 + off < HI:
+            art(d, 36 + off, 41, CATCHER, other)
         if t < 0.15:
             art(d, 12, 45, SLIDER, c)  # still on the plate, then up
         else:
             bb_runner(d, 14, 31 - abs(math.sin(t * 9)) * 6, c, t)
-        for k in range(4):  # teammates in from the left, then jumping around him, each on his own beat
-            target = -4 + k * 13 + (6 if k > 1 else 0)
-            x = -22 + (target + 22) * ease(min(1.0, max(0.0, t - 0.08) / 0.35))
+        for k, (start, target) in enumerate(((-22, -4), (-22, 9), (70, 28), (70, 41))):  # two from each side, face to
+            x = start + (target - start) * ease(min(1.0, max(0.0, t - 0.08) / 0.35))  # face, each on his own beat
             hop = abs(math.sin(t * 9 + k * 1.3)) * 7 if t > 0.45 else 0
-            bb_runner(d, x, 31 - hop, c, t + k * 0.25)
+            art(d, x, 31 - hop, BB_TOP + BB_LEGS[int((t + k * 0.25) * 14) % 2], c, flip=start > 0)  # right two face left
         if t > 0.5:
             confetti(img, t, [c, YELLOW, WHITE], seed=4)
         d.rectangle([LO, LO, HI, 14], fill=(8, 12, 40))
@@ -1899,14 +1909,20 @@ def dunk(alert, lob=False):
         u = ease(t)
         scene(img, 2, (round(ring_x - 17 - 6 * (1 - u)), round(ring_y - 18 + 16 * u)))
 
-    def release(img, t):  # his hand stays at the rim as the ball drops through the net and out
-        scene(img, 6, (ring_x - 17, ring_y - 2), rim=2 if t > 0.5 else 0, ball=(ring_x, ring_y + 4 + 52 * t),
-              through=True)
+    # His head (the headband) is 19 LEDs right of the ball in the slam, so with the ball through the ring it's past
+    # the ring; hanging, his hands are either side of it, so it's under the ring. Rather than jump between the two,
+    # he swings under the rim as the ball drops through (Matt's note, 2026-11-03).
+    HANG = (ring_x - 20, ring_y - 3)
+
+    def release(img, t):  # the ball drops through the net and out as he swings under the rim
+        u = ease(t)
+        at = (round(ring_x - 17 + (HANG[0] - ring_x + 17) * u), round(ring_y - 2 + (HANG[1] - ring_y + 2) * u))
+        scene(img, 6, at, rim=2 if t > 0.5 else 0, ball=(ring_x, ring_y + 4 + 52 * t), through=True)
 
     def hang(img, t):  # then he grabs the rim, and it bends; the net settles
         swing = int(t * 6) % 2 if t > 0.25 else 0
         rim = 1 if t < 0.7 else 2 if int(t * 12) % 2 else 0
-        scene(img, 4 + swing, (ring_x - 32, ring_y - 3), rim=rim)
+        scene(img, 4 + swing, HANG, rim=rim)
     def reach(img, t):  # the alley-oop: up in the cock-back with his hand empty, the lob coming in from the top
         u = ease(t)     # left into it, right where the cock-back holds the ball
         at = (round(CATCH[0] - 8 * (1 - u)), round(CATCH[1] + 50 * (1 - u)))
