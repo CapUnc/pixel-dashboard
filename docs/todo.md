@@ -5,6 +5,7 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
 - **Done:** 1 (board freezes), 3 (basketball lineup warnings), and 6, 7 and 8 (fantasy fixes).
 - **In progress:** 5, the alert redesign. Phase 1 is built and waiting for Matt's sign-off; 5a, the overnight GIF-mode test, started 2026-11-02 at 21:21.
 - **Waiting on Matt:** the Phase 1 sign-off (review page), 4 (shootout art plan), and 1g (a Docker build on the NAS or the Mac).
+- **Any time:** 9, a small change to the Tonight list.
 
 ## 1. The board freezes while the console keeps going (done 2026-11-02)
 
@@ -120,3 +121,22 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
 ## 8. Fantasy basketball "Tonight" points show finished games (done 2026-11-02)
 
 **The rule:** points stay white while a player's game is on. Once it's final they're green if he beat tonight's projection and red if he fell short (the sign of `big_beat`, so it matches HOT and LOCK?).
+
+## 9. Fantasy basketball "Tonight" points: colour finished games by team, not projection
+
+**What Matt wants:** when a player's game is final, his points turn **green if he's on Matt's team** and **red if he's on the opponent's**. Live games stay white.
+
+This replaces group 8's rule, which coloured finished games by beat or miss against the projection.
+
+**Today:** `_hoops_value` (`pixel/slides.py`) picks the points colour from the projection. `hoops_matchup` already knows whose player each row is: it colours the name teal (Matt) or coral (opponent).
+
+**Plan:**
+
+- **9a. Pass whose player it is into the value colour:**
+  - **Final:** `GREEN` for Matt's rows, `RED` for the opponent's.
+  - **Live:** white.
+  - **Unchanged:** the dim projection before tip-off and the red OUT.
+  - **Projection:** no longer decides the colour here. HOT and LOCK? still use it.
+- **9b. Tests:** replace group 8's colour test in `check.py` with: Matt's player final is green, the opponent's final is red, a live game is white, and pre-game is dim.
+- **9c. Check it:** a contact sheet with live data, mocked up 2026-11-02 against the current version. Add a `docs/spec-changes.md` row that replaces group 8's colour rule.
+
