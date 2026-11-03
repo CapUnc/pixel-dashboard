@@ -120,8 +120,8 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 
 | Alert | Action and beat | Card |
 |---|---|---|
-| Receiving TD | catch at the goal line, defender falls; beat on the catch | TOUCHDOWN / sparkles |
-| Rushing TD, 2-pt | runner breaks the tackle (the hit, the defender flies), crosses the line | TOUCHDOWN or 2-PT GOOD |
+| Receiving TD | catch at the goal line, the cornerback dives at his heels and lands face first (forward, Matt 2026-11-02); beat on the catch | TOUCHDOWN / sparkles |
+| Rushing TD, 2-pt | runner lowers his shoulder into a squared-up defender (impact burst, a shake); the defender is launched up and back, spinning, and **leaves the screen past the top-right corner without landing** (Matt, 2026-11-02: he liked the shove, but shouldn't be seen on the ground); the runner carries on alone across the line | TOUCHDOWN or 2-PT GOOD |
 | Kick or punt return TD | returner cuts past the kicker, open field, end zone | TOUCHDOWN |
 | Pick six | cornerback jumps the route, catches it, turns the other way (the right end zone) | PICK SIX |
 | Field goal or extra point good | ball end over end, splits the uprights, uprights flash | GOOD! |

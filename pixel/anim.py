@@ -394,9 +394,9 @@ def pass_play(off, dfn, ending, label, flight_view=True, only_arrive=False):
             caught = t > 0.6
             if t < 0.55:  # the cornerback, a step behind, trying to keep up
                 art(d, cx, 30, no_ball + LEGS[int(t * 14 + 1) % 2], dfn)
-            else:  # his feet go out from under him as the ball arrives: he goes down on his back
+            else:  # beaten as the ball arrives: he dives at the receiver's heels and lands face first behind him
                 fall = min(1, (t - 0.55) / 0.15)
-                toppled(img, rx - 22 + 3 * fall, 30, no_ball + LEGS[1], dfn, -88 * fall ** 2)
+                toppled(img, rx - 22 - 12 * fall, 30, no_ball + LEGS[1], dfn, 88 * fall ** 2)
             art(d, rx, 32, (FB_TOP if caught else no_ball) + LEGS[int(t * 14) % 2], off)
             if caught:
                 big(img, 4, label, YELLOW, 2)

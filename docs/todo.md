@@ -75,6 +75,12 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
   - **For 20 s after an alert,** slides go as GIFs too, so an alert right behind it starts without the HOT flash.
   - **The card template, the colour rule, and the new Receiving TD.** The other alerts keep their old animation inside a GIF until their family is redesigned. Seven of them are 32–83 KB, so they start in about 1–2 s instead of 0.2 s.
   - **Review page:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
+- **Feedback so far:**
+  - **Receiving TD:** the cornerback now falls forward. That's done, and on the review page.
+  - **Rushing TD:** shove the defender off the screen so he's never seen on the ground. It's in the Phase 2 storyboard (`alert-design-plan.md`). How:
+    - drop today's landing and the "left behind on the turf" frames
+    - after the hit, he flies up and to the right, spinning (rotated as in the new falls), and is past the top-right corner within about 0.5 s
+    - the runner finishes alone into the end zone
 - **Next:** Matt's sign-off on Phase 1, then Phase 2 (football).
 
 ### 5a. Overnight test of option (b): every picture as a GIF (running since 2026-11-02 21:21)
