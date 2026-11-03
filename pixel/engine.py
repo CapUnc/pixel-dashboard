@@ -1,6 +1,8 @@
 """Settings, scheduler, and frame output (simulator, real Pixoo, console live view)."""
 import base64
+import bisect
 import io
+import itertools
 import json
 import logging
 import random
@@ -17,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, devtest, extras, factory, fantasy, household, recorder, slides, spotify
+from . import alerts, anim, devtest, extras, gif, factory, fantasy, household, recorder, slides, spotify
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
@@ -222,10 +224,8 @@ class _TimeoutRequests:
         return requests.get(*a, timeout=5, **k)
 
 
-DEVICE_MAX_FRAMES = 30  # frames sent per alert: the Pixoo keeps up to ~60, but every frame adds ~0.14 s of its
-# loading screen. ponytail: 30 is the knob, raise it for smoother alerts, lower it for less loading
-DEVICE_SPEED = 0.6  # measured: the Pixoo plays each frame in about 0.6 of the time it's given, so it's asked for more
-TEXT_HOLD = 2.0  # seconds the last frame of an alert stays up after the animation, to read who did it
+GIF_AFTER = 20  # seconds slides go as GIFs after an alert, so one right behind it starts without the HOT flash (D7 (c))
+START_DELAY = 0.2  # seconds the Pixoo takes to fetch and start an alert GIF (measured 0.1-0.4)
 
 
 def restart_process():
@@ -276,6 +276,7 @@ class Output:
         self.down_since, self.error = None, ''  # when pushes started failing, and why (for the console)
         self.probed_at = self.synced_at = 0.0
         self.port = 8064  # the console's, for GIFs the Pixoo fetches; set by main
+        self.gif_until = 0.0  # until then slides go as GIFs too (just after an alert)
 
     def show(self, view, screen_on, brightness):
         """view: the whole frame, scrolling text drawn in. The Pixoo's own text is no use here: its
@@ -297,6 +298,8 @@ class Output:
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
                 if devtest.GIF_TEST.on:  # the overnight test (todo 5a): the picture goes as a GIF it fetches
                     devtest.GIF_TEST.push(self, view, self.port)
+                elif time.monotonic() < self.gif_until:
+                    self._push_gif(view)
                 else:
                     self._sync_id()
                     self._push(view)
@@ -358,31 +361,34 @@ class Output:
             for i, f in enumerate(frames)]})
         return pid
 
-    def play(self, frames, label=''):
-        """An alert animation: the simulator just shows each frame as it comes; the Pixoo gets them all at once
-        as one animation, so Wi-Fi speed can't make it stutter.
-        Long alerts go out thinned (every few frames) to stay within DEVICE_MAX_FRAMES."""
+    def play(self, frames, durations, hand_back, label=''):
+        """An alert: one GIF the Pixoo fetches from the console and plays itself, with no loading screen and each
+        frame's own timing (docs/device-notes.md). Returns when it started (monotonic), or None in the simulator or
+        when the Pixoo refused it; then its last frame, the card, goes out as a still so you still see who scored.
+        The engine hands back at start + hand_back by sending the slide, which always takes over a fetched GIF."""
         if self.simulated or not frames:
-            return
-        step = -(-len(frames) // DEVICE_MAX_FRAMES)  # thin long alerts so they fit: past ~60 frames the Pixoo
-        # keeps only the start and loops it (a pick six of 94 frames lost its ending and looped)
-        frames = frames[::step]
-        real_ms = anim.FRAME_MS * step  # how long each uploaded frame should really stay up
+            return None
         try:
             started = time.monotonic()
-            pid = self.upload(frames, round(real_ms / DEVICE_SPEED))  # it plays faster than asked
-            # The Pixoo plays from the end of the upload at about 0.6 of the frame time it's given, then loops
-            # (timing test: 19 "one-second" frames in ~11 s after the upload; every loop report fits 0.6). Take the
-            # screen back just before that ends; the engine then shows the last frame as a still for TEXT_HOLD, so
-            # an early hand-back only trims the end of the closing text, never replays the start.
-            done = time.monotonic() + len(frames) * real_ms / 1000 - 0.6  # a little early: the still covers it
-            self.last_bytes, self.last_push = None, done - 0.25  # show() pushes again 0.25 s after last_push
-            log.info('alert %s: %d frames at %d ms, upload %.1f s, picture id %d, hand back in %.1f s',
-                     label or '?', len(frames), real_ms, time.monotonic() - started, pid, done - time.monotonic())
-            return done  # the engine holds the last frame (pushed as a still) from here
+            data = gif.make(frames, durations)
+            n = gif.play(self.pixoo.ip_address, self.port, data)
+            start = time.monotonic() + START_DELAY
+            self.gif_until = start + hand_back / 1000 + GIF_AFTER
+            self.last_bytes, self.last_push = None, start + hand_back / 1000 - 0.25  # nothing on top meanwhile
+            log.info('alert %s: GIF %d, %d frames, %d bytes, sent in %.2f s, hand back in %.1f s',
+                     label or '?', n, len(frames), len(data), time.monotonic() - started, hand_back / 1000)
+            return start
         except requests.RequestException as e:
-            log.warning('pixoo animation failed: %s', e)
-            self.synced_at = 0.0  # a half-sent animation can leave the Pixoo's id anywhere: check before the next picture
+            log.warning('pixoo alert GIF failed, showing its card instead: %s', e)
+            try:
+                self._push(frames[-1])
+            except requests.RequestException:
+                pass
+            return None
+
+    def _push_gif(self, img):
+        """A slide picture as a one-frame GIF: after an alert, so the next one starts GIF to GIF (no HOT flash)."""
+        gif.play(self.pixoo.ip_address, self.port, gif.make([img], [1000]))
 
     def _push(self, img):
         self.pixoo.draw_image(img)
@@ -532,18 +538,15 @@ class Engine:
             pick = next((q for q in self.queue if q[2].get('test') or not snoozed), None)
             if pick:
                 self.queue.remove(pick)
-                frames = anim.frames(pick[2], img)
-                self.overlay = {'frames': frames, 'start': time.monotonic(), 'alert': pick[2]}
-                self.animation = frames  # the main loop sends these to the Pixoo as one animation
-        if self.overlay:
-            frames = self.overlay['frames']
-            i = int((time.monotonic() - self.overlay['start']) * 1000 / anim.FRAME_MS)
-            # then the last frame (who scored, what happened) stays up TEXT_HOLD seconds to be read; on the Pixoo
-            # the hold starts when the device's animation ends ('until', set by the main loop)
-            end = self.overlay.get('until') or self.overlay['start'] + len(frames) * anim.FRAME_MS / 1000
-            if i < len(frames) or time.monotonic() < end + TEXT_HOLD:
+                frames, durations, hand_back = anim.steps(pick[2], img)
+                self.overlay = {'frames': frames, 'ends': list(itertools.accumulate(durations)),
+                                'start': time.monotonic(), 'hand_back': hand_back, 'alert': pick[2]}
+                self.animation = (frames, durations, hand_back)  # the main loop sends it to the Pixoo as one GIF
+        if self.overlay:  # the console (and the simulator) show the frame the Pixoo is on, by each one's duration
+            ms = (time.monotonic() - self.overlay['start']) * 1000
+            if ms < self.overlay['hand_back']:
                 self.slide = f"alert: {self.overlay['alert']['kind']}"
-                return frames[min(i, len(frames) - 1)]
+                return self.overlay['frames'][bisect.bisect(self.overlay['ends'], ms)]
             self.overlay = None
         return img
 

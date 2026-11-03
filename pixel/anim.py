@@ -356,7 +356,7 @@ def td_run(alert, label):
     return run_play(c, other, 'truck', label) + celebrate(alert, label)
 
 
-def pass_play(off, dfn, ending, label, flight_view=True):
+def pass_play(off, dfn, ending, label, flight_view=True, only_arrive=False):
     """A pass play up to the catch: the quarterback drops back and lets it fly, the view follows the ball, the
     receiver runs under it with the cornerback on his hip. How it ends stays hidden till the last moment: 'catch'
     he hauls it in as the cornerback falls; 'pick' the cornerback jumps the route and takes it."""
@@ -415,6 +415,8 @@ def pass_play(off, dfn, ending, label, flight_view=True):
             tx = rx + 11 if ending == 'catch' else cx + 11
             football(d, LO + (tx - LO) * u, 6 + (45 - 6) * u, t)
 
+    if only_arrive:  # the new alerts: just the decisive moment (the ball in, the catch, the fall)
+        return seg(arrive, 26)
     return seg(drop, 24) + (seg(flight, 16) if flight_view else []) + seg(arrive, 26) + beat(arrive)
 
 
@@ -1655,6 +1657,84 @@ def frames_for(alert):
     if k == 'close_game':
         return heartbeat(alert)
     return banner(alert)  # big plays, milestones, big runs, and any kind without its own animation
+
+
+# ---------- The new alerts: one GIF each (docs/alert-design-plan.md) ----------
+
+CARD_MS, CARD_SECONDS, CUSHION_MS = 250, 4.0, 1000  # card pictures; how long the card stays (D1); see steps()
+OLD_HOLD_MS = 2000  # alerts not redesigned yet: their last frame held this long, as before
+
+
+def alert_card(alert, variant):
+    """The card that ends every new alert: the label on a band in the team colour (flashing), who did it, the
+    detail, and the score with the scorer's in yellow; a teal MINE when it's Matt's fantasy player."""
+    c, _ = colors(alert)
+
+    def draw(img, t):
+        d = ImageDraw.Draw(img)
+        d.rectangle([LO, LO, HI, HI], fill=(0, 0, 0))
+        if variant % 2:  # solid band, the label cut out of it
+            d.rectangle([LO, LO, HI, 17], fill=c)
+            draw_centered(img, LO + 4, alert['label'], INK, fit_scale(alert['label'], HI - LO - 1, 2))
+        else:
+            band(img, LO, 16, c, alert['label'], WHITE)
+        who = alert.get('player') or alert['team']['abbr']
+        draw_centered(img, 21, who, c, fit_scale(who, HI - LO + 1, 2))
+        small(img, 33, alert.get('sub', ''), WHITE)
+        scorer = 'left' if alert['team']['abbr'] == alert['left']['abbr'] else 'right'
+        for side in ('left', 'right'):
+            team, color = alert[side], c if side == scorer else colors(alert)[1]
+            score_c = YELLOW if side == scorer else WHITE
+            if side == 'left':
+                draw_text(img, (LO, 43), team['abbr'], color)
+                draw_text(img, (LO, 50), str(team['score']), score_c, 2)
+            else:
+                draw_right(img, HI, 43, team['abbr'], color)
+                draw_right(img, HI, 50, str(team['score']), score_c, 2)
+        if alert.get('fantasy') == 'mine':
+            draw_centered(img, 46, 'MINE', TEAL)
+        for k, (x, y) in enumerate(((8, 40), (55, 40), (20, 58), (44, 58), (31, 41))):  # sparkles, twinkling
+            if (k + variant) % 3 == 0:
+                d.point((x, y), YELLOW)
+                d.point((x - 1, y), WHITE if variant % 2 else YELLOW)
+                d.point((x + 1, y), WHITE if variant % 2 else YELLOW)
+    return draw
+
+
+def recipe(alert):
+    """[(draw, t, ms)] for alerts that have been redesigned: the action at its own pace, a beat on the key moment,
+    then the card cycling for CARD_SECONDS. None for the rest (they keep their old timeline for now)."""
+    if alert['kind'] == 'td_pass':
+        c, other = colors(alert)
+        action = pass_play(c, other, 'catch', alert['label'], flight_view=False, only_arrive=True)
+        steps = [(fn, t, 60) for fn, t in action]  # 26 frames: about 1.6 s
+        steps.append((action[-1][0], action[-1][1], 800))  # beat: the catch made, in the end zone
+    else:
+        return None
+    variants = [alert_card(alert, v) for v in range(4)]
+    steps += [(variants[k % 4], 0, CARD_MS) for k in range(int(CARD_SECONDS * 1000 / CARD_MS))]
+    return steps
+
+
+def steps(alert, base):
+    """(frames, durations ms, hand back after ms) for one alert as a GIF. Redesigned kinds use their recipe; the rest
+    play their old timeline at FRAME_MS with the last frame held OLD_HOLD_MS. The GIF runs CUSHION_MS past the
+    hand-back on its last frame, so a late hand-back never shows the start again (the Pixoo loops every GIF)."""
+    plan = recipe(alert)
+    if plan is None:
+        plan = [(fn, t, FRAME_MS) for fn, t in frames_for(alert)]
+        plan[-1] = (plan[-1][0], plan[-1][1], FRAME_MS + OLD_HOLD_MS)
+    under = dim(base)
+    out, ms = [], []
+    for fn, t, d in plan:
+        img = under.copy()
+        fn(img, t)
+        ImageDraw.Draw(img).rectangle([0, 0, 63, 63], outline=(0, 0, 0), width=LO)  # the border stays dark
+        out.append(img)
+        ms.append(d)
+    hand_back = sum(ms)
+    ms[-1] += CUSHION_MS
+    return out, ms, hand_back
 
 
 def frames(alert, base):

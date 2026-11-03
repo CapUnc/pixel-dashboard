@@ -55,9 +55,9 @@ def main():
             engine.device_test = None
         view = engine.tick()
         if engine.animation:
-            until = out.play(engine.animation, (engine.overlay or {}).get('alert', {}).get('kind', ''))
-            if until and engine.overlay:
-                engine.overlay['until'] = until
+            start = out.play(*engine.animation, (engine.overlay or {}).get('alert', {}).get('kind', ''))
+            if start and engine.overlay:
+                engine.overlay['start'] = start  # line the console up with the Pixoo
             engine.animation = None
         out.show(view, engine.screen_on, engine.settings['brightness'])
         devtest.GIF_TEST.check(engine.now())

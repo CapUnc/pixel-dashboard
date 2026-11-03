@@ -2,17 +2,15 @@
 new alert design is built on measured numbers. Each frame shows the test and setting at the top, its number big,
 a bar that grows frame by frame, and a white corner on frame 0, so a phone video gives exact timing.
 Started from the console; the display pauses while one runs. Results go to the log and data/device_tests.jsonl."""
-import io
 import json
 import logging
-import os
-import socket
 import time
 
 import requests
 from PIL import Image, ImageDraw
 
 from .font import draw_centered, text_width
+from .gif import lan_ip, make as make_gif
 
 log = logging.getLogger(__name__)
 RESULTS = None  # set by the engine: data/device_tests.jsonl
@@ -96,31 +94,8 @@ def e4(out):
     return res
 
 
-def lan_ip(target):
-    """This machine's address on the Pixoo's network (no packet is sent), for GIFs the Pixoo fetches from the
-    console. CONSOLE_HOST overrides it (in a container without host networking it would be the container's)."""
-    if os.environ.get('CONSOLE_HOST'):
-        return os.environ['CONSOLE_HOST']
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.connect((target, 80))
-        return s.getsockname()[0]
-    finally:
-        s.close()
-
-
 GIFS = {}  # name -> GIF bytes, served at /devtest.gif?name=... for the Pixoo to fetch
 _plays = [0]
-
-
-def make_gif(frames, durations, loop=True):
-    """A GIF with an exact palette (our frames use few colours, so no dithering). loop=False writes no loop block:
-    a GIF that should play once."""
-    pal = [f.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE) for f in frames]
-    buf = io.BytesIO()
-    extra = {'loop': 0} if loop else {}
-    pal[0].save(buf, 'GIF', save_all=True, append_images=pal[1:], duration=durations, **extra)
-    return buf.getvalue()
 
 
 def gif_bytes(name='E5'):

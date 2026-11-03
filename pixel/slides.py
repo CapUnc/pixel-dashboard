@@ -236,7 +236,10 @@ def _lum(rgb):
 
 def _brighten(rgb):
     m = max(rgb) or 1
-    return tuple(min(255, round(v * 200 / m)) for v in rgb) if m < 200 else rgb
+    r, g, b = tuple(min(255, round(v * 200 / m)) for v in rgb) if m < 200 else rgb
+    if b == max(r, g, b) and r < 0.4 * b and g < 0.45 * b:  # deep navy reads as violet on the LEDs (Rams 003594
+        g = round(0.45 * b)  # next to gold looked like Vikings purple): a little green keeps it blue
+    return r, g, b
 
 
 def _usable(rgb):
@@ -252,13 +255,14 @@ def team_color(colors):
 
 
 def team_colors(left, right):
-    """Both teams' colors, using the right team's alternate when the two would look alike (DAL and PHI blues)."""
-    lc, rc = team_color(left['colors']), team_color(right['colors'])
-    if sum(abs(a - b) for a, b in zip(lc, rc)) < 120:
-        alts = [_brighten(c) for c in map(_rgb, filter(None, right['colors'][1:])) if _usable(c)]
-        if alts and sum(abs(a - b) for a, b in zip(lc, alts[0])) >= 120:
-            rc = alts[0]
-    return lc, rc
+    """Both teams' colors. The left team (in alerts, the one that made the play) always keeps its own; the right
+    team uses the first of its main color, its alternate, then white (an away jersey) that stands apart from it,
+    or whichever is most different when none does (DAL and PHI blues, LAC and LAR)."""
+    lc = team_color(left['colors'])
+    far = lambda c: sum(abs(a - b) for a, b in zip(lc, c))  # noqa: E731
+    options = [team_color(right['colors'])] + \
+        [_brighten(c) for c in map(_rgb, (c for c in right['colors'][1:] if c and len(c) == 6)) if _usable(c)] + [WHITE]
+    return lc, next((c for c in options if far(c) >= 120), max(options, key=far))
 
 
 ORDINAL = {1: '1ST', 2: '2ND', 3: '3RD', 4: '4TH'}

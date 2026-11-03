@@ -510,3 +510,13 @@ _gt.check(datetime(2026, 11, 2, 23, 0, tzinfo=TZ))
 assert _gt.misses == [3] and _gt.on
 _gt.stop('test')
 _dt.requests.post, _dt.lan_ip = _post, _lan
+
+# New alerts (group 5): every sample turns into one GIF; redesigned ones stay in budget (D4) and hand back
+# before the GIF ends, so the Pixoo's loop never shows the start again
+from pixel import gif as _gif
+for _n, _a in SAMPLES.items():
+    _fr, _ms, _hb = anim.steps(_a, blank())
+    assert len(_fr) == len(_ms) and _hb < sum(_ms), _n
+    if anim.recipe(_a):
+        _data = _gif.make(_fr, _ms)
+        assert len(_fr) <= 120 and len(_data) <= 25_000, (_n, len(_fr), len(_data))

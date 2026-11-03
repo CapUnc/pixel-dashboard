@@ -10,7 +10,7 @@ from pathlib import Path
 
 from urllib.parse import parse_qs, unquote
 
-from . import devtest, extras, factory, spotify
+from . import devtest, extras, factory, gif, spotify
 
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
@@ -37,6 +37,10 @@ def serve(engine, port):
                 self._send(200, CONSOLE.read_bytes(), 'text/html; charset=utf-8')
             elif path == '/frame.png':
                 self._send(200, engine.png(), 'image/png')
+            elif path == '/alert.gif':  # an alert, or a slide just after one, fetched by the Pixoo (pixel/gif.py)
+                n = parse_qs(self.path.partition('?')[2]).get('n', ['0'])[0]
+                data = gif.STORE.get(int(n)) if n.isdigit() else None
+                self._send(200, data, 'image/gif') if data else self._send(404, {'error': 'no such GIF'})
             elif path == '/live.gif':  # the GIF-mode test: the Pixoo fetching picture n
                 n = parse_qs(self.path.partition('?')[2]).get('n', ['0'])[0]
                 gif = devtest.GIF_TEST.fetched_gif(int(n)) if n.isdigit() else None

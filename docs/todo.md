@@ -3,8 +3,8 @@
 Each group can be picked up on its own ("do 2b", "do 6"). Every new feature request is researched first and added here as a plan, then built when Matt says "do N".
 
 - **Done:** 1 (board freezes), 3 (basketball lineup warnings), and 6, 7 and 8 (fantasy fixes).
-- **In progress:** 5, the alert redesign. Both rounds of device tests are done, and the plan is being revised around GIFs played from the Mac.
-- **Builds on 5:** 2 (colours) and 4 (shootout art).
+- **In progress:** 5, the alert redesign. Phase 1 is built and waiting for Matt's sign-off; 5a, the overnight GIF-mode test, started 2026-11-02 at 21:21.
+- **Waiting on Matt:** the Phase 1 sign-off (review page), 4 (shootout art plan), and 1g (a Docker build on the NAS or the Mac).
 
 ## 1. The board freezes while the console keeps going (done 2026-11-02)
 
@@ -21,50 +21,44 @@ Each group can be picked up on its own ("do 2b", "do 6"). Every new feature requ
 **Still open:**
 
 - **1g.** The NAS Docker image (`docs/nas-setup.md`). Linux doesn't have the macOS permission problem.
+  - **Ready (2026-11-02):** host networking, so the Pixoo can fetch alert GIFs from the container; Spotify keys; steps to hand over from the Mac.
+  - **Still to do:** build the image once. There's no Docker on this Mac, so it's either Docker Desktop here or the first build on the NAS.
 
-## 2. Alerts: wrong-looking colours and the full replay
+## 2. Alert colours (done 2026-11-02)
 
-The Chargers receiving TD came from the LAR–LAC game (Nov 1, 3:05 PM).
+**What happened:** the "Vikings colours" touchdown was Puka Nacua (Rams) against the Chargers. The Rams' navy brightened into a blue-violet, and the Chargers switched to their gold.
 
-- **Both teams are blue:** LAC is `0080c6` and LAR is `003594`.
-- **The look-alike rule:** when two colours look alike, the rule swaps the team listed second to its alternate colour, gold.
-- **The result on the LEDs:** brightened Rams navy, (0, 72, 200), shows as blue-violet next to gold, which reads as Vikings purple and gold. Depending on which side the Chargers were, the receiver may even have been the gold one.
+**Now:**
 
-The animation code itself already uses team colours; the problem is which colour each team gets.
-
-- **2a. Reproduce.**
-  - Fetch that game's summary from ESPN and run its plays through `alerts.detect`, as `FantasyGames` does.
-  - Check the alert's `team` is LAC and `other` is LAR.
-  - Render the frames into a strip.
-- **2b. Fix the colour picking.**
-  - The team that made the play always keeps its main colour; only the other team switches to its alternate.
-  - Pick whichever alternate contrasts most.
-  - Treat dark blues as blue, not purple: don't brighten navy toward violet.
-- **2c. Check every matchup.** Make a sheet of all 32 NFL teams' colours, plus the look-alike pairs as they'd appear on the LEDs, so other bad pairs show up. Repeat for the other leagues.
-- **2d. The full replay: explained by the device tests** (`docs/device-notes.md`), and fixed by the new design (group 5).
-  - **Speed:** the Pixoo plays an uploaded animation at exactly the speed it's given, so the 0.6 factor made alerts 1.7× slower than planned.
-  - **Hand-back:** a picture sent while an uploaded animation loops can be swallowed, which leaves the animation looping.
-  - **The fix:** GIFs played from the Mac hand back reliably.
+- **Navy stays blue:** deep blues get a little green so they read as blue (`_brighten`).
+- **The scorer keeps its colour:** the team that made the play always keeps its own. The other team takes its main colour, its alternate, or white (an away jersey), whichever stands apart.
+- **Checked across six leagues:** the colour sheets on the Phase 1 review page cover every pairing. Before, about 300 still looked alike; now one does (in the WNBA).
 
 ## 3. Fantasy basketball lineup warnings (done 2026-11-02)
 
 **The rule:** "OUT" now shows only for a starter ruled out of today's game who has nothing counted yet this week (Sleeper's `players_points` for him is 0). Locked starters and IR or bench players never warn. `check.py` covers it with three players.
 
-## 4. Shootout art (the reference image)
+## 4. Shootout art (plan ready, needs Matt's OK before drawing)
 
-It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall and the goalie about 18. That's the same scale as the current players, and it fits the bottom half of the screen with room above for SHOOTOUT and the round tally.
+**Matt's reference image fits the screen:** it's about 64 × 32 LEDs. Today's penalty-shot animation (`penalty_shot` in `pixel/anim.py`) uses the same layout, but its players are smaller. Compared side by side on 2026-11-02, the redraw would:
 
-- **4a. Build it** as a hand-drawn `art()` letter map, like the other players:
-  - **Skater:** the team's colours, its alternate for the pants.
-  - **Goalie:** the other team's colours.
-  - **Keep from the image:** the mask, the gray boards, the yellow kickplate, the red net and the blue ice chips.
-- **4b. Add a dark outline** where a dark colour meets the black background (the navy pants), or they'll vanish on the LEDs.
-- **4c. Thin out the net mesh** to every other dot if it looks busy at 1:1.
-- **4d. Write the scene** (`penalty_shot` for hockey and shootout rounds):
+- **4a. The skater, about 21 px tall** (today 16):
+  - a full forward stride, leaning in, the stick low in both hands with the blade on the ice ahead
+  - jersey and helmet in the team colour, pants in its alternate or navy with a dark outline so they don't vanish on black
+- **4b. The goalie, three-quarter view facing the shooter, in a wide crouch:**
+  - the white mask with dark eyes
+  - the chest protector in the team colour, the pads and blocker a darker shade of it
+  - Today he's side-on with white pads.
+- **4c. The rink:**
+  - boards and the yellow kick plate as now, plus blue ice chips
+  - the red net with grey mesh dots, thinned to every other dot if it's busy at 1:1
+  - the top half left dark for SHOOTOUT and the round tally (✓ ✗ per shooter)
+- **4d. The scene** (in the new GIF format, group 5):
   1. He skates in.
   2. Deke.
-  3. Shot: goal (lamp) or save (glove up).
-  4. The round tally at the top (✓ ✗ per shooter).
+  3. Shot: goal (lamp) or a glove save.
+  4. Beat, then the card (GOAL or SAVED with the tally).
+- **Sign-off:** a contact sheet of the sprites and of each beat, before it goes into the alert.
 
 ## 5. The alert redesign
 
@@ -75,9 +69,14 @@ It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall a
 - **Device tests:** both rounds are done (filmed Nov 2).
 - **The plan is being revised:** each alert becomes one GIF played from the Mac. That means no loading screen, a start in about 0.2 s, its own timing per frame, and a reliable hand-back.
 - **Decisions:** all made. D7 (the HOT flash) is option (c) for now.
-- **Next:** Phase 1 (the framework, card template, colour rule, review page and Receiving TD).
+- **Phase 1 built** (2026-11-02):
+  - **Every alert plays as one GIF from the Mac** (`pixel/gif.py`): no loading screen, no replays, a hand-back on time.
+  - **For 20 s after an alert,** slides go as GIFs too, so an alert right behind it starts without the HOT flash.
+  - **The card template, the colour rule, and the new Receiving TD.** The other alerts keep their old animation inside a GIF until their family is redesigned. Seven of them are 32–83 KB, so they start in about 1–2 s instead of 0.2 s.
+  - **Review page:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
+- **Next:** Matt's sign-off on Phase 1, then Phase 2 (football).
 
-### 5a. Overnight test of option (b): every picture as a GIF
+### 5a. Overnight test of option (b): every picture as a GIF (running since 2026-11-02 21:21)
 
 **The question:** can the Pixoo be left in GIF mode all the time? Every picture would go out as a GIF it fetches from the Mac, instead of being sent to it directly. That would remove the HOT flash for good, and allow smoother scrolling later. Today's tests only covered about a dozen GIFs. This would be thousands, all night.
 
