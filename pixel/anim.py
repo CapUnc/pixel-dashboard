@@ -528,7 +528,16 @@ def uprights(d, flash=False):
     d.rectangle([42, 4, 44, 31], fill=color)
 
 
-BLOCK_AT = 0.3  # how far into the kick the blocker gets there: the ball is still below the bar, headed in
+BLOCK_AT = 0.33  # how far into the kick the blocker gets there: the ball all but at the bar, headed in
+CROSSBAR_AT = 0.36  # when a kick that hits the crossbar meets it
+
+
+def kicked_ball(d, x, y, scale):
+    """A kicked football seen from behind: standing up and down, laces showing, not lying sideways like a pass."""
+    rx, ry = 2 * scale, 3.5 * scale
+    d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=BROWN, outline=INK)
+    if ry >= 2.5:
+        d.line([(x, y - 1), (x, y + 1)], fill=WHITE)
 
 
 def kick(alert, label, outcome):
@@ -539,35 +548,45 @@ def kick(alert, label, outcome):
 
     def fly(img, t):
         d = ImageDraw.Draw(img)
-        uprights(d, flash=outcome == 'good' and t > 0.7 and int(t * 20) % 2 == 0)
+        doink = outcome == 'HIT CROSSBAR' and CROSSBAR_AT <= t < CROSSBAR_AT + 0.04
+        uprights(d, flash=(outcome == 'good' and t > 0.7 and int(t * 20) % 2 == 0) or doink)
         x, y, size = 32, 56 - 44 * ease(t), 4 - 2 * t  # flies away from us and shrinks
         if outcome == 'BLOCKED':
-            hit_y = 56 - 44 * ease(BLOCK_AT)
-            # the blocker, laid out with his arms reaching right: in from off the left edge, his hands meet the ball
-            # at BLOCK_AT, then he carries on across and drops out of view
-            dx = (t - BLOCK_AT) * 400  # fast: from off the edge to the ball in about 0.2 s
-            sx = 32 - 22 + dx if t <= BLOCK_AT else 32 - 22 + (t - BLOCK_AT) * 120
-            sy = hit_y - 3 + (0 if t <= BLOCK_AT else 90 * (t - BLOCK_AT) ** 2)
-            if t > BLOCK_AT:  # swatted: back down toward us and off to the right, tumbling
-                u = min(1.0, (t - BLOCK_AT) / 0.3)
+            hit_y = 56 - 44 * ease(BLOCK_AT)  # all but at the bar, headed straight between the posts
+            # the blocker flies in arms first from off the left edge, on screen only a moment before his hands meet
+            # the ball, then carries on across and drops out of view
+            if t <= BLOCK_AT:
+                bx, by, ang = 18 + (t - BLOCK_AT) * 720, hit_y + 3, 75
+            else:
+                k = t - BLOCK_AT
+                bx, by, ang = 18 + 100 * k, hit_y + 3 + 160 * k * k, 75 + 60 * k
+                u = min(1.0, k / 0.3)  # swatted: back down toward us and off to the right
                 x, y, size = 32 + 34 * u, hit_y + 50 * u * u, 4 - 2 * BLOCK_AT + u
-            if t > BLOCK_AT - 0.09:
-                art(d, sx, sy, DIVE, other)
-            if BLOCK_AT <= t < BLOCK_AT + 0.08:  # the smack
+            if t > BLOCK_AT - 0.06:
+                spun(img, bx, by, FB_BLOCK, other, ang)
+            if BLOCK_AT <= t < BLOCK_AT + 0.06:  # the smack
                 for px, py in ((-3, -3), (3, -3), (-4, 1), (4, 1), (0, -4)):
                     d.point((32 + px, hit_y + py), YELLOW)
-        elif outcome == 'WIDE LEFT':
+        elif outcome in ('WIDE LEFT', 'MISS'):  # no reason given: it clearly misses, the same as wide left
             x -= 18 * t ** 2
         elif outcome == 'WIDE RIGHT':
             x += 18 * t ** 2
-        elif outcome == 'MISS':  # no reason given: a plain miss, just outside the right upright
-            x += 13 * t ** 1.5
-        elif outcome == 'SHORT':
-            y = 56 - 40 * math.sin(t * math.pi * 0.75)
-        elif outcome in ('HIT UPRIGHT', 'HIT CROSSBAR') and t > 0.6:  # doink: bounces back off
+        elif outcome == 'SHORT':  # runs out of height below the bar and lands on the grass in front of the post
+            if t < 0.85:
+                y = 94.1 * t * t - 94.1 * t + 56
+            else:
+                y = 44 - (3 * math.sin(math.pi * (t - 0.85) / 0.1) if t < 0.95 else 0)  # one small bounce
+        elif outcome == 'HIT CROSSBAR' and t > CROSSBAR_AT:  # straight into the bar: doink, back up and toward us
+            k = (t - CROSSBAR_AT) / (1 - CROSSBAR_AT)
+            y = 30 - 14 * k + 40 * k * k
+            size = 4 - 2 * CROSSBAR_AT + 1.2 * k  # coming back: a little bigger
+            if t < CROSSBAR_AT + 0.05:
+                for px, py in ((-4, -2), (4, -2), (-3, -4), (3, -4), (0, -5)):
+                    d.point((32 + px, 29 + py), YELLOW)
+        elif outcome == 'HIT UPRIGHT' and t > 0.6:  # doink off the right upright
             y = 56 - 44 * ease(0.6) + (t - 0.6) * 60
-            x = 32 + (10 if outcome == 'HIT UPRIGHT' else 0) - (t - 0.6) * 15
-        football(d, x, y, t, size / 2)  # turning over as it goes
+            x = 42 - (t - 0.6) * 15
+        kicked_ball(d, x, y, size / 2)
     result = 'GOOD!' if outcome == 'good' else 'BLOCKED!' if outcome == 'BLOCKED' else 'NO GOOD'
 
     def say(img, t):
@@ -580,7 +599,7 @@ def kick(alert, label, outcome):
             small(img, 48, outcome, WHITE)
         elif alert.get('sub') and label != alert.get('sub'):
             small(img, 48, alert['sub'], WHITE)
-    return seg(fly, 32) + beat(fly) + seg(say, 30)
+    return seg(fly, 40) + beat(fly) + seg(say, 30)
 
 
 def blocked_kick(alert, label):
