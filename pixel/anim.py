@@ -961,9 +961,18 @@ def dunker_frames(main, team_colors_raw):
     """Matt's dunker (drawn in Gemini, 2026-11-03), shown at twice size for the close-up: rising with the ball,
     cocked back, the slam, the follow-through, hanging, hanging and shouting."""
     frames = []
-    for k in range(6):
+    for k in (0, 1, 2, 3, 4, 5, 2):
         f = team_sprite(DUNK / f'player{k}.png', main, team_colors_raw)
         px = f.load()
+        if len(frames) == 6:  # a seventh: the slam with the ball gone from his hand (the code drops it through)
+            for y in range(0, 8):
+                for x in range(5, 13):
+                    if px[x, y][3] and px[x, y][:3] not in ((150, 95, 60), (230, 150, 110), (190, 120, 80)):
+                        px[x, y] = (0, 0, 0, 0)
+        for x, y in [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3] and not any(
+                0 <= x + dx < f.width and 0 <= y + dy < f.height and px[x + dx, y + dy][3]
+                for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)]:
+            px[x, y] = (0, 0, 0, 0)  # specks the cleanup left, touching nothing
         edge = [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3] == 0 and any(
             0 <= x + dx < f.width and 0 <= y + dy < f.height and px[x + dx, y + dy][3]
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
@@ -1804,9 +1813,10 @@ def dunk(alert):
     c, _ = colors(alert)
     poses = dunker_frames(c, tuple(alert['team'].get('colors') or ()))
     rims = [hoop_layers(DUNK / f'rim{k}.png', True) for k in range(3)]
-    RX, RY = 10, -6  # the rim close-up's place: the ring on the right half, the backboard off the right edge
+    RX, RY = 22, 4  # the rim close-up's place: the ring on the right, the backboard off the right edge
+    ring_x, ring_y = RX + 12, RY + rims[0][2]  # where the ball goes in: the near half of the ring
 
-    def scene(img, pose, at, rim=0, ball=None, through=False):
+    def scene(img, pose, at, rim=0, ball=None, through=False, hand_in=False):
         d = ImageDraw.Draw(img)
         d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
         hoop, front, mid = rims[rim]
@@ -1816,26 +1826,29 @@ def dunk(alert):
         if through:  # the ball is through the ring: its front edge and the net in front of it
             img.paste(front, (RX, RY), front)
         img.paste(poses[pose], at, poses[pose])  # he's nearest: in front of the rim and the net
+        if hand_in:  # his hand and the ball inside the ring: its front edge over them
+            img.paste(front, (RX, RY), front)
 
     def rise(img, t):
         u = ease(t)
-        scene(img, 0, (round(-20 + 8 * u), round(46 - 38 * u)))
+        scene(img, 0, (round(-18 + 10 * u), round(58 - 44 * u)))
 
-    def cock(img, t):
-        scene(img, 1, (-10, round(8 - 4 * math.sin(t * math.pi / 2))))
+    def cock(img, t):  # up at the rim, the ball back behind his head
+        scene(img, 1, (round(-6 + 8 * t), round(10 - 12 * math.sin(t * math.pi / 2))))
 
-    def slam(img, t):
-        scene(img, 2, (round(-6 + 10 * t), 4))
+    def slam(img, t):  # his hand brings the ball over the ring and pushes it down through
+        u = ease(t)
+        scene(img, 2, (round(ring_x - 17 - 6 * (1 - u)), round(ring_y - 18 + 16 * u)), hand_in=u > 0.6)
 
-    def down(img, t):  # thrown from his hand over the ring, then straight down through the net and out the bottom
-        u = min(1.0, t / 0.3)
-        bx, by = 16 + 28 * u, 8 + 10 * u + max(0.0, t - 0.3) / 0.7 * 52
-        scene(img, 3, (-12, 8 + round(4 * t)), rim=2 if t > 0.4 else 0, ball=(bx, by), through=by > RY + rims[0][2])
+    def release(img, t):  # his hand stays at the rim as the ball drops through the net and out
+        scene(img, 6, (ring_x - 17, ring_y - 2), rim=2 if t > 0.5 else 0, ball=(ring_x, ring_y + 4 + 52 * t),
+              through=True, hand_in=True)
 
-    def hang(img, t):
-        swing = int(t * 6) % 2
-        scene(img, 4 + swing, (-2, RY + rims[1][2] - 1), rim=1 if t < 0.7 else 2 if int(t * 12) % 2 else 0)
-    return seg(rise, 12) + seg(cock, 7) + seg(slam, 3) + seg(down, 9) + seg(hang, 16)
+    def hang(img, t):  # then he grabs the rim, and it bends; the net settles
+        swing = int(t * 6) % 2 if t > 0.25 else 0
+        rim = 1 if t < 0.7 else 2 if int(t * 12) % 2 else 0
+        scene(img, 4 + swing, (ring_x - 32, ring_y - 3), rim=rim)
+    return seg(rise, 11) + seg(cock, 7) + seg(slam, 5) + seg(release, 7) + seg(hang, 18)
 
 
 def milestone(alert):
