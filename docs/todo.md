@@ -1,6 +1,10 @@
-# To do (planned 2026-11-02, nothing done yet)
+# To do
 
-Ordered by impact. Each group can be picked up on its own ("do 1", "do 3b").
+Each group can be picked up on its own ("do 1", "do 3b").
+
+- **Done:** 1 (board freezes) and 3 (basketball lineup warnings).
+- **In progress:** 5, the alert redesign. Phase 0 device tests are underway, and 2 and 4 build on it.
+- **Next:** 6 and 7, two small fantasy fixes added 2026-11-02 beside group 3. They don't depend on the animation work, so either can go any time.
 
 ## 1. The board freezes while the console keeps going
 
@@ -82,6 +86,59 @@ Under Lock-In, being out only costs points when a starter has no game counted ye
 - **3b. Only when it costs points.** Warn about a starter ruled out only if he has played no game yet this lock-in week. This covers your locked player automatically, since locked means he played.
   - First confirm the rule in Sleeper's Lock-In help, and use the week's games the feed already has (the `left` and `dates` maths in `fetch_hoops`).
 - **3c. Test it.** Add a test with three players: a locked starter who is out, an IR player who is out, and a starter who is out with no game played. Only the third should warn.
+
+## 6. Fantasy football: a decided matchup leaves the live view
+
+**What Matt wants:** once a matchup is decided (shown as 100% to win), it's over. Drop the live view and show the result screen in the normal rotation, even while other NFL games are still on.
+
+**Today** (`fantasy_matchup` in `pixel/slides.py`), the live copy stays in the live share while any NFL game is on, decided or not. The result screen only appears once every game has ended.
+
+- **Why it's like that:** a Nov 1 change (`8feedeb`). `_decided()` rounds the win chance, so a big lead at 99.6% counted as "decided" while players were still to play, and Empire dropped out of the live share all Sunday.
+- **The real fault was the definition, not the idea.** Checked 2026-11-02 at 4:40 PM: both leagues have zero starters left on either side (Packers Suck 168.1–109.6, Empire 149.5–56.3, win chance exactly 100%). But Monday night's CHI @ SEA is on, so both still show the live view.
+
+**Plan:**
+
+- **6a. Define "decided" by players left, not by rounding.**
+  - A matchup is over when neither side has a starter still to play: `me['left'] == 0 and opp['left'] == 0`, where `left` counts starters whose game is pre or in progress.
+  - That's exact, so the win chance is then truly 0 or 1. A big lead with players left is not over, however lopsided.
+  - This is Matt's case this week: nobody in either matchup plays Monday, so both are over once the last Sunday game ends.
+- **6b. Never show 100% unless it's over.** On the live view, cap the displayed chance at 99% (and 1%) while anyone has players left. Then "100%" on screen always means over, matching how Matt reads it.
+- **6c. Steady against glitches.**
+  - The decision comes from players left, so a win chance wobbling from 100 to 99 can't flip it.
+  - To guard against a feed blip (ESPN briefly listing a finished game as live, a Sleeper hiccup), the over/live switch needs the same answer on 2 polls in a row (about 2 minutes at the live poll rate) before it changes, either way.
+  - If something genuinely reopens the matchup, such as a stat correction mid-game or a postponed game, it goes back to the live view after those 2 polls.
+  - The memory is kept per league and per week in the fantasy feed (like `fantasy_sides` in the engine). It resets each week.
+- **6d. What shows where once it's over:**
+  - **Live copy (`fantasy{i}_live`):** returns nothing, so the live share goes to games that are still live.
+  - **Rotation copy (`fantasy{i}`):** shows `fantasy_result` (WON or LOST, the score, the top scorer) in the normal rotation, even while NFL games are on.
+  - **Lead-change alerts:** none for an over matchup.
+- **6e. Tests in `check.py`:**
+  - a big lead at 99.6% with players left stays live and displays 99%
+  - both sides with zero left is over on the second poll (not the first) and shows the result screen while `nfl_live` is True
+  - a blip of one poll with players left doesn't flip it back
+  - two polls with players left do
+- **6f. Check against the live data** the same day: both of Matt's leagues should move to the result screen. Add a `docs/spec-changes.md` row that replaces the Nov 1 rule.
+
+## 7. Fantasy basketball "Tonight" list: start at the bottom, scroll up, rest on the top
+
+**What Matt wants:** the list should start from the bottom, scroll up, and pause at the top, so the eye lands on who's leading, instead of showing the top briefly then scrolling away.
+
+**Today:** `list_slide` (`pixel/slides.py`) pins the header and shows the top of the list for 3 s, then scrolls down one row at a time. Its speed is set so the scroll reaches the bottom by the end of the slide's time, where it holds. The Tonight list (`hoops_matchup`) is sorted most points first, so the leaders get the least time on screen.
+
+**Plan:**
+
+- **7a. An upward option for `list_slide`.**
+  - Start showing the bottom of the list for a 1 s pause, then scroll up one row (6 px) at a time.
+  - Pace it to reach the top by about halfway through the slide's time (at least one row a second), then hold on the top for the rest.
+  - With the default 30 s slides and a list two screens long, that's about 13 s of scrolling and over 15 s resting on the leaders.
+  - Rows move by whole rows, as now, so no row is ever cut in half at the top.
+- **7b. Use it for Tonight** (`hoops_matchup`, live and pre-game) only. Grocery, This week and standings keep scrolling down.
+  - Standings are ranked too, top first, so the same treatment could suit them. That's Matt's call; the default leaves them as they are.
+- **7c. Lists that fit on one screen don't move**, as now.
+- **7d. Check it.**
+  - Render the Tonight slide at elapsed 0, 1, 5, 10, 15 and 25 s as a contact sheet: bottom first, top by halfway, top held.
+  - Add a `check.py` test that the scroll is at the bottom at 0 s and at the top from halfway on.
+  - Then watch it once in the console live view.
 
 ## 4. Shootout art (the reference image)
 
