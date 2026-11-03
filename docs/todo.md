@@ -12,8 +12,8 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
    - The request is ready: `hk_goalie_front` in `pixel/factory.py`, 6 options at today's size and 6 bigger, chosen on the console's Assets page.
    - Then I wire the pick into the hockey goal in each team's colours, with the new glove drawn to match.
 3. **Review the alerts:** https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY
-   - **Never reviewed:** 25 alerts.
-   - **Changed by the 2026-11-03 fixes:** everything you left notes on, now back in To review.
+   - **Round 2:** 28 approved, 4 with notes (group 10 below).
+   - **Still open:** the hockey goals with the new glove, the kicks, the cards and the basketball close-up.
 4. **OK the shootout art plan** (8 below) before it's drawn.
 5. **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 
@@ -24,6 +24,27 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
    - **In the morning:** write up the result in `docs/device-notes.md`. If it's clean, plan option (b) (every slide as a GIF: no HOT flash, smoother scrolling) as its own group.
 
 ## Next
+
+10. **Review notes, round 2** (read 2026-11-03; 28 alerts approved). Waiting for "do 10".
+    - **10a. Kicks spin end over end** (field goal good, and all kicks with it):
+      - **The ball:** stays upright, but tumbles. It goes from tall to nearly round as an end turns toward us, then tall again, about twice a second. This is the "tumbling" option mocked up on 2026-11-02.
+      - **Where:** `kicked_ball()` gets a turn parameter; `kick()` passes its time.
+      - **Review:** the blocked kick, short and no-reason kicks come back for re-review with it (they're unapproved, without notes).
+    - **10b. "52 YD FIELD GOAL" is cut off.**
+      - **Cause:** the result card draws the whole label at the largest size that fits, but "52 YD FIELD GOAL" is wider than the screen even at 1×, so it starts off the left edge.
+      - **Fix:** FIELD GOAL (or EXTRA POINT) on one line and 52 YARDS on the next, both fitting.
+      - **Check:** every kick label against the 60 px width in `check.py`.
+    - **10c. Crossbar:** the ball should go above the bar, land on it, and bounce to the side.
+      - **New path:** it rises past the bar's height (looking good), drops onto the bar from above with a yellow burst as the bar flashes, then bounces up and off to one side, past an upright, and falls out of view. NO GOOD, HIT CROSSBAR.
+      - **The side:** it alternates by the play's id, so it isn't always the same way.
+    - **10d. The ball keeps dropping through the basket** (the milestone note, and the shared close-up for the win and big run).
+      - **Cause:** today the drop stops with the ball in the net and holds there, a fix from earlier for it appearing to come back out.
+      - **Fix:** it falls through the net, which snaps, and out the bottom of the screen. The beat holds on the empty net, still swaying.
+      - **Review:** the basketball win (approved) and big run come back for re-review.
+    - **10e. The referee's extra legs** when he raises the card (yellow, and every card).
+      - **Cause:** the arm-up referee was built by adding a pair of legs under the existing card-raising sprite, which already reaches his waist with its own short legs. So he shows two sets, and his feet sit 3 px off where the walking sprite's were.
+      - **Fix:** one set of legs, his feet on the same line as while walking. Sprite sheet first.
+    - **The power-play goal note** (the white square) is from before the glove fix. The goal is back in To review with the new glove.
 
 7. **Alert redesign, phases 2–4** (`docs/alert-design-plan.md`).
    - **Already done:** every alert plays as a GIF from the Mac, and the review fixes are in.
