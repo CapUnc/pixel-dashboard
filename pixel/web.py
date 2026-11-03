@@ -43,8 +43,8 @@ def serve(engine, port):
                 self._send(200, data, 'image/gif') if data else self._send(404, {'error': 'no such GIF'})
             elif path == '/live.gif':  # the GIF-mode test: the Pixoo fetching picture n
                 n = parse_qs(self.path.partition('?')[2]).get('n', ['0'])[0]
-                gif = devtest.GIF_TEST.fetched_gif(int(n)) if n.isdigit() else None
-                self._send(200, gif, 'image/gif') if gif else self._send(404, {'error': 'no such picture'})
+                data = devtest.GIF_TEST.fetched_gif(int(n)) if n.isdigit() else None  # not `gif`: that's the module
+                self._send(200, data, 'image/gif') if data else self._send(404, {'error': 'no such picture'})
             elif path == '/devtest.gif':  # device test E5: the Pixoo fetches this GIF itself
                 self._send(200, devtest.gif_bytes(parse_qs(self.path.partition('?')[2]).get('name', ['E5'])[0]), 'image/gif')
             elif path == '/api/state':

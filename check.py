@@ -519,7 +519,47 @@ for _n, _a in SAMPLES.items():
         _data = _gif.make(_fr, _ms)
         assert len(_fr) <= 120 and len(_data) <= 45_000, (_n, len(_fr), len(_data))  # 45 KB starts in about 1 s
 
+# A 3-second hold stays three 1-second frames (the Pixoo cuts any frame at about 1 s; Pillow would fold them into one)
+import io as _io
+_held = Image.open(_io.BytesIO(_gif.make([blank(), Image.new('RGB', (64, 64), (200, 0, 0))], [3000, 100])))
+assert _held.n_frames == 4 and _held.info['duration'] == 1000
+
 # Kick result labels fit the screen: "52 YD FIELD GOAL" splits into FIELD GOAL / 52 YARDS
 assert anim.kick_label('52 YD FIELD GOAL') == ('FIELD GOAL', '52 YARDS')
 assert all(text_width(part) <= 58 for part in anim.kick_label('52 YD FIELD GOAL'))
 
+
+# Scrolling text goes as one looping GIF (to do 13): a frame per pixel, still at the start, picking up where it was
+from pixel import engine as _eng, slides as _sl
+_regions = [{'x': 2, 'y': 40, 'w': 60, 'text': 'A VERY LONG SONG TITLE THAT SCROLLS', 'color': (255, 255, 255)},
+            {'x': 2, 'y': 47, 'w': 60, 'text': 'SHORTER ARTIST NAME HERE', 'color': (0, 200, 200)}]
+_period = _sl.scroll_period(_regions)
+_frames, _ms = _sl.scroll_loop(blank(), _regions, 0)
+assert len(_frames) == round(_period * _sl.SCROLL_SPEED) and sum(_ms) == _period * 1000
+assert _frames[0].tobytes() == _frames[1].tobytes()  # the pause
+assert _frames[0].tobytes() == _sl.draw_scrolls(blank(), _regions, _period).tobytes()  # comes round to the start
+_later, _ = _sl.scroll_loop(blank(), _regions, 5.0)
+assert _later[0].tobytes() == _sl.draw_scrolls(blank(), _regions, 5.0).tobytes()
+_long = [dict(_regions[0], text='X' * 200)]
+assert len(_sl.scroll_loop(blank(), _long, 0)[0]) <= 240
+_out = object.__new__(_eng.Output)
+_out.pixoo, _out.port, _out.still_until = SimpleNamespace(ip_address='0.0.0.0'), 8064, 0.0
+_out.motion_key, _out.motion_at, _sent = None, 0.0, []
+_play = _eng.gif.play
+_eng.gif.play = lambda ip, port, data: _sent.append(data)
+_out._push_motion(blank(), _regions, 0)
+_out._push_motion(blank(), _regions, 0.5)  # nothing changed: no resend
+_bar = blank()
+_bar.putpixel((10, 60), (0, 255, 0))
+_out._push_motion(_bar, _regions, 1.0)  # only the picture under the text: waits out MOTION_EVERY
+assert len(_sent) == 1
+_out._push_motion(_bar, _regions[:1], 1.5)  # the text changed: at once
+assert len(_sent) == 2
+_eng.gif.play = _play
+
+# The console serves the GIFs the Pixoo fetches (a local named `gif` once shadowed the module: every fetch failed)
+import urllib.request as _url
+from pixel import web as _web
+_gif.STORE[999] = b'GIF89a-test'
+_web.serve(SimpleNamespace(), 18064)
+assert _url.urlopen('http://127.0.0.1:18064/alert.gif?n=999', timeout=5).read() == b'GIF89a-test'

@@ -94,16 +94,38 @@ def marquee(img, ctx, xy, width, text, color, align='left'):
     scrolls.append({'x': xy[0], 'y': xy[1], 'w': width, 'text': text, 'color': color})
 
 
+def scroll_period(regions):
+    """Seconds for one round of scrolling: still, then each text once round (the longest sets the beat)."""
+    return SCROLL_PAUSE + max(text_width(r['text']) + SCROLL_GAP for r in regions) / SCROLL_SPEED
+
+
 def draw_scrolls(frame, regions, t):
-    """Animate scrolling regions (display coordinates) t seconds into the slide: still, then a steady loop."""
+    """Animate scrolling regions (display coordinates) t seconds into the slide: still, then each text goes round
+    once and waits at its start for the longest, and again."""
+    if not regions:
+        return frame
+    t %= scroll_period(regions)
     for r in regions:
         cycle = text_width(r['text']) + SCROLL_GAP
-        offset = int(max(0.0, t - SCROLL_PAUSE) * SCROLL_SPEED) % cycle
+        offset = min(cycle, int(max(0.0, t - SCROLL_PAUSE) * SCROLL_SPEED)) % cycle
         strip = Image.new('RGB', (r['w'], 5))
         draw_text(strip, (-offset, 0), r['text'], r['color'])
         draw_text(strip, (cycle - offset, 0), r['text'], r['color'])
         frame.paste(strip, (r['x'], r['y']))
     return frame
+
+
+def scroll_loop(base, regions, t):
+    """One round of scrolling as a looping GIF's frames and durations, a frame per pixel moved, starting t seconds
+    into the slide so a resend carries on where the last left off. Long texts move 2 pixels a frame or more, so
+    the loop stays within the 240 frames checked on the Pixoo."""
+    step = 1
+    while scroll_period(regions) * SCROLL_SPEED / step > 240:
+        step += 1
+    n = int(scroll_period(regions) * SCROLL_SPEED / step)
+    frames = [draw_scrolls(base.copy(), regions, k * step / SCROLL_SPEED) for k in range(n)]
+    k0 = int(t % scroll_period(regions) * SCROLL_SPEED / step) % n
+    return frames[k0:] + frames[:k0], [1000 * step / SCROLL_SPEED] * n
 
 
 # ---------- Big clock ----------

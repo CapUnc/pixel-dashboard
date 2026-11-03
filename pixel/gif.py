@@ -21,8 +21,14 @@ _n = [0]
 def make(frames, durations, loop=True):
     """A GIF with an exact palette (our frames use few colours: no dithering, pixel for pixel). Holds longer than
     the Pixoo keeps are split into repeated frames. loop=False writes no loop block (the Pixoo loops anyway)."""
-    fs, ds = [], []
+    runs = []  # identical neighbours folded into one hold first
     for f, ms in zip(frames, durations):
+        if runs and f.tobytes() == runs[-1][0].tobytes():
+            runs[-1][1] += ms
+        else:
+            runs.append([f, ms])
+    fs, ds = [], []
+    for f, ms in runs:
         while ms > MAX_FRAME_MS:
             fs.append(f)
             ds.append(MAX_FRAME_MS)
@@ -39,6 +45,25 @@ def make(frames, durations, loop=True):
         x += f.width
     shared = sheet.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
     pal = [f.quantize(palette=shared, dither=Image.Dither.NONE) for f in rgb]
+    # Pillow folds a frame identical to the one before into it (one long frame), which would undo the split above.
+    # A repeat gets one pixel of its brightest colour swapped for a twin a single step bluer or less blue: the same
+    # to the eye, but a frame of its own.
+    colours = shared.getpalette()[:(max(i for _, i in shared.getcolors(256)) + 1) * 3]
+    twins = {}
+    for k in range(1, len(pal)):
+        if pal[k].tobytes() != pal[k - 1].tobytes():
+            continue
+        top = max(pal[k].getcolors(256), key=lambda c: sum(colours[c[1] * 3:c[1] * 3 + 3]))[1]
+        if top not in twins and len(colours) < 768:
+            r, g, b = colours[top * 3:top * 3 + 3]
+            twins[top] = len(colours) // 3
+            colours += [r, g, b ^ 1]
+        if top in twins:
+            at = pal[k].tobytes().find(bytes([top]))
+            pal[k] = pal[k].copy()
+            pal[k].putpixel((at % pal[k].width, at // pal[k].width), twins[top])
+    for p in pal:
+        p.putpalette(colours)
     buf = io.BytesIO()
     pal[0].save(buf, 'GIF', save_all=True, append_images=pal[1:], duration=ds, **({'loop': 0} if loop else {}))
     return buf.getvalue()
