@@ -20,3 +20,21 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
       - **B. Every Wolves dunk:** 2–9 a game, more alerts than any other basketball one.
       - **C. Only in crunch time:** any Wolves dunk in the last 5 minutes of a close game.
     - **Check:** a recorded game's dunks replayed, so they fire as picked and never twice.
+
+15. **Rebound, assist and double-double milestones** (planned 2026-11-03; waiting for sign-off, then "do 15").
+    - **Today:** 10 rebounds, 10 assists, double-doubles and triple-doubles already fire (Wolves players, once each a game). But they all play the jump shot, then count up to the number.
+      - **A bug:** the double-double and triple-double show a big yellow "0", because their label has no number in it.
+    - **10 REB, the rebound (no new art):**
+      - A shot clangs off the rim (your hoop), and he rises and snatches it overhead with both hands (your shooter's rise frame).
+      - He comes down with it at his chest (the gather frame).
+      - Then the count-up to 10 REB and the card.
+    - **10 AST, the alley-oop (uses the dunk art from 14):**
+      - A teammate lobs it up toward the rim, and he catches it in the air and slams it home.
+      - Then the count-up to 10 AST.
+      - Until 14's art is in, it falls back to the jump shot.
+    - **Double-double and triple-double, the stat line:**
+      - The jump shot drops.
+      - Then DOUBLE-DOUBLE (or TRIPLE-DOUBLE) in yellow, with his stats ticking in one under another: 24 PTS, 12 REB (and 10 AST), then his name.
+      - The alert carries his stat line from the box score.
+    - **Review:** a contact sheet of each, then the review page, before any goes live.
+
