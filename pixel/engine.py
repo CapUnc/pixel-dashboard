@@ -78,7 +78,7 @@ def in_quiet_hours(now, settings):
 
 
 PHOTO_GAP = (3, 6)  # a photo after every 3 to 6 other slides
-SPREAD = re.compile(r'message\d*$')
+SPREAD = re.compile(r'message\d*$|clock(_\w+)?$')  # messages and clock faces, spaced through the pass
 COOLDOWN = 4  # a slide (or group) shown in the last 4 waits for the end of the next shuffled pass
 
 
@@ -278,13 +278,15 @@ class Output:
         self.port = 8064  # the console's, for GIFs the Pixoo fetches; set by main
         self.still_until = 0.0  # until then pictures go as plain stills (after the Pixoo refused a GIF)
         self.motion_key, self.motion_at = None, 0.0  # the scrolling GIF last sent, and when
+        self.intro_key, self.intro_until = None, 0.0  # the slide intro last played, and when it ends
 
-    def show(self, view, screen_on, brightness, motion=None):
+    def show(self, view, screen_on, brightness, motion=None, intro=None):
         """view: the whole frame, scrolling text drawn in. The Pixoo's own text is no use here: its
         smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
         motion: (slide, regions, seconds in) while text scrolls; then the scrolling goes as one looping GIF, a
         frame per pixel, sent again only when it changes (to do 13). Without it (or in stills mode) the picture
-        goes up to 4 times a second."""
+        goes up to 4 times a second. intro: (key, frames, ms a frame) a slide plays once when its key is new (a
+        clock face's motion); the still goes up as it ends, as after an alert."""
         if not self.simulated and time.monotonic() < self.retry_at:
             return  # the Pixoo was unreachable (unplugged, off Wi-Fi): wait before trying again
         try:
@@ -297,6 +299,12 @@ class Output:
             raw = view.tobytes()
             if self.simulated:  # push every tick so the Tk window stays responsive
                 self._push(view if screen_on else blank())
+            elif intro and intro[0] != self.intro_key and not devtest.GIF_TEST.on \
+                    and time.monotonic() >= self.still_until:
+                if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
+                    self._push_intro(*intro)
+            elif time.monotonic() < self.intro_until:
+                pass  # the intro is playing: its last frame is the still
             elif motion and not devtest.GIF_TEST.on and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
                     self._push_motion(*motion)
@@ -422,6 +430,22 @@ class Output:
         self.motion_key, self.motion_at = key, time.monotonic()
         self.last_bytes, self.last_push = None, time.monotonic()
 
+    def _push_intro(self, key, frames, ms):
+        """A slide's intro as a GIF played once: its last frame held a second past the end (the Pixoo loops every
+        GIF), then the still goes up, which takes over a fetched GIF."""
+        started = time.monotonic()
+        try:
+            data = gif.make(frames + frames[-1:], [ms] * len(frames) + [1000])
+            n = gif.play(self.pixoo.ip_address, self.port, data)
+            log.info('intro %s: GIF %d, %d frames, %d bytes, sent in %.2f s', key[0], n, len(frames), len(data),
+                     time.monotonic() - started)
+        except gif.Refused as e:
+            log.warning('pixoo refused a GIF, sending plain pictures for 10 minutes: %s', e)
+            self.still_until = time.monotonic() + 600
+            return
+        self.intro_key, self.intro_until = key, time.monotonic() + START_DELAY + ms * len(frames) / 1000
+        self.motion_key, self.last_bytes, self.last_push = None, None, time.monotonic()
+
     def _push(self, img):
         self.pixoo.draw_image(img)
         self.pixoo.push()
@@ -442,6 +466,7 @@ class Engine:
         self._replay = None  # (feed name, recording) while test mode replays a game
         self.queue, self.overlay, self.animation = [], None, None  # alerts waiting, playing, new for the device
         self.motion = None  # (slide, scrolling regions, seconds in) while text scrolls: the Pixoo plays it as a GIF
+        self.intro = None  # (key, frames, ms a frame) a slide plays once when it comes up (a clock face's motion)
         self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
         self.device_test = None  # a Phase 0 test the main loop should run next (the display pauses for it)
@@ -461,7 +486,7 @@ class Engine:
         with self.lock:
             now = self.now()
             ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0,
-                                  household=self.store, muted=self.muted)
+                                  household=self.store, muted=self.muted, intro=None)
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
             nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
             if self.quiet and not devtest.GIF_TEST.on:  # the GIF-mode test keeps sending, screen off
@@ -479,6 +504,8 @@ class Engine:
             view = img.copy()
             draw_scrolls(view, scrolls, ctx.elapsed)
             self.motion = (img, scrolls, ctx.elapsed) if scrolls and not self.overlay else None
+            intro = ctx.intro if not self.overlay and not self.quiet else None
+            self.intro = (intro[0], [place(f) for f in intro[1]], intro[2]) if intro else None
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.view

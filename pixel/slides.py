@@ -140,6 +140,137 @@ def big_clock(ctx):
     return img
 
 
+# ---------- More clock faces (to do 19) ----------
+# Each is its own slide in the rotation, so the time comes up more often in a different look. A face can set
+# ctx.intro = (key, frames, ms a frame): the board plays the frames once as a GIF when the key is new, then the still.
+
+INTRO_MS = 60
+
+
+def _intro(ctx, key, frames):
+    ctx.intro = (key + (getattr(ctx, 'slot', 0),), frames, INTRO_MS)  # once per showing of the slide
+
+
+def _shadowed(img, y, text, color, shadow, scale=3):
+    x = (W - text_width(text, scale)) // 2
+    draw_text(img, (x + 1, y + 1), text, shadow, scale)
+    draw_text(img, (x, y), text, color, scale)
+
+
+DISC_POLE = 42  # the basket's pole
+DISC_HIT = 0.55  # how far into the flight the disc reaches the chains
+
+
+def _disc(d, x, y, tilt=0):
+    """A disc side-on: a flat pink oval, tilt raising its back edge."""
+    d.ellipse([x - 5, y - 2 - tilt, x + 5, y + 2], fill=(255, 80, 160))
+    d.line([(x - 4, y - 1 - tilt // 2), (x + 4, y - 1 - tilt // 2)], fill=(255, 170, 210))
+
+
+def disc_scene(hm, ampm, t):
+    """Disc golf, t 0..1: the disc flies in from the left on a fading arc, hits the chains (they swing), drops into
+    the basket and settles. t = 1 is the still."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    for y in range(48):  # the sky
+        d.line([(0, y), (W - 1, y)], fill=tuple(round(a + (b - a) * y / 47) for a, b in zip((40, 110, 190), (160, 205, 235))))
+    d.rectangle([0, 48, W - 1, W - 1], fill=(60, 140, 50))
+    bx = DISC_POLE
+    swing = 0 if t < DISC_HIT else round(2 * math.cos((t - DISC_HIT) * 40) * (1 - (t - DISC_HIT) / (1 - DISC_HIT)))
+    d.line([(bx, 21), (bx, W - 1)], fill=(170, 170, 185))  # the pole
+    d.rectangle([bx - 12, 20, bx + 12, 23], fill=(245, 205, 40))  # the band on top
+    d.line([(bx - 12, 23), (bx + 12, 23)], fill=(170, 130, 20))
+    for k, x in enumerate(range(bx - 11, bx + 12, 2)):  # the chains, gathering toward the pole as they hang
+        d.line([(x, 24), (bx + (x - bx) // 3 + (swing if k % 2 else -swing), 36)], fill=(205, 205, 215))
+    d.rectangle([bx - 13, 37, bx + 13, 39], fill=(215, 175, 30))  # the basket's back rim
+    if t < DISC_HIT:  # in flight, a trail of dots behind it
+        path = lambda u: (-6 + (bx + 4) * u, 36 - 15 * math.sin(u * math.pi * 0.8) - 2 * u)  # noqa: E731
+        u = t / DISC_HIT
+        for k in range(1, 4):
+            d.point(tuple(round(v) for v in path(max(0, u - k * 0.08))), (255, 255, 255))
+        _disc(d, *(round(v) for v in path(u)), 1)
+    else:  # in the chains, dropping into the tray, a little bounce, then at rest
+        u = min(1, (t - DISC_HIT) / 0.25)
+        _disc(d, bx - 2, round(30 + 8 * u ** 2 - (1 if 0.8 < t < 0.9 else 0)), 2 if t < 0.85 else 1)
+    d.rectangle([bx - 13, 39, bx + 13, 45], fill=(245, 205, 40))  # the tray, in front of the disc lying in it
+    for x in range(bx - 11, bx + 12, 3):
+        d.line([(x, 40), (x, 44)], fill=(200, 160, 25))
+    d.line([(bx - 13, 45), (bx + 13, 45)], fill=(150, 115, 15))
+    _shadowed(img, 3, hm, WHITE, (20, 50, 100))
+    draw_text(img, (2, 52), ampm, WHITE)
+    return img
+
+
+@lru_cache(maxsize=2)
+def disc_frames(hm, ampm):
+    return [disc_scene(hm, ampm, k / 23) for k in range(24)]  # about 1.4 s
+
+
+def disc_clock(ctx):
+    """Disc golf: the time over a big basket; when the slide comes up, a disc flies into the chains and lands."""
+    hm, ampm = clock_text(ctx.now)
+    frames = disc_frames(hm, ampm)
+    _intro(ctx, ('disc',), frames)
+    return frames[-1]
+
+
+FLIP_CARDS = ((1, 27), (32, 58))  # the hour card and the minutes card: x from, to
+FLIP_TOP, FLIP_HINGE, FLIP_BOTTOM = 5, 20, 35
+
+
+def flip_face(t, date_text):
+    """The flip clock showing time t: dark split cards with white digits, AM/PM and the date under."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    hm, ampm = clock_text(t)
+    for (x0, x1), text in zip(FLIP_CARDS, hm.split(':')):
+        d.rectangle([x0, FLIP_TOP, x1, FLIP_BOTTOM], fill=(45, 45, 52))
+        d.rectangle([x0, FLIP_TOP, x1, FLIP_HINGE - 1], fill=(58, 58, 66))  # the top flap, a shade lighter
+        draw_text(img, ((x0 + x1 + 1 - text_width(text, 3)) // 2, 13), text, (245, 245, 245), 3)
+        d.line([(x0, FLIP_HINGE), (x1, FLIP_HINGE)], fill=(10, 10, 12))  # the split
+    draw_centered(img, 41, ampm, (255, 150, 60))
+    draw_centered(img, 50, date_text, (180, 180, 190))
+    return img
+
+
+def flip_between(old, new_, k):
+    """A card turning over, k 0..1: the old top flap folds down over the hinge, squashing and darkening as it
+    turns, then the new bottom flap comes down into place. Only the cards whose digits change turn."""
+    img = new_.copy()
+    for x0, x1 in FLIP_CARDS:
+        card = (x0, FLIP_TOP, x1 + 1, FLIP_BOTTOM + 1)
+        if old.crop(card).tobytes() == new_.crop(card).tobytes():
+            continue
+        img.paste(old.crop((x0, FLIP_HINGE, x1 + 1, FLIP_BOTTOM + 1)), (x0, FLIP_HINGE))  # the old bottom, for now
+        if k < 0.5:  # the old top, still folding down
+            u = 1 - k / 0.5
+            h = max(1, round((FLIP_HINGE - FLIP_TOP) * u))
+            flap = old.crop((x0, FLIP_TOP, x1 + 1, FLIP_HINGE)).resize((x1 - x0 + 1, h), Image.NEAREST)
+            img.paste(Image.eval(flap, lambda v: int(v * (0.6 + 0.4 * u))), (x0, FLIP_HINGE - h))
+        else:  # the new bottom coming down over the old
+            u = (k - 0.5) / 0.5
+            h = max(1, round((FLIP_BOTTOM + 1 - FLIP_HINGE) * u))
+            flap = new_.crop((x0, FLIP_HINGE, x1 + 1, FLIP_BOTTOM + 1)).resize((x1 - x0 + 1, h), Image.NEAREST)
+            img.paste(Image.eval(flap, lambda v: int(v * (0.6 + 0.4 * u))), (x0, FLIP_HINGE))
+    return img
+
+
+@lru_cache(maxsize=2)
+def flip_frames(minute):
+    """The minute before, a beat, the flip (8 frames, about half a second), then this minute. minute: a datetime."""
+    date_text = minute.strftime('%a %b %-d').upper()
+    old, now = flip_face(minute - timedelta(minutes=1), date_text), flip_face(minute, date_text)
+    return [old] * 3 + [flip_between(old, now, k / 7) for k in range(8)]
+
+
+def flip_clock(ctx):
+    """A flip clock: the cards turn over when the slide comes up, and again each time the minute changes."""
+    minute = ctx.now.replace(second=0, microsecond=0)
+    frames = flip_frames(minute)
+    _intro(ctx, ('flip', minute), frames)
+    return frames[-1]
+
+
 # ---------- Weather now ----------
 
 COND_LABEL = {
@@ -1722,6 +1853,8 @@ def daily_scene(ctx):
 
 SLIDES = {
     'clock': (big_clock, ()),
+    'clock_disc': (disc_clock, ()),
+    'clock_flip': (flip_clock, ()),
     'weather': (weather_now, ('weather',)),
     'forecast': (forecast, ('weather',)),
     'lineup': (lineup_warnings, ('fantasy', 'hoops')),
