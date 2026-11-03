@@ -1033,6 +1033,27 @@ def dunker_frames(main, team_colors_raw):
         closeup_sprite(DUNK / 'player1.png', main, team_colors_raw, _empty_cock)]
 
 
+@lru_cache(maxsize=1)
+def closeup_ball_sprite():
+    """The ball from Matt's lob drawing (passer2, in the air), at the close-ups' twice size, so a flying ball looks
+    like the one in the players' hands (a drawn circle looked a finer resolution). Cut to its round outline."""
+    src = Image.open(DUNK.parent / 'assist' / 'passer2.png').convert('RGB')
+    out = Image.new('RGBA', (10, 10))
+    for y in range(10):
+        for x in range(10):
+            c = src.getpixel((19 + x, y)) if y < 9 else (0, 0, 0)
+            if c != (0, 0, 0) and (x - 4.5) ** 2 + (y - 4.2) ** 2 <= 5.2 ** 2:  # the ball, not his fingers
+                out.putpixel((x, y), c + (255,))
+    return out.resize((20, 20), Image.NEAREST)
+
+
+def closeup_ball(img, cx, cy, turn=0.0):
+    """Matt's ball centred on (cx, cy), turned by turn degrees (rolling), in quarter turns: any other angle
+    scrambles his pixels."""
+    b = closeup_ball_sprite().rotate(90 * (round(turn / 90) % 4))
+    img.paste(b, (round(cx) - 10, round(cy) - 10), b)
+
+
 @lru_cache(maxsize=32)
 def passer_frames(main, team_colors_raw):
     """Matt's point guard (Gemini, 2026-11-03) for the assist: sizing it up, the windup, the lob, the
@@ -1891,7 +1912,7 @@ def dunk(alert, lob=False):
         img.paste(poses[pose], at, poses[pose])  # he's on the far side of the basket: the rim and net in front of him
         img.paste(hoop, (RX, RY), hoop)
         if ball:
-            basketball(d, *ball, 8)
+            closeup_ball(img, *ball)
         if through:  # the ball is through the ring: its front edge and the net in front of it
             img.paste(front, (RX, RY), front)
 
@@ -1926,7 +1947,7 @@ def dunk(alert, lob=False):
     def reach(img, t):  # the alley-oop: up in the cock-back with his hand empty, the lob coming in from the top
         u = ease(t)     # left into it, right where the cock-back holds the ball
         at = (round(CATCH[0] - 8 * (1 - u)), round(CATCH[1] + 50 * (1 - u)))
-        hand = (CATCH[0] + 12, CATCH[1] + 10)  # where the cock-back holds the ball
+        hand = (CATCH[0] + 11, CATCH[1] + 13)  # where the cock-back holds the ball
         scene(img, 7, at, ball=(round(-10 + (hand[0] + 10) * t), round(-6 + (hand[1] + 6) * t - 6 * math.sin(t * math.pi))))
 
     start = seg(reach, 11) if lob else seg(rise, 11)
@@ -1940,7 +1961,7 @@ def rebound(alert):
     c, _ = colors(alert)
     poses = rebounder_frames(c, tuple(alert['team'].get('colors') or ()))
     hoop = hoop_layers(DUNK / 'rim0.png', True)[0]
-    RX, RY = RIM_AT
+    RX, RY = RIM_AT[0], RIM_AT[1] + 10  # lower than the dunk's, so the ball has room above the ring
     lip = (RX + 1, RY + hoop_layers(DUNK / 'rim0.png', True)[2])  # the front of the ring, away from the backboard
 
     def scene(img, pose=None, at=(0, 0), ball=None, shake=0):
@@ -1948,7 +1969,7 @@ def rebound(alert):
         d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
         img.paste(hoop, (RX, RY + shake), hoop)
         if ball:
-            basketball(d, *ball, 8)
+            closeup_ball(img, *ball)
         if pose is not None:  # he's in front of the basket
             img.paste(poses[pose], at, poses[pose])
 
@@ -1958,7 +1979,7 @@ def rebound(alert):
     catch = (24 - JX[1] + 27, 9)  # where the ball sits in his hands, overhead
 
     def shot(img, t):  # in from the left, arcing down onto the front of the ring
-        scene(img, ball=(round(-8 + (hit[0] + 8) * t), round(30 + (hit[1] - 30) * t - 14 * math.sin(t * math.pi))))
+        scene(img, ball=(round(-8 + (hit[0] + 8) * t), round(30 + (hit[1] - 30) * t - 8 * math.sin(t * math.pi))))
 
     def pop(img, t):  # clang: the rim shakes and the ball pops up; he rises in from below, arms up
         bx = hit[0] + (catch[0] - hit[0]) * t
@@ -1995,7 +2016,7 @@ def alley_oop(alert):
         if t >= 0.55:  # the lob: up and away, off the top right
             u = (t - 0.55) / 0.2
             if u < 1:
-                basketball(d, round(at[0] + 48 + 30 * u), round(at[1] + 8 - 18 * u), 8)
+                closeup_ball(img, at[0] + 48 + 30 * u, at[1] + 8 - 18 * u)
     return seg(throw, 26) + dunk(alert, lob=True)
 
 
@@ -2049,17 +2070,13 @@ def stat_line(alert):
         if t > 0.1 + 0.2 * len(lines):
             small(img, 54, alert.get('player', ''), c)
 
-    ball = Image.new('RGBA', (17, 17))
-    basketball(ImageDraw.Draw(ball), 8, 8, 8)
-
     def roll(img, t):
         x = round(-10 + 84 * t)  # in off the left, out off the right
         title = img.copy()
         small(title, 7, alert.get('label', ''), YELLOW)
         if x > LO:  # the title shows behind the ball as it passes
             img.paste(title.crop((LO, 6, min(x, HI + 1), 13)), (LO, 6))
-        spun = ball.rotate(-t * 84 / 8 * 180 / math.pi, Image.NEAREST)  # rolling: turned by distance over radius
-        img.paste(spun, (x - 8, 2), spun)
+        closeup_ball(img, x, 10, -t * 84 / 9 * 180 / math.pi)  # rolling: turned by distance over radius
     return seg(roll, 16) + seg(draw, 30)
 
 
