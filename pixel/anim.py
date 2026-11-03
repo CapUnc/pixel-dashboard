@@ -956,30 +956,74 @@ def team_sprite(path, main, team_colors_raw):
     return out
 
 
+SKIN_TONES = ((150, 95, 60), (230, 150, 110), (190, 120, 80))  # in Matt's Gemini players
+
+
+def closeup_sprite(path, main, team_colors_raw, prep=None):
+    """One of Matt's close-up players (the dunk, the rebound, the assist) in his team's colours at twice size, tidied:
+    the grey fringe the white background left goes, so do specks touching nothing, and his black outline becomes
+    solid (black is see-through), so the rim and net don't show through him. prep(pixels) edits the frame first."""
+    f = team_sprite(path, main, team_colors_raw)
+    px = f.load()
+    if prep:
+        prep(px)
+    inside = lambda x, y: 0 <= x < f.width and 0 <= y < f.height  # noqa: E731
+    for _ in range(2):  # the fringe: greys touching the background
+        fringe = [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3]
+                  and max(px[x, y][:3]) - min(px[x, y][:3]) < 20 and min(px[x, y][:3]) > 90
+                  and any(inside(x + dx, y + dy) and not px[x + dx, y + dy][3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for xy in fringe:
+            px[xy] = (0, 0, 0, 0)
+    seen = set()
+    for start in [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3]]:
+        if start in seen:
+            continue
+        blob, todo = [], [start]
+        while todo:
+            x, y = todo.pop()
+            if (x, y) in seen or not inside(x, y) or not px[x, y][3]:
+                continue
+            seen.add((x, y))
+            blob.append((x, y))
+            todo += [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        if len(blob) < 4:  # specks the cleanup left, touching nothing
+            for xy in blob:
+                px[xy] = (0, 0, 0, 0)
+    edge = [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3] == 0 and any(
+        inside(x + dx, y + dy) and px[x + dx, y + dy][3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for xy in edge:
+        px[xy] = INK + (255,)
+    return f.resize((f.width * 2, f.height * 2), Image.NEAREST)
+
+
+def _drop_ball(px):
+    """The slam with the ball gone from his hand (the code drops it through the net)."""
+    for y in range(0, 8):
+        for x in range(5, 13):
+            if px[x, y][3] and px[x, y][:3] not in SKIN_TONES:
+                px[x, y] = (0, 0, 0, 0)
+
+
 @lru_cache(maxsize=32)
 def dunker_frames(main, team_colors_raw):
-    """Matt's dunker (drawn in Gemini, 2026-11-03), shown at twice size for the close-up: rising with the ball,
-    cocked back, the slam, the follow-through, hanging, hanging and shouting."""
-    frames = []
-    for k in (0, 1, 2, 3, 4, 5, 2):
-        f = team_sprite(DUNK / f'player{k}.png', main, team_colors_raw)
-        px = f.load()
-        if len(frames) == 6:  # a seventh: the slam with the ball gone from his hand (the code drops it through)
-            for y in range(0, 8):
-                for x in range(5, 13):
-                    if px[x, y][3] and px[x, y][:3] not in ((150, 95, 60), (230, 150, 110), (190, 120, 80)):
-                        px[x, y] = (0, 0, 0, 0)
-        for x, y in [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3] and not any(
-                0 <= x + dx < f.width and 0 <= y + dy < f.height and px[x + dx, y + dy][3]
-                for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)]:
-            px[x, y] = (0, 0, 0, 0)  # specks the cleanup left, touching nothing
-        edge = [(x, y) for y in range(f.height) for x in range(f.width) if px[x, y][3] == 0 and any(
-            0 <= x + dx < f.width and 0 <= y + dy < f.height and px[x + dx, y + dy][3]
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
-        for xy in edge:  # his black outline, solid (black is see-through), so the net doesn't show through him
-            px[xy] = INK + (255,)
-        frames.append(f.resize((54, 76), Image.NEAREST))
-    return frames
+    """Matt's dunker (drawn in Gemini, 2026-11-03): rising with the ball, cocked back, the slam, the follow-through,
+    hanging, hanging and shouting, and the slam again with his hand empty."""
+    return [closeup_sprite(DUNK / f'player{k}.png', main, team_colors_raw) for k in range(6)] + [
+        closeup_sprite(DUNK / 'player2.png', main, team_colors_raw, _drop_ball)]
+
+
+@lru_cache(maxsize=32)
+def passer_frames(main, team_colors_raw):
+    """Matt's point guard (Gemini, 2026-11-03) for the assist: sizing it up, the windup, the lob, the
+    follow-through, pointing."""
+    return [closeup_sprite(DUNK.parent / 'assist' / f'passer{k}.png', main, team_colors_raw) for k in range(5)]
+
+
+@lru_cache(maxsize=32)
+def rebounder_frames(main, team_colors_raw):
+    """Matt's center (Gemini, 2026-11-03) for the rebound: leaping, the grab, pulling it down, chinning it,
+    shouting."""
+    return [closeup_sprite(DUNK.parent / 'rebound' / f'rebounder{k}.png', main, team_colors_raw) for k in range(5)]
 
 
 @lru_cache(maxsize=8)
@@ -1809,24 +1853,23 @@ def swish(alert):
 def dunk(alert):
     """The slam dunk, close up on the rim (to see it; not tied to a play yet). He rises in from below with the ball,
     cocks it back over the rim, throws it down through, and hangs on the bent rim while the net snaps and the ball
-    drops out the bottom. Matt's dunker and rim close-up (Gemini, 2026-11-03); the rim flipped so he faces it."""
+    drops out the bottom. Matt's dunker and rim close-up (Gemini, 2026-11-03); the rim flipped so he faces it, and he's
+    on its far side (Matt's call), so the rim and net are in front of him."""
     c, _ = colors(alert)
     poses = dunker_frames(c, tuple(alert['team'].get('colors') or ()))
     rims = [hoop_layers(DUNK / f'rim{k}.png', True) for k in range(3)]
     RX, RY = 22, 4  # the rim close-up's place: the ring on the right, the backboard off the right edge
     ring_x, ring_y = RX + 12, RY + rims[0][2]  # where the ball goes in: the near half of the ring
 
-    def scene(img, pose, at, rim=0, ball=None, through=False, hand_in=False):
+    def scene(img, pose, at, rim=0, ball=None, through=False):
         d = ImageDraw.Draw(img)
         d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
         hoop, front, mid = rims[rim]
+        img.paste(poses[pose], at, poses[pose])  # he's on the far side of the basket: the rim and net in front of him
         img.paste(hoop, (RX, RY), hoop)
         if ball:
             basketball(d, *ball, 6)
         if through:  # the ball is through the ring: its front edge and the net in front of it
-            img.paste(front, (RX, RY), front)
-        img.paste(poses[pose], at, poses[pose])  # he's nearest: in front of the rim and the net
-        if hand_in:  # his hand and the ball inside the ring: its front edge over them
             img.paste(front, (RX, RY), front)
 
     def rise(img, t):
@@ -1838,11 +1881,11 @@ def dunk(alert):
 
     def slam(img, t):  # his hand brings the ball over the ring and pushes it down through
         u = ease(t)
-        scene(img, 2, (round(ring_x - 17 - 6 * (1 - u)), round(ring_y - 18 + 16 * u)), hand_in=u > 0.6)
+        scene(img, 2, (round(ring_x - 17 - 6 * (1 - u)), round(ring_y - 18 + 16 * u)))
 
     def release(img, t):  # his hand stays at the rim as the ball drops through the net and out
         scene(img, 6, (ring_x - 17, ring_y - 2), rim=2 if t > 0.5 else 0, ball=(ring_x, ring_y + 4 + 52 * t),
-              through=True, hand_in=True)
+              through=True)
 
     def hang(img, t):  # then he grabs the rim, and it bends; the net settles
         swing = int(t * 6) % 2 if t > 0.25 else 0

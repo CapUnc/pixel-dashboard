@@ -14,7 +14,7 @@ Only what's still open. Finished work is in `docs/spec-changes.md` and the git h
 15. **Rebound, assist and double-double milestones** (planned 2026-11-03; waiting for sign-off, then "do 15").
     - **Today:** 10 rebounds, 10 assists, double-doubles and triple-doubles already fire (Wolves players, once each a game). But they all play the jump shot, then count up to the number.
       - **A bug:** the double-double and triple-double show a big yellow "0", because their label has no number in it.
-    - **New art from Matt (prompts in chat, 2026-11-03):** a rebounder (5 frames) and a passer (5 frames), in the dunker's style and size. He saves them to `assets/candidates/rebound/manual/` and `assets/candidates/assist/manual/`.
+    - **The art is in (2026-11-03):** Matt's rebounder (5 frames) and passer (5 frames) are cleaned up in `assets/approved/basketball/rebound` and `assist`, in the dunk's close-up style.
     - **10 REB, the rebound:**
       - A shot clangs off the front of your rim (the dunk's close-up), and the ball pops up.
       - The rebounder rises in, grabs it overhead with both hands, and comes down chinning it, elbows out.
