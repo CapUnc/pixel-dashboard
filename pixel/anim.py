@@ -1850,11 +1850,12 @@ def swish(alert):
     return seg(jumper, 22) + seg(drop, 26) + beat(lambda img, t: drop(img, 1.0 - 0.02 * (int(t * 8) % 2)), 10)
 
 
-def dunk(alert):
+def dunk(alert, lob=False):
     """The slam dunk, close up on the rim (to see it; not tied to a play yet). He rises in from below with the ball,
     cocks it back over the rim, throws it down through, and hangs on the bent rim while the net snaps and the ball
     drops out the bottom. Matt's dunker and rim close-up (Gemini, 2026-11-03); the rim flipped so he faces it, and he's
-    on its far side (Matt's call), so the rim and net are in front of him."""
+    on its far side (Matt's call), so the rim and net are in front of him. lob: the alley-oop, he rises reaching
+    with both hands and catches the lob coming in from the left, then the slam from its cock-back on."""
     c, _ = colors(alert)
     poses = dunker_frames(c, tuple(alert['team'].get('colors') or ()))
     rims = [hoop_layers(DUNK / f'rim{k}.png', True) for k in range(3)]
@@ -1891,11 +1892,92 @@ def dunk(alert):
         swing = int(t * 6) % 2 if t > 0.25 else 0
         rim = 1 if t < 0.7 else 2 if int(t * 12) % 2 else 0
         scene(img, 4 + swing, (ring_x - 32, ring_y - 3), rim=rim)
-    return seg(rise, 11) + seg(cock, 7) + seg(slam, 5) + seg(release, 7) + seg(hang, 18)
+    def reach(img, t):  # the alley-oop: up empty-handed, both hands up, the lob coming in from the top left into
+        u = ease(t)     # them (his body where the cock-back has it next)
+        scene(img, 4, (round(-6 + 8 * u), round(60 - 55 * u)), ball=(round(-8 + 37 * t), round(-4 + 13 * t)))
+
+    start = seg(reach, 11) + seg(lambda img, t: reach(img, 1), 2) if lob else seg(rise, 11)
+    return start + seg(cock, 7) + seg(slam, 5) + seg(release, 7) + seg(hang, 18)
+
+
+def rebound(alert):
+    """10 rebounds, close up on the rim (the dunk's): a shot clangs off the front of the ring and pops up, and Matt's
+    center (Gemini, 2026-11-03) rises in front of it, grabs it overhead with both hands, and comes down chinning it,
+    elbows out, then shouts."""
+    c, _ = colors(alert)
+    poses = rebounder_frames(c, tuple(alert['team'].get('colors') or ()))
+    hoop = hoop_layers(DUNK / 'rim0.png', True)[0]
+    RX, RY = 22, 4
+    lip = (RX + 1, RY + 15)  # the front of the ring, away from the backboard
+
+    def scene(img, pose=None, at=(0, 0), ball=None, shake=0):
+        d = ImageDraw.Draw(img)
+        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
+        img.paste(hoop, (RX, RY + shake), hoop)
+        if ball:
+            basketball(d, *ball, 6)
+        if pose is not None:  # he's in front of the basket
+            img.paste(poses[pose], at, poses[pose])
+
+    JX = (29, 19, 22, 23, 35)  # each pose's jersey middle, so his body stays put as the poses change
+    at = lambda pose, y: (24 - JX[pose], y)  # noqa: E731
+    hit = (lip[0] - 2, lip[1] - 5)  # the ball against the front of the ring
+    catch = (24 - JX[1] + 27, 9)  # where the ball sits in his hands, overhead
+
+    def shot(img, t):  # in from the left, arcing down onto the front of the ring
+        scene(img, ball=(round(-8 + (hit[0] + 8) * t), round(30 + (hit[1] - 30) * t - 14 * math.sin(t * math.pi))))
+
+    def pop(img, t):  # clang: the rim shakes and the ball pops up; he rises in from below, arms up
+        bx = hit[0] + (catch[0] - hit[0]) * t
+        by = hit[1] + (catch[1] - hit[1]) * t - 6 * math.sin(t * math.pi)
+        scene(img, 0, at(0, round(62 - 62 * ease(t))), ball=(round(bx), round(by)),
+              shake=1 if t < 0.3 and int(t * 20) % 2 == 0 else 0)
+        if t < 0.25:  # the clang, off the front of the ring
+            d = ImageDraw.Draw(img)
+            for dx, dy in ((-4, -3), (-5, 1), (-2, 4)):
+                d.line([(lip[0] + dx, lip[1] + dy), (lip[0] + 2 * dx, lip[1] + 2 * dy)], fill=WHITE)
+
+    def grab(img, t):  # both hands on it overhead, then pulling it down and chinning it as he lands
+        pose, y = (1, round(3 * t / 0.3)) if t < 0.3 else (2, 6) if t < 0.5 else (3, 10)
+        scene(img, pose, at(pose, y))
+
+    def shout(img, t):
+        scene(img, 4, at(4, 10))
+    return seg(shot, 8) + seg(pop, 9) + seg(grab, 14) + seg(shout, 14)
+
+
+def alley_oop(alert):
+    """10 assists: Matt's point guard (Gemini, 2026-11-03), on the left, sizes it up, winds up, and lobs it up
+    toward the rim off the top right, then points; then the close-up, the dunker catching it in the air and
+    throwing it down."""
+    c, _ = colors(alert)
+    poses = passer_frames(c, tuple(alert['team'].get('colors') or ()))
+
+    def throw(img, t):
+        d = ImageDraw.Draw(img)
+        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
+        pose = 0 if t < 0.25 else 1 if t < 0.45 else 2 if t < 0.55 else 3 if t < 0.65 else 4
+        at = (18 - (14, 13, 15, 13, 27)[pose], 2)  # each pose's jersey in one place, so he stays put
+        img.paste(poses[pose], at, poses[pose])
+        if t >= 0.55:  # the lob: up and away, off the top right
+            u = (t - 0.55) / 0.2
+            if u < 1:
+                basketball(d, round(at[0] + 48 + 30 * u), round(at[1] + 8 - 18 * u), 6)
+    return seg(throw, 26) + dunk(alert, lob=True)
 
 
 def milestone(alert):
-    """A big night: the jump shot drops, then the number counts up to the milestone (40 PTS) with his name."""
+    """A big night: the play, then the number counts up to the milestone with his name. The jump shot for points,
+    the rebound for 10 REB, the alley-oop for 10 AST; double- and triple-doubles show his stat line instead."""
+    label = alert.get('label', '')
+    if 'DOUBLE' in label:
+        return swish(alert) + stat_line(alert)
+    play = rebound(alert) if label.endswith('REB') else alley_oop(alert) if label.endswith('AST') else swish(alert)
+    return play + count_up(alert)
+
+
+def count_up(alert):
+    """The number ticking up to the milestone (40 PTS), fireworks, and his name."""
     c, _ = colors(alert)
     m = re.match(r'(\d+)\s*(.*)', alert.get('label', ''))
     n, what = (int(m[1]), m[2]) if m else (0, alert.get('label', ''))
@@ -1906,7 +1988,33 @@ def milestone(alert):
         big(img, 12, str(shown), YELLOW if shown == n else WHITE, 4)
         small(img, 36, what, WHITE)
         small(img, 46, alert.get('player', ''), c)
-    return swish(alert) + seg(count, 34)
+    return seg(count, 34)
+
+
+STAT_ORDER = ('PTS', 'REB', 'AST', 'STL', 'BLK')
+
+
+def stat_line(alert):
+    """DOUBLE-DOUBLE (or TRIPLE-DOUBLE) in yellow, his double-figure stats ticking in one under another (24 PTS,
+    12 REB, 10 AST), then his name. Points always lead, even under 10."""
+    c, _ = colors(alert)
+    stats = alert.get('stats') or {}
+    lines = [k for k in STAT_ORDER if stats.get(k, 0) >= 10 or k == 'PTS' and k in stats][:3]
+    rows = [18, 29, 40] if len(lines) == 3 else [22, 34]
+
+    def draw(img, t):
+        fireworks(img, t, [c, YELLOW, WHITE], spots=((8, 30), (56, 30)))  # clear of the stat lines' ends
+        small(img, 7, alert.get('label', ''), YELLOW)
+        for k, (stat, y) in enumerate(zip(lines, rows)):
+            u = (t - 0.1 - 0.2 * k) / 0.2  # each line in turn, its number ticking up the last few
+            if u < 0:
+                break
+            n = stats[stat]
+            shown = n if u >= 1 else max(0, n - 5 + int(u * 5))
+            big(img, y, f'{shown} {stat}', WHITE if shown == n else GRAY, 2)
+        if t > 0.1 + 0.2 * len(lines):
+            small(img, 54, alert.get('player', ''), c)
+    return seg(draw, 40)
 
 
 def big_run(alert):

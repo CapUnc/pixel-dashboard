@@ -202,7 +202,7 @@ def milestones(raw, game, fired):
             for h in hits:
                 if (name, h) not in fired:
                     fired.add((name, h))
-                    out.append(_alert('milestone', game, game['left'], h, '', player=name))
+                    out.append(_alert('milestone', game, game['left'], h, '', player=name, stats=num))
     return out
 
 
@@ -352,6 +352,12 @@ SAMPLES = {
     'Run scored': _s('run_scored', 'baseball', 'RUN SCORES', '+1', runs=1),
     'Basketball win': _s('win', 'basketball', 'WIN', '112-108'),
     'Milestone': _s('milestone', 'basketball', '40 PTS', '', player='A.EDWARDS'),
+    '10 rebounds': _s('milestone', 'basketball', '10 REB', '', player='R.GOBERT', stats={'PTS': 8, 'REB': 10}),
+    '10 assists': _s('milestone', 'basketball', '10 AST', '', player='M.CONLEY', stats={'PTS': 12, 'AST': 10}),
+    'Double-double': _s('milestone', 'basketball', 'DOUBLE-DOUBLE', '', player='J.RANDLE',
+                        stats={'PTS': 24, 'REB': 12, 'AST': 6}),
+    'Triple-double': _s('milestone', 'basketball', 'TRIPLE-DOUBLE', '', player='J.RANDLE',
+                        stats={'PTS': 21, 'REB': 11, 'AST': 10}),
     'Slam dunk': _s('dunk', 'basketball', 'SLAM DUNK', '', player='A.EDWARDS'),  # to see it: no play sets it off yet
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
     'Win': _s('win', 'football', 'WIN', '21-17'),
