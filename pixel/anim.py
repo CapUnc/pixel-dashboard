@@ -920,6 +920,7 @@ GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 
 HOOP = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'hoop' / '0.png'
 SHOOTER = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'shooter'
 DUNK = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'basketball' / 'dunk'
+RIM_AT = (28, 4)  # the close-up rim (Matt's, at 75%, his pick 2026-11-03): its backboard at the right edge
 
 
 @lru_cache(maxsize=32)
@@ -1870,8 +1871,8 @@ def dunk(alert, lob=False):
     c, _ = colors(alert)
     poses = dunker_frames(c, tuple(alert['team'].get('colors') or ()))
     rims = [hoop_layers(DUNK / f'rim{k}.png', True) for k in range(3)]
-    RX, RY = 22, 4  # the rim close-up's place: the ring on the right, the backboard off the right edge
-    ring_x, ring_y = RX + 12, RY + rims[0][2]  # where the ball goes in: the near half of the ring
+    RX, RY = RIM_AT  # the rim close-up's place: the ring on the right, the backboard at the right edge
+    ring_x, ring_y = RX + 9, RY + rims[0][2]  # where the ball goes in: the near half of the ring
 
     def scene(img, pose, at, rim=0, ball=None, through=False):
         d = ImageDraw.Draw(img)
@@ -1923,8 +1924,8 @@ def rebound(alert):
     c, _ = colors(alert)
     poses = rebounder_frames(c, tuple(alert['team'].get('colors') or ()))
     hoop = hoop_layers(DUNK / 'rim0.png', True)[0]
-    RX, RY = 22, 4
-    lip = (RX + 1, RY + 15)  # the front of the ring, away from the backboard
+    RX, RY = RIM_AT
+    lip = (RX + 1, RY + hoop_layers(DUNK / 'rim0.png', True)[2])  # the front of the ring, away from the backboard
 
     def scene(img, pose=None, at=(0, 0), ball=None, shake=0):
         d = ImageDraw.Draw(img)
