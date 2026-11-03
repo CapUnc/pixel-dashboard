@@ -132,31 +132,19 @@ It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall a
 
 ## 8. Fantasy basketball "Tonight" list: mark players whose game is over
 
-**What Matt wants:** a small, clean marker on the Tonight list for a player whose game is finished, easy to see without taking much room.
+**What Matt wants:** points stay white while a player's game is on, then turn green or red once his game is final. Picked 2026-11-02 over a tick, a dimmed row and a live dot. It takes no extra room.
 
-**Today:** each row (`hoops_matchup` in `pixel/slides.py`) is one 6-px line, with the name on the left in teal (Matt) or coral (his opponent) and the points on the right in white. The row already carries its game's state (`pre`, `in` or `post`, from ESPN via `fetch_hoops`), so no new data is needed.
-
-**Options**, mocked up at LED size on 2026-11-02:
-
-| | Marker | Room it takes | Notes |
-|---|---|---|---|
-| A | Dim the whole finished row | none | too dim to read on the LEDs, and dim already means "not started" before tip-off |
-| **B** | **A small green tick (5 × 4 px) just left of the points** | 7 px, on finished rows only | clearest meaning; long names lose about 2 letters on those rows |
-| C | Finished points turn green | none | clean, but the meaning isn't obvious without being told |
-| D | A small red dot at the left of players still playing; finished rows have none | 4 px on every row | marks live players instead of finished ones |
-
-**Recommended: B, the tick.**
+**Today:** each row (`hoops_matchup` in `pixel/slides.py`) is one 6-px line, with the name on the left in teal (Matt) or coral (his opponent) and the points on the right in white, via `_hoops_value`. The row already carries its game's state (`pre`, `in` or `post`), tonight's points and tonight's projection, so no new data is needed.
 
 **Plan:**
 
-- **8a. The tick.**
-  - Draw a 5 × 4 px green tick (the same green as the beat arrows) 2 px left of the points on rows whose game is `post`.
-  - The name's room shrinks by 7 px on those rows only (`_fit`), so the tick never overlaps a name.
-  - Live and pre-game rows are unchanged.
-- **8b. Where it shows:** the live Tonight list, and the after-games Tonight list if one is showing. Not the pre-game list, which has no finished games.
+- **8a. Colour rule** in `_hoops_value`, for rows with points:
+  - **Game on (`in`):** white, as now.
+  - **Final (`post`):** **green** if he beat tonight's projection, **red** if he fell short. Use the existing `big_beat()` sign (above or below the projection), so it agrees with HOT and LOCK?.
+  - **Final, no projection or exactly on it:** stays white.
+  - **Unchanged:** the dim projection before tip-off and the red OUT.
+- **8b. Where it shows:** the live Tonight list, and the after-games list. The matchup screen's totals stay as they are.
 - **8c. Check it.**
-  - Make a contact sheet of the Tonight slide with sample data mixing finished and live players, including the longest names.
-  - Add a `check.py` test that a `post` row draws the tick and an `in` row doesn't.
-  - Watch it once in the console live view during a game night.
+  - Make a contact sheet with sample data mixing live players and finished players above and below projection (the 2026-11-02 mockup: EDWARDS 38 green, GOBERT 24 and GARLAND 12 red, live rows white).
+  - Add a `check.py` test for each case: `in` white, `post` above projection green, `post` below red, `post` with no projection white.
 - **8d. Fits with group 7** (scroll up, rest on the top). Both touch the Tonight slide, so they're best done together.
-
