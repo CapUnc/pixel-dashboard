@@ -175,3 +175,14 @@ Recording started just after A1, so A1 is in the log only (accepted, still pushe
    - **(b) Avoid it:** play the slides as URL GIFs too, so the Pixoo never leaves GIF mode. Bonus: scrolling text and lists move smoothly inside the GIF instead of 3–4 pushes a second.
    - **(c) Partly avoid it:** keep normal stills, but don't fall back to stills between back-to-back alerts.
 4. **Uploads (`SendHttpGif` animations) are retired for alerts.** That also retires `DEVICE_SPEED`, the frame-thinning step and the loading screen. The 0.6 factor was wrong anyway: it plays at exactly the speed given.
+
+### Overnight GIF-mode test (5a), first run, 2026-11-02 21:21
+
+**It stopped itself after 32 minutes,** so it never ran overnight. It was stopped by a Wi-Fi drop, not by GIF mode.
+
+- **Before the drop:** 674 of 674 pictures fetched, at up to 4 a second while text scrolled. Typically 0.10 s, 90th percentile 0.16 s, 99th 0.22 s, worst 0.53 s. No skips, no misses, no errors.
+- **The drop, at 21:53:26:** the Pixoo stopped accepting connections. Three commands in a row timed out after 5 s, and the two pictures in flight were never fetched. That made 5 "misses or errors in 10 minutes", which tripped the safety switch.
+- **Not GIF-specific:** the normal display hit the same outage at 21:53:49 ("pixoo push failed") and was back at 21:54:20, after 31 s. Similar drops show up on Oct 28 and Oct 31 with normal pictures.
+- **So far, GIF mode itself has never missed a picture.** The test now counts a drop like this as an outage, not a failure (`devtest.GifTest`), and needs a full night to answer the question.
+- **Also found:** the Pixoo reports the next picture id (one past the last picture). The once-a-minute id check had treated that as drift and "lined up" every minute. It's fixed; one ahead now counts as in step.
+

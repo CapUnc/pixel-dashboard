@@ -294,7 +294,9 @@ class GifTest:
     at the display's normal rate, so a night shows whether the Pixoo can stay in GIF mode for good (option (b)).
     Both sides are logged to data/gif_test.jsonl: each command, and each fetch the Pixoo makes. A picture never
     fetched while no later one was is a miss; one passed over because a newer one came first is a skip.
-    Turns itself off after 5 misses or errors in 10 minutes, after 3 failed health checks in a row, and at 9 AM."""
+    Turns itself off after 5 misses or errors in 10 minutes, after 3 failed health checks in a row, and at 9 AM.
+    A Wi-Fi drop (the Pixoo not answering at all, which hits normal pictures too) is counted as an outage, not a
+    failure: the first run, 2026-11-02, stopped on one after 674 of 674 pictures had been fetched."""
     LIMIT, WINDOW, MISS_AFTER, OFF_AT = 5, 600, 3.0, 9
 
     def __init__(self):
@@ -307,6 +309,7 @@ class GifTest:
         self.sent = self.fetched = self.skips = self.errors = self.health_fails = 0
         self.misses, self.recent_bad, self.latencies, self.gaps = [], [], [], []
         self.last_fetch = self.health_at = None
+        self.outages, self.outage_until = 0, 0.0  # the Pixoo off the network (not a GIF failure): not counted
         self.store = {}  # n -> GIF bytes (the last 200)
 
     def start(self, path):
@@ -348,7 +351,10 @@ class GifTest:
         took = round(time.monotonic() - t, 3)
         self.sent += 1
         self.pending[n] = time.time()
-        if err not in (0, None):
+        if isinstance(err, str):  # couldn't reach it at all: a Wi-Fi drop, which hits normal pictures too
+            self.outages += 1
+            self.outage_until = time.time() + 60
+        elif err not in (0, None):
             self.errors += 1
             self.recent_bad.append(time.time())
         self._write({'event': 'sent', 'n': n, 'request_s': took, 'error': err if err else None})
@@ -378,6 +384,8 @@ class GifTest:
         for n, sent in list(self.pending.items()):
             if now - sent > self.MISS_AFTER and self.newest < n:
                 del self.pending[n]
+                if now < self.outage_until:  # lost to an outage, not to GIF mode
+                    continue
                 self.misses.append(n)
                 self.recent_bad.append(now)
                 self._write({'event': 'miss', 'n': n})
@@ -404,7 +412,7 @@ class GifTest:
         return {'on': self.on, 'reason': self.reason, 'started': self.started and time.strftime('%H:%M', time.localtime(self.started)),
                 'hours': round(((self.ended or time.time()) - self.started) / 3600, 2) if self.started else 0,
                 'sent': self.sent, 'fetched': self.fetched, 'skipped': self.skips, 'misses': len(self.misses),
-                'errors': self.errors, 'fetch_s_p50': pct(.5), 'fetch_s_p90': pct(.9), 'fetch_s_p99': pct(.99),
+                'errors': self.errors, 'outages': self.outages, 'fetch_s_p50': pct(.5), 'fetch_s_p90': pct(.9), 'fetch_s_p99': pct(.99),
                 'fetch_s_max': round(lat[-1], 3) if lat else None, 'longest_gap_s': round(max(self.gaps), 1) if self.gaps else None}
 
 
