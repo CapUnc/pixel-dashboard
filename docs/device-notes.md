@@ -116,3 +116,62 @@ To check before relying on it (a second filmed batch):
 - **E9, limits:** the largest GIF it plays (60, 120 and 240 frames; file size), the time to start, and whether a large one shows a loading screen.
 - **E10, timing:** frame durations of 40 and 60 ms (is 20 frames a second possible?), and whether long holds (3–4 s) are kept.
 - **E11, back to normal:** after a URL GIF, do normal stills and uploaded animations behave as before (ids, flashes)?
+
+### Filmed batch 2, 2026-11-02 20:55 (IMG_9607, 120 fps, 93.8 s): GIFs from a web address
+
+Recording started just after A1, so A1 is in the log only (accepted, still pushed in 0.45 s).
+
+**E8 Hand-back after a URL GIF: reliable.**
+
+| Part | What happened |
+|---|---|
+| A2, a plain still at 0.95 s | Taken at once as frame 9 was wrapping to 0 (4.05 s), and it stayed |
+| A3, a plain still after 3.5 s of loops | Taken at once (12.32 s), and it stayed |
+| B, ResetHttpGifId then a still | Taken at once |
+| C, a GIF written to play once (no loop block) | **Looped anyway.** The Pixoo ignores the GIF's loop count |
+| D, a one-frame URL GIF as the hand-back | Switched instantly, mid-loop at frame 4, **with no flash** |
+| D, then a normal still with no reset | Taken at once |
+
+- **The difference from uploads:** after an uploaded animation a still sometimes only flashed (batch 1, E3). After a URL GIF, every still took, at every timing tried.
+
+**The HOT flash.**
+
+- **What it is:** every time a URL GIF starts while normal pictures are showing, the Pixoo shows its own red "HOT" heart on blue for 25–75 ms (one to four screen updates) before frame 0. It happened on all 10 such starts.
+- **No flash from GIF to GIF:** going from one URL GIF straight to another (D to D2) had none.
+- **No flash from GIF to still:** going from a URL GIF back to a still had none either.
+- **So** it only comes from switching *into* URL-GIF playing from normal pictures.
+
+**E9 Size: 60, 120 and 240 frames all play fully, at the timing given, with no loading screen.**
+
+- **Start delay** (from the command to frame 0; the previous picture stays up meanwhile):
+
+  | GIF | Delay |
+  |---|---|
+  | 10 frames, 2 KB | about 0.1–0.2 s |
+  | 120 frames, 22 KB | about 0.4 s |
+  | 240 frames, 45 KB | about 1.1 s |
+
+- **Frames of 50 ms:** shown alternately 42 and 58 ms apart (the panel's update ticks), averaging exactly 50 ms. 20 frames a second works.
+
+**E10 Frame timing.**
+
+- **Fast frames:** 40 ms and 60 ms frames are kept on average. Frames 0–19 took 1.0 s, as written.
+- **Long holds:** a 3000 ms frame was shown for **about 1 s** (992 and 983 ms, both loops), so the Pixoo caps a frame at about 1 s. Longer holds need the frame repeated, which is cheap.
+
+**E11 Back to normal after a URL GIF:** stills after a reset, then an uploaded 8-frame animation (its brief loading screen), then a still that replaced it in its first loop. All as before.
+
+## Conclusions for the alert design
+
+1. **Alerts become one GIF served by the Mac** (`Device/PlayTFGif`, FileType 2).
+   - **Start:** within about 0.2 s for a typical alert (40–100 frames is 10–25 KB), with no loading screen.
+   - **Timing:** frames of 40 ms to 1 s, longer holds by repeating a frame.
+   - **Size:** up to 240 frames checked. Nothing gets cut out to fit.
+2. **Hand-back:** the Pixoo loops every GIF, so we end it ourselves.
+   - Each GIF's length is known exactly, because timing is kept.
+   - A plain still sent as the final card frame ends takes over reliably.
+   - The engine's hold on the last frame (`TEXT_HOLD`) becomes part of the GIF.
+3. **The HOT flash: a decision for Matt.**
+   - **(a) Accept it:** about a 50 ms red blink as each alert starts.
+   - **(b) Avoid it:** play the slides as URL GIFs too, so the Pixoo never leaves GIF mode. Bonus: scrolling text and lists move smoothly inside the GIF instead of 3–4 pushes a second.
+   - **(c) Partly avoid it:** keep normal stills, but don't fall back to stills between back-to-back alerts.
+4. **Uploads (`SendHttpGif` animations) are retired for alerts.** That also retires `DEVICE_SPEED`, the frame-thinning step and the loading screen. The 0.6 factor was wrong anyway: it plays at exactly the speed given.
