@@ -830,11 +830,6 @@ def _page(ctx, n_pages):
     return min(n_pages - 1, int(getattr(ctx, 'elapsed', 0) // per))
 
 
-def _decided(me):
-    """The win chance has hit 100% one way or the other."""
-    return round(me['win'] * 100) in (0, 100)
-
-
 def _league_title(lg):
     name = lg['name'].upper()
     return name if text_width(name) <= W else short_name(lg['name'], W)
@@ -896,17 +891,18 @@ def _matchup_preview(lg, me, opp):
 
 def fantasy_matchup(i, live):
     """Matt's matchup in one league: both scores, projected finals, players left, win chance.
-    The live copy joins the live share while NFL games are on, decided or not; after they end, a decided matchup
-    (win chance at 100% either way) becomes a result screen in the normal rotation."""
+    The live copy joins the live share while NFL games are on. Once the matchup is over (neither side has a starter
+    left, held over two polls: fantasy.settled_over) it leaves the live share and the result screen joins the
+    normal rotation, even while other games are on."""
     def slide(ctx):
         data, lg = _league(ctx, i)
         if not lg or not lg['mine']:
             return None
         me, opp = lg['mine']
+        if lg.get('over'):
+            return None if live else fantasy_result(ctx, lg, me, opp)
         if data['nfl_live'] != live:
             return None
-        if not live and _decided(me) and data['week_started']:
-            return fantasy_result(ctx, lg, me, opp)
         if not live and not data['week_started']:
             return _matchup_preview(lg, me, opp)
         name_y, nick_y, pts_y, proj_y, left_y, win_y, bar_y = 1, 9, 18, 32, 40, 48, 56
@@ -924,7 +920,7 @@ def fantasy_matchup(i, live):
         draw_text(img, (0, left_y), str(me['left']), TEAL)
         draw_centered(img, left_y, 'TO PLAY', GRAY)
         draw_right(img, W - 1, left_y, str(opp['left']), CORAL)
-        pct = round(me['win'] * 100)
+        pct = min(99, max(1, round(me['win'] * 100)))  # 100% only means over, and then this screen isn't shown
         draw_text(img, (0, win_y), f'{pct}%', TEAL)
         draw_centered(img, win_y, 'WIN', GRAY)
         draw_right(img, W - 1, win_y, f'{100 - pct}%', CORAL)
@@ -940,9 +936,11 @@ def fantasy_matchup(i, live):
 ROW = 6
 
 
-def list_slide(ctx, title, subtitle, rows):
+def list_slide(ctx, title, subtitle, rows, up=False):
     """A pinned two-line header (league name, then what the list is) over a list that scrolls down one row a
-    second after a 3-second pause, then holds at the bottom. rows: [(height, draw(img, y))]."""
+    second after a 3-second pause, then holds at the bottom. up: start at the bottom instead, scroll up after a
+    1-second pause and rest on the top from halfway through (for ranked lists: the eye lands on the leaders).
+    rows: [(height, draw(img, y))]."""
     img = new()
     draw_centered(img, 0, title, GRAY)
     if callable(subtitle):
@@ -958,7 +956,10 @@ def list_slide(ctx, title, subtitle, rows):
         y += h
     extra = -(-(total - (FULL_H - top)) // ROW) * ROW  # whole rows, so the top row is never cut
     offset = 0
-    if extra > 0:
+    if extra > 0 and up:
+        speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] / 2 - 1))  # at the top by halfway
+        offset = extra - min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 1) * speed) // ROW * ROW)
+    elif extra > 0:
         speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
         offset = min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 3) * speed) // ROW * ROW)
     img.paste(sheet.crop((0, offset, W, offset + FULL_H - top)), (0, top))
@@ -1061,12 +1062,14 @@ def _hoops(ctx, i):
 
 
 def _hoops_value(r):
-    """What a player row shows: OUT before the game, the projection (dim) before tip-off, then points."""
+    """What a player row shows: OUT before the game, the projection (dim) before tip-off, then points: white while
+    his game is on, and once it's final green if he beat tonight's projection, red if he fell short."""
     if r['out'] and r['state'] == 'pre':
         return 'OUT', RED
     if r['pts'] is None:
         return f"{r['proj']:.0f}", DIM
-    return f"{r['pts']:.0f}", None
+    beat = big_beat(r, 1.0) if r['state'] == 'post' else 0  # only the sign matters here
+    return f"{r['pts']:.0f}", GREEN if beat > 0 else RED if beat < 0 else None
 
 
 def hoops_matchup(i):
@@ -1092,7 +1095,7 @@ def hoops_matchup(i):
                 draw_right(img, W - 1, y, value, color or WHITE)
                 draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c if played else tuple(v // 2 + 40 for v in c))
             rows.append((ROW, draw))
-        return list_slide(ctx, 'TONIGHT', totals, rows)
+        return list_slide(ctx, 'TONIGHT', totals, rows, up=True)
     return slide
 
 

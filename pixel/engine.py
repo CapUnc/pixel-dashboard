@@ -488,7 +488,7 @@ class Engine:
         from 49% or less to 51% or more, or back. In between counts as no change, so a coin flip can't flicker."""
         data = self.feeds['fantasy'].data if 'fantasy' in self.feeds else None
         for lg in (data or {}).get('leagues', []):
-            if not lg.get('mine'):
+            if not lg.get('mine') or lg.get('over'):  # over: no more lead changes
                 continue
             me, opp = lg['mine']
             win = me['win']

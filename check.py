@@ -1,7 +1,7 @@
 """Self-check: uv run python check.py"""
 from datetime import date, datetime, timedelta
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -180,16 +180,33 @@ for name, (fn, _) in SLIDES.items():
     border = [img.getpixel((x, y)) for x in range(64) for y in range(64) if min(x, y, 63 - x, 63 - y) < 2]
     assert all(p == (0, 0, 0) for p in border), name
 
-# A decided fantasy matchup stays in the live share while NFL games are on; the result shows once they end
+# Fantasy football: a matchup is over once neither side has a starter left, held over two polls either way;
+# over, it leaves the live share and the result shows in the rotation even while NFL games are on
 import copy
+from pixel.fantasy import settled_over
+_k = ('test', 9)
+assert [settled_over(_k, x) for x in (True, True, False, True, False, False)] == [False, True, True, True, True, False]
 decided = copy.deepcopy(fantasy_sample)
 me, opp = decided['leagues'][0]['mine']
-me['win'], opp['win'] = 1.0, 0.0
+me['win'], opp['win'] = 0.996, 0.004  # a big lead with players left: still live (it shows 99%, not 100%)
 ctx.feeds['fantasy'] = SimpleNamespace(data=decided)
 assert SLIDES['fantasy0_live'][0](ctx) and not SLIDES['fantasy0'][0](ctx)
+decided['leagues'][0]['over'] = True  # nobody left on either side, two polls running
+assert not SLIDES['fantasy0_live'][0](ctx) and SLIDES['fantasy0'][0](ctx)  # games still on: result anyway
 decided['nfl_live'] = False
 assert not SLIDES['fantasy0_live'][0](ctx) and SLIDES['fantasy0'][0](ctx)
 ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
+
+# Tonight (fantasy basketball): points white while playing, green or red when final against tonight's projection
+from pixel.slides import _hoops_value, list_slide, ROW, GREEN as _G, RED as _R
+_hv = lambda **k: _hoops_value(dict({'out': False, 'state': 'post', 'pts': 30.0, 'proj': 25.0, 'played': 1.0}, **k))[1]
+assert (_hv(), _hv(pts=20.0), _hv(state='in', played=0.5), _hv(proj=0.0)) == (_G, _R, None, None)
+# ...and the list starts at the bottom, scrolls up, and rests on the top from halfway through
+_cols = [(10 * i + 20, 0, 0) for i in range(20)]
+_rows = [(ROW, lambda img, y, c=c: ImageDraw.Draw(img).rectangle([0, y, 5, y + ROW - 1], fill=c)) for c in _cols]
+_lc = lambda t: list_slide(SimpleNamespace(settings={'seconds_per_slide': 30}, elapsed=t), 'T', 'S', _rows, up=True)
+_first = lambda t: _lc(t).getpixel((2, 13))  # the colour of the top visible row
+assert _first(0) == _cols[20 - 7] and _first(16) == _first(29) == _cols[0], (_first(0), _first(16))
 
 # Win chance: newest play by sequence (ESPN's list can be out of order), dropped when the feed lags the scoreboard
 from pixel.games import current_win_prob

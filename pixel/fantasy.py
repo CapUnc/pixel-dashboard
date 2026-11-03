@@ -245,6 +245,24 @@ def find_leagues(username):
 
 # ---------- The feed ----------
 
+SETTLE = 2  # polls in a row that must agree before a matchup switches between live and over
+_settled = {}  # (league id, week) -> {'over': bool, 'streak': int}
+
+
+def settled_over(key, raw):
+    """A matchup is over once neither side has a starter left to play (so the win chance is exactly 0 or 1, not a
+    big lead rounded to 100%). Held steady: switching either way takes SETTLE polls in a row that agree, so one
+    glitchy poll (a finished game briefly listed as live, a Sleeper hiccup) can't flip it."""
+    s = _settled.setdefault(key, {'over': False, 'streak': 0})
+    if raw == s['over']:
+        s['streak'] = 0
+    else:
+        s['streak'] += 1
+        if s['streak'] >= SETTLE:
+            s['over'], s['streak'] = raw, 0
+    return s['over']
+
+
 def fetch_fantasy(settings):
     fs = settings['fantasy']
     leagues = [lg for lg in fs.get('leagues', []) if lg['sport'] == 'nfl' and lg.get('roster')]
@@ -308,10 +326,10 @@ def fetch_fantasy(settings):
         if week > 1:
             last = recap(league, _get(f'{SLEEPER}/league/{lid}/matchups/{week - 1}') or [], me, people,
                          set(my_roster.get('reserve') or []) | set(my_roster.get('taxi') or []))
+        mine = next(((a, b) if a['roster'] == me else (b, a) for a, b in pairs if me in (a['roster'], b['roster'])), None)
+        over = bool(mine) and out['week_started'] and settled_over((lid, week), mine[0]['left'] == 0 == mine[1]['left'])
         out['leagues'].append({
-            'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'pairs': pairs,
-            'mine': next(((a, b) if a['roster'] == me else (b, a) for a, b in pairs if me in (a['roster'], b['roster'])),
-                         None),
+            'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'pairs': pairs, 'mine': mine, 'over': over,
             'standings': standings, 'playoff_teams': league['settings'].get('playoff_teams', 0),
             'warnings': warnings, 'recap': last})
     return out

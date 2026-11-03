@@ -2,10 +2,9 @@
 
 Each group can be picked up on its own ("do 2b", "do 6"). Every new feature request is researched first and added here as a plan, then built when Matt says "do N".
 
-- **Done:** 1 (board freezes) and 3 (basketball lineup warnings).
+- **Done:** 1 (board freezes), 3 (basketball lineup warnings), and 6, 7 and 8 (fantasy fixes).
 - **In progress:** 5, the alert redesign. Both rounds of device tests are done, and the plan is being revised around GIFs played from the Mac.
 - **Builds on 5:** 2 (colours) and 4 (shootout art).
-- **Any time:** 6, 7 and 8, small fantasy fixes that don't depend on the animation work.
 
 ## 1. The board freezes while the console keeps going (done 2026-11-02)
 
@@ -107,74 +106,18 @@ It will work. The image is about 64 × 32 LED pixels, the skater about 21 tall a
   - **Clean:** (b) is safe to build as its own project.
   - **Misses or stalls:** keep (c).
 
-## 6. Fantasy football: a decided matchup leaves the live view
+## 6. Fantasy football: a decided matchup leaves the live view (done 2026-11-02)
 
-**What Matt wants:** once a matchup is decided (shown as 100% to win), it's over. Drop the live view and show the result screen in the normal rotation, even while other NFL games are still on.
+**The rule:** a matchup is over when neither side has a starter left to play, held over 2 polls either way (`fantasy.settled_over`).
 
-**Today** (`fantasy_matchup` in `pixel/slides.py`), the live copy stays in the live share while any NFL game is on, decided or not. The result screen only appears once every game has ended.
+- **Once over:** it leaves the live share, and the WON or LOST result screen joins the rotation, even while other NFL games are on. No more lead-change alerts.
+- **While anyone has players left:** the live view shows at most 99%.
+- **Checked live** on Monday night: Packers Suck and Empire were over on the second poll and showed WON.
 
-- **Why it's like that:** a Nov 1 change (`8feedeb`). `_decided()` rounds the win chance, so a big lead at 99.6% counted as "decided" while players were still to play, and Empire dropped out of the live share all Sunday.
-- **The real fault was the definition, not the idea.** Checked 2026-11-02 at 4:40 PM: both leagues have zero starters left on either side (Packers Suck 168.1–109.6, Empire 149.5–56.3, win chance exactly 100%). But Monday night's CHI @ SEA is on, so both still show the live view.
+## 7. Fantasy basketball "Tonight" list scrolls up (done 2026-11-02)
 
-**Plan:**
+**How it scrolls** (`list_slide(..., up=True)`): it starts on the bottom of the list, scrolls up after 1 s and rests on the leaders from halfway through the slide's time. Other lists still scroll down.
 
-- **6a. Define "decided" by players left, not by rounding.**
-  - A matchup is over when neither side has a starter still to play: `me['left'] == 0 and opp['left'] == 0`, where `left` counts starters whose game is pre or in progress.
-  - That's exact, so the win chance is then truly 0 or 1. A big lead with players left is not over, however lopsided.
-  - This is Matt's case this week: nobody in either matchup plays Monday, so both are over once the last Sunday game ends.
-- **6b. Never show 100% unless it's over.** On the live view, cap the displayed chance at 99% (and 1%) while anyone has players left. Then "100%" on screen always means over, matching how Matt reads it.
-- **6c. Steady against glitches.**
-  - The decision comes from players left, so a win chance wobbling from 100 to 99 can't flip it.
-  - To guard against a feed blip (ESPN briefly listing a finished game as live, a Sleeper hiccup), the over/live switch needs the same answer on 2 polls in a row (about 2 minutes at the live poll rate) before it changes, either way.
-  - If something genuinely reopens the matchup, such as a stat correction mid-game or a postponed game, it goes back to the live view after those 2 polls.
-  - The memory is kept per league and per week in the fantasy feed (like `fantasy_sides` in the engine). It resets each week.
-- **6d. What shows where once it's over:**
-  - **Live copy (`fantasy{i}_live`):** returns nothing, so the live share goes to games that are still live.
-  - **Rotation copy (`fantasy{i}`):** shows `fantasy_result` (WON or LOST, the score, the top scorer) in the normal rotation, even while NFL games are on.
-  - **Lead-change alerts:** none for an over matchup.
-- **6e. Tests in `check.py`:**
-  - a big lead at 99.6% with players left stays live and displays 99%
-  - both sides with zero left is over on the second poll (not the first) and shows the result screen while `nfl_live` is True
-  - a blip of one poll with players left doesn't flip it back
-  - two polls with players left do
-- **6f. Check against the live data** the same day: both of Matt's leagues should move to the result screen. Add a `docs/spec-changes.md` row that replaces the Nov 1 rule.
+## 8. Fantasy basketball "Tonight" points show finished games (done 2026-11-02)
 
-## 7. Fantasy basketball "Tonight" list: start at the bottom, scroll up, rest on the top
-
-**What Matt wants:** the list should start from the bottom, scroll up, and pause at the top, so the eye lands on who's leading, instead of showing the top briefly then scrolling away.
-
-**Today:** `list_slide` (`pixel/slides.py`) pins the header and shows the top of the list for 3 s, then scrolls down one row at a time. Its speed is set so the scroll reaches the bottom by the end of the slide's time, where it holds. The Tonight list (`hoops_matchup`) is sorted most points first, so the leaders get the least time on screen.
-
-**Plan:**
-
-- **7a. An upward option for `list_slide`.**
-  - Start showing the bottom of the list for a 1 s pause, then scroll up one row (6 px) at a time.
-  - Pace it to reach the top by about halfway through the slide's time (at least one row a second), then hold on the top for the rest.
-  - With the default 30 s slides and a list two screens long, that's about 13 s of scrolling and over 15 s resting on the leaders.
-  - Rows move by whole rows, as now, so no row is ever cut in half at the top.
-- **7b. Use it for Tonight** (`hoops_matchup`, live and pre-game) only. Grocery, This week and standings keep scrolling down.
-  - Standings are ranked too, top first, so the same treatment could suit them. That's Matt's call; the default leaves them as they are.
-- **7c. Lists that fit on one screen don't move**, as now.
-- **7d. Check it.**
-  - Render the Tonight slide at elapsed 0, 1, 5, 10, 15 and 25 s as a contact sheet: bottom first, top by halfway, top held.
-  - Add a `check.py` test that the scroll is at the bottom at 0 s and at the top from halfway on.
-  - Then watch it once in the console live view.
-
-## 8. Fantasy basketball "Tonight" list: mark players whose game is over
-
-**What Matt wants:** points stay white while a player's game is on, then turn green or red once his game is final. Picked 2026-11-02 over a tick, a dimmed row and a live dot. It takes no extra room.
-
-**Today:** each row (`hoops_matchup` in `pixel/slides.py`) is one 6-px line, with the name on the left in teal (Matt) or coral (his opponent) and the points on the right in white, via `_hoops_value`. The row already carries its game's state (`pre`, `in` or `post`), tonight's points and tonight's projection, so no new data is needed.
-
-**Plan:**
-
-- **8a. Colour rule** in `_hoops_value`, for rows with points:
-  - **Game on (`in`):** white, as now.
-  - **Final (`post`):** **green** if he beat tonight's projection, **red** if he fell short. Use the existing `big_beat()` sign (above or below the projection), so it agrees with HOT and LOCK?.
-  - **Final, no projection or exactly on it:** stays white.
-  - **Unchanged:** the dim projection before tip-off and the red OUT.
-- **8b. Where it shows:** the live Tonight list, and the after-games list. The matchup screen's totals stay as they are.
-- **8c. Check it.**
-  - Make a contact sheet with sample data mixing live players and finished players above and below projection (the 2026-11-02 mockup: EDWARDS 38 green, GOBERT 24 and GARLAND 12 red, live rows white).
-  - Add a `check.py` test for each case: `in` white, `post` above projection green, `post` below red, `post` with no projection white.
-- **8d. Fits with group 7** (scroll up, rest on the top). Both touch the Tonight slide, so they're best done together.
+**The rule:** points stay white while a player's game is on. Once it's final they're green if he beat tonight's projection and red if he fell short (the sign of `big_beat`, so it matches HOT and LOCK?).
