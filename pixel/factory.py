@@ -134,6 +134,12 @@ ASSET_LIST = [
                                              'clear_night', 'partly_cloudy_night'], 'weather'),
     _set('33', 'Weather set B', (16, 16), ['light_rain', 'heavy_rain', 'thunderstorm', 'light_snow', 'heavy_snow',
                                              'sleet', 'very_hot', 'very_cold'], 'weather'),
+    _anim('hk_goalie_front', 'Hockey goalie, front view (head-on goal)', (26, 28),
+          ['crouched in the ready stance facing the viewer, glove and blocker up'], 'hockey/goalie_front', team=True,
+          notes='Ice hockey goaltender seen straight on, as a shooter sees him: white goalie mask with a dark cage over '
+          'the face, big chest protector and jersey in the main team colour, wide leg pads and blocker in the second '
+          'team colour, catching glove up on his left, stick blade flat on the ice in front of his skates. Knees bent, '
+          'pads together, filling the bottom of the frame. Replaces the hand-drawn goalie Matt did not like (2026-11-02).'),
 ]
 # ponytail: the rest of the spec's 62 assets get added here as each animation is built; same two helpers
 

@@ -840,8 +840,9 @@ def hockey_goal(alert, with_goalie=True):
         x0, x1, y0, y1 = 14, 49, 19, 45  # the net
         hit = t > 0.62
         for x in range(x0 + 2, x1 - 1, 2):
-            for y in range(y0 + 2, y1, 2):
-                d.point((x + (hit and y < 30 and x > 38), y), MESH)  # mesh; bulges where the puck went in
+            for y in range(y0 + 2, y1, 2):  # mesh; bulges where the puck went in (top corner, or low for a slider)
+                bulge = hit and ((y < 30 and x > 38) if with_goalie else (y > 36 and 26 < x < 38))
+                d.point((x, y - 1) if bulge and not with_goalie else (x + bulge, y), MESH)
         d.rectangle([x0, y0, x0 + 1, y1], fill=NET_RED)
         d.rectangle([x1 - 1, y0, x1, y1], fill=NET_RED)
         d.rectangle([x0, y0, x1, y0 + 1], fill=NET_RED)
@@ -853,35 +854,80 @@ def hockey_goal(alert, with_goalie=True):
             if 0.45 < t < 0.75:  # the glove goes up, a moment too late
                 d.rectangle([40, 27, 44, 31], fill=WHITE, outline=INK)
         u = min(1, t / 0.62)
-        px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
+        if with_goalie:  # a shot: up over the glove into the top corner
+            px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
+            rest = (43, 21, 45, 23)
+        else:  # empty net: slid along the ice, straight back over the goal line into the bottom of the net
+            px, py, r = 32, 60 - 18 * u, 3 - u
+            rest = (31, 41, 33, 42)
         if not hit:
             d.ellipse([px - r, py - r / 2, px + r, py + r / 2], fill=PUCK)
         else:
-            d.rectangle([43, 21, 45, 23], fill=PUCK)  # in the top corner
+            d.rectangle(rest, fill=PUCK)
     lines = [alert['sub'], tag, alert.get('player', '')]
     # hold on the beaten goalie, head down, puck in the net, the light still flashing
     freeze = beat(shot, 20, flash=True) if with_goalie else beat(shot, flash=True)
     return seg(shot, 32) + freeze + banner(dict(alert, label='GOAL!'), c, lines)
 
 
+PB_BOARD, PB_RAIL, PB_BOX, PB_GLASS = (196, 200, 210), (95, 100, 115), (18, 24, 38), (120, 170, 205)
+PB_ADS = [(4, 10, (200, 40, 40)), (18, 9, (40, 90, 200)), (51, 9, (230, 170, 30))]  # x, width, colour
+
+
 def penalty(alert):
-    """He skates to the penalty box, head down, and the door shuts; the clock starts."""
+    """The penalty box from the ice: the door swings open, he skates over and steps up in, sits, the door shuts and the
+    clock starts."""
     c, _ = colors(alert)
     minutes = alert.get('minutes') or 2
 
+    top, bottom, ice = 29, 40, 42  # the boards (white, yellow kick plate), then the ice
+    dl, dr = 34, 47  # the door: a panel of the boards, hinged on its left edge, swinging out onto the ice
+
+    def boards(d, x0, x1):
+        d.rectangle([x0, top, x1, bottom], fill=PB_BOARD)
+        for ax, aw, ac in PB_ADS:  # ads on the boards, like a real rink: they also set the boards apart from the ice
+            if x0 <= ax and ax + aw <= x1:
+                d.rectangle([ax, top + 3, ax + aw, bottom - 3], fill=ac)
+        d.line([(x0, top), (x1, top)], fill=PB_RAIL)  # the top rail
+        d.line([(x0, bottom + 1), (x1, bottom + 1)], fill=YELLOW)  # kick plate
+
     def skate(img, t):
+        """From the ice, like a broadcast: the boards with the glass above, the box behind them. The attendant
+        swings the door open, he skates over and steps up through it, sits behind the boards, the door shuts and
+        the clock on the glass starts."""
         d = ImageDraw.Draw(img)
-        rink_back(d, 38, 20, boards=10)
-        d.rectangle([36, 12, 61, 37], outline=(150, 200, 230))  # the box: glass, a bench, the door
-        d.rectangle([37, 13, 60, 36], fill=(20, 26, 40))
-        d.rectangle([38, 30, 59, 32], fill=(120, 80, 45))
-        sx = LO - 14 + 52 * ease(min(1, t / 0.6))  # all the way into the box
-        sy = 40 - 18 * max(0, (t - 0.6) / 0.25) if t < 0.85 else 22  # in through the door
-        art(d, sx, sy - 2, HK_SKATER + HK_STRIDE[int(t * 12) % 2 if t < 0.6 else 1], c)
-        if t > 0.85:  # door shut, clock running
-            d.line([(36, 22), (36, 37)], fill=(150, 200, 230))
-            secs = minutes * 60 - int((t - 0.85) * 20)
-            draw_text(img, (40, 15), f'{secs // 60}:{secs % 60:02d}', RED)
+        rink_back(d, ice, 10)
+        d.rectangle([LO, ice, HI, HI], fill=RINK_ICE)
+        d.rectangle([28, 8, HI, top - 1], fill=PB_BOX)  # inside the box, seen through the glass
+        for x in range(28, HI + 1, 11):  # glass panes and their frames
+            d.line([(x, 8), (x, top - 1)], fill=PB_GLASS)
+        d.line([(28, 8), (HI, 8)], fill=PB_GLASS)
+        door = min(1.0, t / 0.15) if t < 0.72 else max(0.0, 1 - (t - 0.72) / 0.12)  # how far open (0..1)
+        sx = LO - 14 + (dl - 2 - LO + 14) * ease(min(1, t / 0.45))  # skates over to the door
+        up = min(1.0, max(0.0, (t - 0.45) / 0.2))  # steps up and in: further away, so higher on the screen
+        sit = min(1.0, max(0.0, (t - 0.65) / 0.1))
+        sy = 40 - 20 * up + 1 * sit  # seated: head and shoulders show above the boards
+        legs = HK_STRIDE[int(t * 12) % 2 if t < 0.45 else 1]
+        inside = up > 0.5
+        if inside:  # behind the boards: drawn first, the boards then cover his legs (and the ice below them)
+            art(d, sx, sy, HK_SKATER + legs, c)
+            d.rectangle([LO, ice, HI, HI], fill=RINK_ICE)
+        boards(d, LO, dl - 1)
+        boards(d, dr + 1, HI)
+        if door < 1:  # the closed part of the doorway
+            boards(d, dl, dr)
+        if door > 0:  # open: the dark doorway, and the door swung toward us on its hinge
+            d.rectangle([dl, top, dr, bottom + 1], fill=PB_BOX)
+            w = round((dr - dl) * math.cos(door * math.pi * 0.42))
+            out = round(4 * math.sin(door * math.pi * 0.42))  # nearer to us, so it reaches lower
+            d.polygon([(dl, top), (dl + w, top + out // 2), (dl + w, bottom + 1 + out), (dl, bottom + 1)],
+                      fill=PB_BOARD, outline=PB_RAIL)
+        if not inside:
+            art(d, sx, sy, HK_SKATER + legs, c)
+        if t > 0.84:  # door shut, the clock on the glass running
+            secs = minutes * 60 - int((t - 0.84) * 20)
+            d.rectangle([47, 10, 61, 17], fill=(0, 0, 0))
+            draw_text(img, (48, 11), f'{secs // 60}:{secs % 60:02d}', RED)
 
     def show(img, t):
         band(img, 6, 16, c, 'PENALTY', max_scale=1)
@@ -889,7 +935,7 @@ def penalty(alert):
         small(img, 32, alert.get('sub', ''), WHITE)
         small(img, 41, f'{minutes}:00', YELLOW)
         small(img, 50, alert.get('sub2', ''), YELLOW)
-    return seg(skate, 34) + beat(skate) + seg(show)
+    return seg(skate, 40) + beat(skate) + seg(show)
 
 
 def penalty_shot(alert, scored):
