@@ -303,7 +303,7 @@ class Output:
             elif intro and intro[0] != self.intro_key and not devtest.GIF_TEST.on \
                     and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
-                    self._push_intro(*intro[:3])
+                    self._push_intro(*intro)
             elif time.monotonic() < self.intro_until:
                 pass  # the intro is playing: its last frame is the still
             elif intro and intro[3:] and raw != self.last_bytes and not devtest.GIF_TEST.on \

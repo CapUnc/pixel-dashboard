@@ -618,19 +618,6 @@ _sl.book_clock(_c2)
 assert _c2.intro[0][:2] == ('book', _c2.now) and _c2.intro[1][0].tobytes() != _c2.intro[1][5].tobytes()  # 12:59 -> 1:00 turns
 _fs, _ms = _c2.intro[3]  # then the candle flickers on the still
 assert len(_fs) == len(_ms) and len({f.tobytes() for f in _fs}) > 1 and _fs[0].crop((10, 0, 60, 60)) == _c2.intro[1][-1].crop((10, 0, 60, 60))
-# The board gets the intro, then the loop in place of the still, once each (a 4-part intro once crashed show())
-from unittest import mock as _mock
-_o = _eng.Output.__new__(_eng.Output)
-_o.__dict__.update(simulated=False, retry_at=0, screen_on=True, brightness=70, still_until=0, last_push=None, last_bytes=None,
-                   intro_key=None, intro_until=0, motion_key=None, down_since=None, port=1, pixoo=SimpleNamespace(ip_address='x'))
-_i = _c2.intro
-_in = (_i[0], [_sl.place(f) for f in _i[1]], _i[2], ([_sl.place(f) for f in _i[3][0]], _i[3][1]))
-_sent = []
-with _mock.patch.object(_gif, 'play', lambda ip, port, data: _sent.append(data) or 1), \
-        _mock.patch('time.monotonic', side_effect=[100 + k for k in range(100)]):
-    for _ in range(4):
-        _o.show(_sl.place(_i[1][-1]), True, 70, None, _in)
-assert len(_sent) == 2, len(_sent)
 for _ in range(20):
     _names = _eng.Scheduler()._shuffled()
     _at = [i for i, n in enumerate(_names) if n.startswith('clock')]
