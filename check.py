@@ -656,14 +656,20 @@ _web.serve(SimpleNamespace(), 18064)
 assert _url.urlopen('http://127.0.0.1:18064/alert.gif?n=999', timeout=5).read() == b'GIF89a-test'
 
 # Clock faces (to do 19): each its own slide, an intro that ends on the still, clocks spaced through the pass
-_c = SimpleNamespace(now=datetime(2026, 11, 3, 12, 59, tzinfo=TZ), intro=None, slot=3)
+_c = SimpleNamespace(now=datetime(2026, 11, 3, 12, 59, tzinfo=TZ), intro=None, slot=3, elapsed=5,
+                     settings={'seconds_per_slide': 30})
 from pixel import engine as _eng, slides as _sl
+_empty = _sl.disc_clock(_c)
+assert _c.intro is None  # the disc waits for the slide's halfway point, over an empty basket
+_c.elapsed = 15
 for _fn in (_sl.disc_clock, _sl.flip_clock, _sl.book_clock):
     _still = _fn(_c)
     assert _c.intro[1][-1].tobytes() == _still.tobytes() and _c.intro[1][0].tobytes() != _still.tobytes(), _fn
     assert not any(_local_tables(_gif.make(_c.intro[1], [_c.intro[2]] * len(_c.intro[1])))), _fn  # one palette
 assert _c.intro[0][-1] == 3  # once per showing
-_c2 = SimpleNamespace(now=datetime(2026, 11, 3, 13, 0, tzinfo=TZ), intro=None, slot=3)
+assert _empty.tobytes() == _sl.disc_frames('12:59', 'PM')[0].tobytes()
+_c2 = SimpleNamespace(now=datetime(2026, 11, 3, 13, 0, tzinfo=TZ), intro=None, slot=3, elapsed=15,
+                      settings={'seconds_per_slide': 30})
 _sl.flip_clock(_c2)
 assert _c2.intro[0] != _c.intro[0]  # a new minute flips again
 _sl.book_clock(_c2)

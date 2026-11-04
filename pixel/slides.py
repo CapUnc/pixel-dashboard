@@ -161,10 +161,19 @@ DISC_POLE = 42  # the basket's pole
 DISC_HIT = 0.55  # how far into the flight the disc reaches the chains
 
 
-def _disc(d, x, y, tilt=0):
-    """A disc side-on: a flat pink oval, tilt raising its back edge."""
-    d.ellipse([x - 5, y - 2 - tilt, x + 5, y + 2], fill=(255, 80, 160))
-    d.line([(x - 4, y - 1 - tilt // 2), (x + 4, y - 1 - tilt // 2)], fill=(255, 170, 210))
+# A flying disc seen a little from above, 11 x 4: the shine (s) on the top face (f), the rim (r), its underside (u)
+DISC_ROWS = ('  ssfffff  ', 'fffffffffff', 'rrrrrrrrrrr', '  uuuuuuu  ')
+DISC_INK = {'s': (255, 200, 225), 'f': (255, 95, 170), 'r': (200, 40, 115), 'u': (140, 25, 80)}
+
+
+def _disc(d, x, y, spin=None):
+    """The disc centred on x, y. In flight the stamp on its face goes round as it spins (spin counts frames)."""
+    for j, row in enumerate(DISC_ROWS):
+        for i, c in enumerate(row):
+            if c != ' ':
+                d.point((x - 5 + i, y - 2 + j), fill=DISC_INK[c])
+    if spin is not None:
+        d.point((x + (-3, 0, 3, 0)[spin % 4], y - 1), fill=(255, 235, 245))  # the stamp
 
 
 def disc_scene(hm, ampm, t):
@@ -188,10 +197,10 @@ def disc_scene(hm, ampm, t):
         u = t / DISC_HIT
         for k in range(1, 4):
             d.point(tuple(round(v) for v in path(max(0, u - k * 0.08))), (255, 255, 255))
-        _disc(d, *(round(v) for v in path(u)), 1)
+        _disc(d, *(round(v) for v in path(u)), round(t * 23))
     else:  # in the chains, dropping into the tray, a little bounce, then at rest
         u = min(1, (t - DISC_HIT) / 0.25)
-        _disc(d, bx - 2, round(30 + 8 * u ** 2 - (1 if 0.8 < t < 0.9 else 0)), 2 if t < 0.85 else 1)
+        _disc(d, bx - 2, round(31 + 8 * u ** 2 - (1 if 0.8 < t < 0.9 else 0)))
     d.rectangle([bx - 13, 39, bx + 13, 45], fill=(245, 205, 40))  # the tray, in front of the disc lying in it
     for x in range(bx - 11, bx + 12, 3):
         d.line([(x, 40), (x, 44)], fill=(200, 160, 25))
@@ -207,9 +216,12 @@ def disc_frames(hm, ampm):
 
 
 def disc_clock(ctx):
-    """Disc golf: the time over a big basket; when the slide comes up, a disc flies into the chains and lands."""
+    """Disc golf: the time over a big basket, empty for the first half of the slide; then a disc flies into the
+    chains and lands."""
     hm, ampm = clock_text(ctx.now)
     frames = disc_frames(hm, ampm)
+    if getattr(ctx, 'elapsed', 0) < ctx.settings['seconds_per_slide'] / 2:
+        return frames[0]  # the empty basket: the disc isn't thrown yet
     _intro(ctx, ('disc',), frames)
     return frames[-1]
 
