@@ -89,7 +89,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - `SPREAD` spaces messages and clock faces through each pass, so two never come up back to back.
 - `COOLDOWN` pushes slides shown in the last 4 to the end of the next pass.
 - A photo drops in every 3–6 slides.
-- While a game is live, it takes `live_share` (80% by default) of the slots.
+- While a game is live, it takes `live_share` (80% by default) of the slots. In a break (`game['break']`), its `_break` summary gets one slot (`Scheduler.breaks_seen`), then the game gives its share back to the rotation until play resumes.
 - Each slide stays up for `seconds_per_slide` (30 by default).
 
 ## Alerts
