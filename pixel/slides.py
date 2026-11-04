@@ -147,8 +147,9 @@ def big_clock(ctx):
 INTRO_MS = 60
 
 
-def _intro(ctx, key, frames):
-    ctx.intro = (key + (getattr(ctx, 'slot', 0),), frames, INTRO_MS)  # once per showing of the slide
+def _intro(ctx, key, frames, loop=None):
+    """loop: (frames, durations) the board plays after the intro instead of the still, over and over."""
+    ctx.intro = (key + (getattr(ctx, 'slot', 0),), frames, INTRO_MS) + ((loop,) if loop else ())  # once a showing
 
 
 def _shadowed(img, y, text, color, shadow, scale=3):
@@ -272,6 +273,10 @@ def flip_clock(ctx):
 
 
 BOOK_L, BOOK_R = (6, 16, 29, 50), (30, 16, 53, 50)  # the open book's pages, the spine between them
+# The candle's flame, a little different each frame: its tip, its colour, its bright middle
+CANDLE = (((1, 36), (255, 170, 40), (255, 240, 160)), ((2, 36), (255, 160, 35), (255, 230, 140)),
+          ((1, 36), (255, 180, 50), (255, 245, 180)), ((2, 36), (250, 150, 30), (255, 225, 130)))
+FLICKER = ((0, 220), (1, 140), (2, 260), (1, 120), (3, 200), (0, 160), (2, 240), (3, 130))  # (flame, ms)
 BOOK_PAPER, BOOK_EDGE, BOOK_INK = (235, 205, 150), (170, 130, 80), (140, 80, 40)
 
 
@@ -316,8 +321,11 @@ def book_scene(old, now, t, flame=0):
     d.ellipse([43, 0, 50, 7], fill=(15, 15, 38))  # the moon, a crescent
     d.rectangle([4, 14, 55, 53], fill=(30, 70, 60))  # the cover
     d.rectangle([0, 42, 3, 54], fill=(240, 235, 215))  # the candle
-    d.ellipse([flame // 2, 36, 3 + flame // 2, 41], fill=(255, 170, 40))
-    d.point((1 + flame // 2, 38), fill=(255, 240, 160))
+    tip, body, core = CANDLE[flame % len(CANDLE)]
+    d.ellipse([0, 37, 3, 41], fill=body)
+    d.point(tip, fill=body)
+    d.point((1, 39), fill=core)
+    d.point((2, 39), fill=core)
     (oh, om), ampm = old[0].split(':'), old[1]
     (nh, nm), new_ampm = now[0].split(':'), now[1]
     if t <= 0:
@@ -345,8 +353,15 @@ def book_scene(old, now, t, flame=0):
 def book_frames(minute):
     """The minute before, a beat, the page turn (8 frames), then this minute. minute: a datetime."""
     old, now = clock_text(minute - timedelta(minutes=1)), clock_text(minute)
-    return ([book_scene(old, now, 0, f) for f in (0, 1, 0)] +
-            [book_scene(old, now, k / 9, (0, 1, 0, -1)[k % 4]) for k in range(1, 9)] + [book_scene(old, now, 1)])
+    return ([book_scene(old, now, 0, f) for f in (0, 1, 2)] +
+            [book_scene(old, now, k / 9, k) for k in range(1, 9)] + [book_scene(old, now, 1)])
+
+
+@lru_cache(maxsize=2)
+def book_loop(minute):
+    """After the turn: the candle flickering, uneven so it doesn't look like a metronome."""
+    now = clock_text(minute)
+    return [book_scene(now, now, 1, f) for f, _ in FLICKER], [ms for _, ms in FLICKER]
 
 
 def book_clock(ctx):
@@ -354,7 +369,7 @@ def book_clock(ctx):
     slide comes up, and again each time the minute changes."""
     minute = ctx.now.replace(second=0, microsecond=0)
     frames = book_frames(minute)
-    _intro(ctx, ('book', minute), frames)
+    _intro(ctx, ('book', minute), frames, book_loop(minute))
     return frames[-1]
 
 

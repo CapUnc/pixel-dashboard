@@ -616,6 +616,8 @@ _sl.flip_clock(_c2)
 assert _c2.intro[0] != _c.intro[0]  # a new minute flips again
 _sl.book_clock(_c2)
 assert _c2.intro[0][:2] == ('book', _c2.now) and _c2.intro[1][0].tobytes() != _c2.intro[1][5].tobytes()  # 12:59 -> 1:00 turns
+_fs, _ms = _c2.intro[3]  # then the candle flickers on the still
+assert len(_fs) == len(_ms) and len({f.tobytes() for f in _fs}) > 1 and _fs[0].crop((10, 0, 60, 60)) == _c2.intro[1][-1].crop((10, 0, 60, 60))
 for _ in range(20):
     _names = _eng.Scheduler()._shuffled()
     _at = [i for i, n in enumerate(_names) if n.startswith('clock')]

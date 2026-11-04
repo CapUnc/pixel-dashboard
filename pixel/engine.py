@@ -285,8 +285,9 @@ class Output:
         smallest font is about twice the height of ours, so moving text goes out as frames like everything else.
         motion: (slide, regions, seconds in) while text scrolls; then the scrolling goes as one looping GIF, a
         frame per pixel, sent again only when it changes (to do 13). Without it (or in stills mode) the picture
-        goes up to 4 times a second. intro: (key, frames, ms a frame) a slide plays once when its key is new (a
-        clock face's motion); the still goes up as it ends, as after an alert."""
+        goes up to 4 times a second. intro: (key, frames, ms a frame[, (loop frames, durations)]) a slide plays once
+        when its key is new (a clock face's motion); the still goes up as it ends, as after an alert, or the loop
+        if it has one."""
         if not self.simulated and time.monotonic() < self.retry_at:
             return  # the Pixoo was unreachable (unplugged, off Wi-Fi): wait before trying again
         try:
@@ -305,6 +306,15 @@ class Output:
                     self._push_intro(*intro)
             elif time.monotonic() < self.intro_until:
                 pass  # the intro is playing: its last frame is the still
+            elif intro and intro[3:] and raw != self.last_bytes and not devtest.GIF_TEST.on \
+                    and time.monotonic() >= self.still_until:
+                if time.monotonic() - (self.last_push or 0) >= 0.25:  # a loop in place of the still (the candle)
+                    try:
+                        gif.play(self.pixoo.ip_address, self.port, gif.make(*intro[3]))
+                    except gif.Refused as e:
+                        log.warning('pixoo refused a GIF, sending plain pictures for 10 minutes: %s', e)
+                        self.still_until = time.monotonic() + 600
+                    self.last_bytes, self.last_push = raw, time.monotonic()
             elif motion and not devtest.GIF_TEST.on and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
                     self._push_motion(*motion)
@@ -505,7 +515,8 @@ class Engine:
             draw_scrolls(view, scrolls, ctx.elapsed)
             self.motion = (img, scrolls, ctx.elapsed) if scrolls and not self.overlay else None
             intro = ctx.intro if not self.overlay and not self.quiet else None
-            self.intro = (intro[0], [place(f) for f in intro[1]], intro[2]) if intro else None
+            self.intro = (intro[0], [place(f) for f in intro[1]], intro[2],
+                          *[([place(f) for f in fs], ms) for fs, ms in intro[3:]]) if intro else None
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.view
