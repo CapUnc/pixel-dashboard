@@ -598,6 +598,23 @@ _fr, _ms, _ = anim.steps(SAMPLES['Basketball win'], blank())  # a full palette (
 _held = Image.open(_io.BytesIO(_gif.make(_fr, _ms)))
 assert all((_held.seek(_i), _held.info['duration'])[1] <= 1000 for _i in range(_held.n_frames))
 
+# One palette for the whole GIF: the Pixoo reads only the first frame's, so a frame with its own palette (a local colour
+# table) plays in the wrong colours on the board, though browsers show it right
+_data = _gif.make(*anim.steps(SAMPLES['Penalty shot save'], blank())[:2])
+def _local_tables(d):
+    i, out = 13 + (3 << (d[10] & 7) + 1 if d[10] & 0x80 else 0), []
+    while d[i] != 0x3B:
+        if d[i] == 0x2C:  # an image: 10-byte descriptor, its own table if flagged, then the code size
+            out.append(bool(d[i + 9] & 0x80))
+            i += 11 + (3 << (d[i + 9] & 7) + 1 if d[i + 9] & 0x80 else 0)
+        else:
+            i += 2  # an extension: intro and label
+        while d[i]:  # data sub-blocks
+            i += d[i] + 1
+        i += 1
+    return out
+assert len(_local_tables(_data)) > 10 and not any(_local_tables(_data))
+
 # Kick result labels fit the screen: "52 YD FIELD GOAL" splits into FIELD GOAL / 52 YARDS
 assert anim.kick_label('52 YD FIELD GOAL') == ('FIELD GOAL', '52 YARDS')
 assert all(text_width(part) <= 58 for part in anim.kick_label('52 YD FIELD GOAL'))

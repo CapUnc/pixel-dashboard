@@ -68,7 +68,9 @@ def make(frames, durations, loop=True):
     for p in pal:
         p.putpalette(colours)
     buf = io.BytesIO()
-    pal[0].save(buf, 'GIF', save_all=True, append_images=pal[1:], duration=ds, **({'loop': 0} if loop else {}))
+    pal[0].save(buf, 'GIF', save_all=True, append_images=pal[1:], duration=ds,
+                palette=bytes(colours), **({'loop': 0} if loop else {}))  # one global palette, none per frame: the Pixoo
+    # reads only the first frame's palette, so per-frame ones (Pillow's default) put every later frame in wrong colours
     return buf.getvalue()
 
 

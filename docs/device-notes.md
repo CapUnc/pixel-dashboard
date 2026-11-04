@@ -202,3 +202,7 @@ Recording started just after A1, so A1 is in the log only (accepted, still pushe
 ## A GIF left looping as the picture (2026-11-03, filmed by Matt)
 
 The book clock's candle was tried as an 8-frame GIF left looping in place of the still: only a 4×6 patch changed between frames, 120–260 ms each. On the board the whole screen jumped between a brighter and a darker picture every few frames (one video frame catches it halfway down the panel, so it's the Pixoo, not the camera). Only one copy of the service was running and the GIF went out once. The candle was dropped. Don't leave a small-change GIF looping as a slide's picture again without filming it first.
+
+## Colours wrong after the first frame (2026-11-03, filmed by Matt)
+
+The penalty shot alert played in washed-out, wrong colours on the board (a dark crowd came out pale lavender, the red card light blue), while the console preview looked right. Pillow gives every frame after the first its own palette (a local colour table), reordered to the colours that frame uses. The Pixoo ignores those and reads every frame with the first frame's palette, so only the first frame (the dimmed slide) came out right. `gif.make` now writes one global palette and none per frame; `check.py` asserts it.
