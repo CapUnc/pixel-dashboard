@@ -583,24 +583,8 @@ _dt.requests.post, _dt.lan_ip = _post, _lan
 # New alerts (group 5): every sample turns into one GIF; redesigned ones stay in budget (D4) and hand back
 # before the GIF ends, so the Pixoo's loop never shows the start again
 from pixel import gif as _gif
-for _n, _a in SAMPLES.items():
-    _fr, _ms, _hb = anim.steps(_a, blank())
-    assert len(_fr) == len(_ms) and _hb < sum(_ms), _n
-    if anim.recipe(_a):
-        _data = _gif.make(_fr, _ms)
-        assert len(_fr) <= 120 and len(_data) <= 45_000, (_n, len(_fr), len(_data))  # 45 KB starts in about 1 s
-
-# A 3-second hold stays three 1-second frames (the Pixoo cuts any frame at about 1 s; Pillow would fold them into one)
-import io as _io
-_held = Image.open(_io.BytesIO(_gif.make([blank(), Image.new('RGB', (64, 64), (200, 0, 0))], [3000, 100])))
-assert _held.n_frames == 4 and _held.info['duration'] == 1000
-_fr, _ms, _ = anim.steps(SAMPLES['Basketball win'], blank())  # a full palette (the logo) still has room to mark them
-_held = Image.open(_io.BytesIO(_gif.make(_fr, _ms)))
-assert all((_held.seek(_i), _held.info['duration'])[1] <= 1000 for _i in range(_held.n_frames))
-
 # One palette for the whole GIF: the Pixoo reads only the first frame's, so a frame with its own palette (a local colour
 # table) plays in the wrong colours on the board, though browsers show it right
-_data = _gif.make(*anim.steps(SAMPLES['Penalty shot save'], blank())[:2])
 def _local_tables(d):
     i, out = 13 + (3 << (d[10] & 7) + 1 if d[10] & 0x80 else 0), []
     while d[i] != 0x3B:
@@ -613,7 +597,23 @@ def _local_tables(d):
             i += d[i] + 1
         i += 1
     return out
-assert len(_local_tables(_data)) > 10 and not any(_local_tables(_data))
+
+
+for _n, _a in SAMPLES.items():
+    _fr, _ms, _hb = anim.steps(_a, blank())
+    assert len(_fr) == len(_ms) and _hb < sum(_ms), _n
+    _data = _gif.make(_fr, _ms)
+    assert len(_local_tables(_data)) > 1 and not any(_local_tables(_data)), _n  # every alert: one palette
+    if anim.recipe(_a):
+        assert len(_fr) <= 120 and len(_data) <= 45_000, (_n, len(_fr), len(_data))  # 45 KB starts in about 1 s
+
+# A 3-second hold stays three 1-second frames (the Pixoo cuts any frame at about 1 s; Pillow would fold them into one)
+import io as _io
+_held = Image.open(_io.BytesIO(_gif.make([blank(), Image.new('RGB', (64, 64), (200, 0, 0))], [3000, 100])))
+assert _held.n_frames == 4 and _held.info['duration'] == 1000
+_fr, _ms, _ = anim.steps(SAMPLES['Basketball win'], blank())  # a full palette (the logo) still has room to mark them
+_held = Image.open(_io.BytesIO(_gif.make(_fr, _ms)))
+assert all((_held.seek(_i), _held.info['duration'])[1] <= 1000 for _i in range(_held.n_frames))
 
 # Kick result labels fit the screen: "52 YD FIELD GOAL" splits into FIELD GOAL / 52 YARDS
 assert anim.kick_label('52 YD FIELD GOAL') == ('FIELD GOAL', '52 YARDS')
@@ -661,6 +661,7 @@ from pixel import engine as _eng, slides as _sl
 for _fn in (_sl.disc_clock, _sl.flip_clock, _sl.book_clock):
     _still = _fn(_c)
     assert _c.intro[1][-1].tobytes() == _still.tobytes() and _c.intro[1][0].tobytes() != _still.tobytes(), _fn
+    assert not any(_local_tables(_gif.make(_c.intro[1], [_c.intro[2]] * len(_c.intro[1])))), _fn  # one palette
 assert _c.intro[0][-1] == 3  # once per showing
 _c2 = SimpleNamespace(now=datetime(2026, 11, 3, 13, 0, tzinfo=TZ), intro=None, slot=3)
 _sl.flip_clock(_c2)
