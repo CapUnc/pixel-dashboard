@@ -442,6 +442,18 @@ if rec.exists():
         assert [a['label'] for a in dunks] == _want, dunks
         assert dunks[0]['alley'] and dunks[0]['player'] == 'R. GOBERT'
 
+# Wild at Flyers (Nov 3): ESPN posts each penalty first as 'Penalty Shot Infraction', then renames it. No penalty
+# shot alerts; each minor fires once, under its real name (the misconduct gives no power play, so no alert)
+rec = Path('data/recordings/nhl/2026-11-03-MIN-at-PHI.jsonl.gz')
+if rec.exists():
+    from pixel.recorder import read
+    feed = G.GameFeed('t', 'hockey/nhl', 'hockey', ours='MIN')
+    for poll in read(rec):
+        feed.parse(poll['raw'])
+    pens = [a['sub'] for a in feed.alerts if a['kind'] == 'penalty']
+    assert not any(a['kind'].startswith('ps_') for a in feed.alerts), feed.alerts
+    assert pens == ['HOOKING', 'HOOKING', 'CROSS CHECKING', 'HOLDING', 'HOLDING', 'CROSS CHECKING'], pens
+
 # Household: trash night (and a delayed week), countdown wording, holidays, New Year's Eve
 from datetime import date as _date
 assert H.trash_night(datetime(2026, 11, 1, 18, 0, tzinfo=TZ), None)

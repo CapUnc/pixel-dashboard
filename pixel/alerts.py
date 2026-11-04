@@ -117,9 +117,17 @@ def football_plays(summary):
 
 # ---------- Hockey, soccer, baseball, basketball ----------
 
+def _placeholder(p):
+    """ESPN first posts every NHL penalty as type 143 'Penalty Shot Infraction', then renames it (Hooking...) a poll
+    or few later."""
+    return (p.get('type') or {}).get('id') == '143'
+
+
 def hockey(p, game):
     kind, text = p['type']['text'], p.get('text') or ''
     team = (p.get('team') or {}).get('id')
+    if _placeholder(p):
+        return []
     if 'Penalty Shot' in kind or 'PENALTY SHOT' in text.upper():
         scored = p.get('scoringPlay')
         return [_alert('ps_goal' if scored else 'ps_save', game, team, 'GOAL!' if scored else 'SAVE!',
@@ -132,9 +140,10 @@ def hockey(p, game):
                    player=_name(text), text=text)
         a['sub'] = f"{a['team']['abbr']} SCORES"
         return [a]
-    if p.get('penaltyMinutes'):
+    minutes = p.get('penaltyMinutes') or p['type'].get('penaltyMinutes')  # ESPN keeps it on the type
+    if minutes and p['type'].get('penaltyType') != 'Misconduct':  # a misconduct gives no power play
         a = _alert('penalty', game, team, 'PENALTY', kind.upper(), player=_name(text), text=text,
-                   minutes=int(p['penaltyMinutes'] or 2))
+                   minutes=int(minutes))
         a['sub2'] = f"{a['other']['abbr']} POWER PLAY"
         return [a]
     return []
@@ -251,7 +260,7 @@ def detect(prev, game, raw, state):
     sport, out = game['sport'], []
     plays = _plays(raw, sport)
     new = list({p.get('id'): p for p in plays if p.get('id') not in state['seen']}.values())  # a play can be listed twice
-    state['seen'].update(p.get('id') for p in new)
+    state['seen'].update(p.get('id') for p in new if not (sport == 'hockey' and _placeholder(p)))  # re-check placeholders until renamed
     first = state.pop('first', False)
     if first:
         if sport == 'basketball':
