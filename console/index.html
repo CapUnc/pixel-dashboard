@@ -18,6 +18,8 @@ section{background:var(--card);border:1px solid var(--line);border-radius:16px;p
 .muted{color:var(--muted);font-size:13px;margin:0}
 .led{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#000}
 .led img{width:100%;height:100%;image-rendering:pixelated;display:block}
+.led:fullscreen{display:flex;align-items:center;justify-content:center;border-radius:0}
+.led:fullscreen img,.led:fullscreen::after{width:min(100vw,100vh);height:min(100vw,100vh);margin:auto}
 .led::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,transparent 0 52%,#000 68%);background-size:calc(100%/64) calc(100%/64)}
 .live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--teal)}
 .dot{width:8px;height:8px;border-radius:999px;background:var(--teal);flex-shrink:0}
@@ -69,6 +71,7 @@ nav a[aria-current=page]{color:var(--teal)}
         <button type="button" class="btn" id="pin">Pin this slide</button>
         <button type="button" class="btn" id="skip">Skip</button>
         <button type="button" class="btn restart">Restart</button>
+        <button type="button" class="btn" id="full">Full screen</button>
       </div>
     </section>
     <section>
@@ -547,6 +550,7 @@ async function loadAssets() {
 
 api('/api/state');
 setInterval(() => api('/api/state'), 2000);
+$('#full').onclick = () => $('.led').requestFullscreen();
 setInterval(() => { $('#frame').src = '/frame.png?t=' + Date.now(); }, 1000);
 </script>
 </body>
