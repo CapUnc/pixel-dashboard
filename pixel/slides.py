@@ -820,7 +820,10 @@ def team_page(key):
         img = new()
         team_mark(img, team, LEAGUE_FOLDER.get(key, 'team'), 20, 0, 0, c)
         draw_text(img, (23, 1), _fit(SHORT_NAME[key], W - 23), c)
-        draw_text(img, (23, 9), info['record'], WHITE, 2)
+        if text_width(info['record'], 2) <= W - 23:
+            draw_text(img, (23, 9), info['record'], WHITE, 2)
+        else:  # three 2-digit numbers (a soccer W-L-D) don't fit big beside the logo
+            draw_text(img, (23, 12), info['record'], WHITE)
         flags = info.get('flags') or []
         turn = ctx.now.second // 5 % (len(flags) + 1)  # every 5 s the standings lines give way to a top-5 flag
         if turn:
