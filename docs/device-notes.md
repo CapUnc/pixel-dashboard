@@ -198,3 +198,7 @@ Recording started just after A1, so A1 is in the log only (accepted, still pushe
 
 **Conclusion:** the Pixoo can stay in GIF mode for good. Option (b) (every picture as a GIF, so no HOT flash ever and smoother motion) is safe to build. Planned as `docs/todo.md` group 11.
 
+
+## A GIF left looping as the picture (2026-11-03, filmed by Matt)
+
+The book clock's candle was tried as an 8-frame GIF left looping in place of the still: only a 4×6 patch changed between frames, 120–260 ms each. On the board the whole screen jumped between a brighter and a darker picture every few frames (one video frame catches it halfway down the panel, so it's the Pixoo, not the camera). Only one copy of the service was running and the GIF went out once. The candle was dropped. Don't leave a small-change GIF looping as a slide's picture again without filming it first.
