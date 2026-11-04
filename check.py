@@ -607,15 +607,17 @@ assert _url.urlopen('http://127.0.0.1:18064/alert.gif?n=999', timeout=5).read() 
 # Clock faces (to do 19): each its own slide, an intro that ends on the still, clocks spaced through the pass
 _c = SimpleNamespace(now=datetime(2026, 11, 3, 12, 59, tzinfo=TZ), intro=None, slot=3)
 from pixel import engine as _eng, slides as _sl
-for _fn in (_sl.disc_clock, _sl.flip_clock):
+for _fn in (_sl.disc_clock, _sl.flip_clock, _sl.book_clock):
     _still = _fn(_c)
     assert _c.intro[1][-1].tobytes() == _still.tobytes() and _c.intro[1][0].tobytes() != _still.tobytes(), _fn
 assert _c.intro[0][-1] == 3  # once per showing
 _c2 = SimpleNamespace(now=datetime(2026, 11, 3, 13, 0, tzinfo=TZ), intro=None, slot=3)
 _sl.flip_clock(_c2)
 assert _c2.intro[0] != _c.intro[0]  # a new minute flips again
+_sl.book_clock(_c2)
+assert _c2.intro[0][:2] == ('book', _c2.now) and _c2.intro[1][0].tobytes() != _c2.intro[1][5].tobytes()  # 12:59 -> 1:00 turns
 for _ in range(20):
     _names = _eng.Scheduler()._shuffled()
     _at = [i for i, n in enumerate(_names) if n.startswith('clock')]
-    assert len(_at) == 3 and all(b - a > 1 for a, b in zip(_at, _at[1:])), _names
+    assert len(_at) == 4 and all(b - a > 1 for a, b in zip(_at, _at[1:])), _names
 print('ok')

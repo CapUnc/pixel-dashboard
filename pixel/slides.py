@@ -271,6 +271,93 @@ def flip_clock(ctx):
     return frames[-1]
 
 
+BOOK_L, BOOK_R = (6, 16, 29, 50), (30, 16, 53, 50)  # the open book's pages, the spine between them
+BOOK_PAPER, BOOK_EDGE, BOOK_INK = (235, 205, 150), (170, 130, 80), (140, 80, 40)
+
+
+def book_page(left, text, sub=''):
+    """One page: CH. and the hour on the left, PG. and the minutes on the right; text '' is a blank page."""
+    box = BOOK_L if left else BOOK_R
+    w, h = box[2] - box[0] + 1, box[3] - box[1] + 1
+    p = Image.new('RGB', (w, h), BOOK_PAPER)
+    d = ImageDraw.Draw(p)
+    gutter = w - 1 if left else 0
+    for k in range(3):  # the shade into the spine
+        d.line([(abs(gutter - k), 0), (abs(gutter - k), h - 1)], fill=_mix(BOOK_PAPER, BOOK_EDGE, (3 - k) / 4))
+    d.line([(0 if left else w - 1, 0), (0 if left else w - 1, h - 1)], fill=BOOK_EDGE)
+    if text:
+        mid = lambda s, scale: (w - text_width(s, scale)) // 2  # noqa: E731
+        draw_text(p, (mid('CH.' if left else 'PG.', 1), 3), 'CH.' if left else 'PG.', BOOK_INK)
+        d.line([(5, 10), (w - 6, 10)], fill=_mix(BOOK_PAPER, BOOK_EDGE, 0.6))
+        draw_text(p, (mid(text, 3), 13), text, (60, 30, 20), 3)
+        if sub:
+            draw_text(p, (mid(sub, 1), 30), sub, BOOK_INK)
+        else:
+            for y in (30, 33):  # lines of story
+                d.line([(4, y), (w - 5, y)], fill=_mix(BOOK_PAPER, BOOK_EDGE, 0.35))
+    return p
+
+
+def _mix(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def book_scene(old, now, t, flame=0):
+    """The book on a night table under the moon, a candle beside it. t 0..1 turns the right page over the spine:
+    its front (the old minutes) narrows to the spine, then its back (the new hour) opens over the left page."""
+    img = new()
+    d = ImageDraw.Draw(img)
+    for y in range(38):
+        d.line([(0, y), (W - 1, y)], fill=_mix((8, 10, 30), (25, 25, 50), y / 37))
+    d.rectangle([0, 38, W - 1, W - 1], fill=(60, 35, 25))  # the table
+    for xy in ((6, 3), (18, 7), (48, 2), (38, 9), (56, 11)):
+        d.point(xy, fill=(200, 200, 230))  # stars out the window
+    d.ellipse([40, 1, 48, 9], fill=(240, 235, 200))
+    d.ellipse([43, 0, 50, 7], fill=(15, 15, 38))  # the moon, a crescent
+    d.rectangle([4, 14, 55, 53], fill=(30, 70, 60))  # the cover
+    d.rectangle([0, 42, 3, 54], fill=(240, 235, 215))  # the candle
+    d.ellipse([flame // 2, 36, 3 + flame // 2, 41], fill=(255, 170, 40))
+    d.point((1 + flame // 2, 38), fill=(255, 240, 160))
+    (oh, om), ampm = old[0].split(':'), old[1]
+    (nh, nm), new_ampm = now[0].split(':'), now[1]
+    if t <= 0:
+        nh, nm, new_ampm = oh, om, ampm
+    img.paste(book_page(True, oh if t < 1 else nh, ampm if t < 1 else new_ampm), BOOK_L[:2])
+    img.paste(book_page(False, nm), BOOK_R[:2])
+    if 0 < t < 1:
+        c, h = math.cos(math.pi * t), BOOK_R[3] - BOOK_R[1] + 1
+        w, lift = max(1, round(abs(c) * (BOOK_R[2] - BOOK_R[0] + 1))), round(3 * math.sin(math.pi * t))
+        readable = abs(c) > 0.6  # nearly edge-on, the digits would scramble, so the page shows blank
+        if c > 0:
+            p = book_page(False, om if readable else '').resize((w, h), Image.NEAREST)
+            d.rectangle([BOOK_R[0] + w, BOOK_R[1], min(BOOK_R[2], BOOK_R[0] + w + 2), BOOK_R[3]],
+                        fill=_mix(BOOK_PAPER, (0, 0, 0), 0.25))  # its shadow on the next page
+            x = BOOK_R[0]
+        else:
+            p = book_page(True, nh if readable else '', new_ampm).resize((w, h), Image.NEAREST)
+            x = BOOK_R[0] - w
+        p = Image.blend(p, Image.new('RGB', p.size), 0.35 * (1 - abs(c)))  # darker as it stands up
+        img.paste(p, (x, BOOK_R[1] - lift))
+    return img
+
+
+@lru_cache(maxsize=2)
+def book_frames(minute):
+    """The minute before, a beat, the page turn (8 frames), then this minute. minute: a datetime."""
+    old, now = clock_text(minute - timedelta(minutes=1)), clock_text(minute)
+    return ([book_scene(old, now, 0, f) for f in (0, 1, 0)] +
+            [book_scene(old, now, k / 9, (0, 1, 0, -1)[k % 4]) for k in range(1, 9)] + [book_scene(old, now, 1)])
+
+
+def book_clock(ctx):
+    """A storybook by candlelight: CH. hour on the left page, PG. minutes on the right. The page turns when the
+    slide comes up, and again each time the minute changes."""
+    minute = ctx.now.replace(second=0, microsecond=0)
+    frames = book_frames(minute)
+    _intro(ctx, ('book', minute), frames)
+    return frames[-1]
+
+
 # ---------- Weather now ----------
 
 COND_LABEL = {
@@ -1855,6 +1942,7 @@ SLIDES = {
     'clock': (big_clock, ()),
     'clock_disc': (disc_clock, ()),
     'clock_flip': (flip_clock, ()),
+    'clock_book': (book_clock, ()),
     'weather': (weather_now, ('weather',)),
     'forecast': (forecast, ('weather',)),
     'lineup': (lineup_warnings, ('fantasy', 'hoops')),
