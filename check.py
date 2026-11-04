@@ -121,6 +121,28 @@ for _ in range(40):
     sched.skip()
 assert (shown.count('wild'), shown.count('champ_mlb'), shown.count('champ_mlb_pitches')) == (18, 9, 9), shown
 
+# A break in play: the summary gets one slot, then the rotation has the board until play resumes (or the next break)
+brk = SimpleNamespace(data={'break_since': 1.0}, stale=False)
+play = {'on': True}
+sched = Scheduler({'wild': (lambda c: new() if play['on'] else None, ('wild',)),
+                   'wild_break': (lambda c: None if play['on'] else new(), ('wild',)), 'a': (on, ()), 'b': (on, ())},
+                  live={'wild', 'wild_break'})
+bctx = SimpleNamespace(feeds={'wild': brk}, settings=ctx.settings)
+assert sched.frame(bctx)[0] == 'wild'
+play['on'] = False
+assert sched.frame(bctx)[0] == 'wild_break'  # mid-slot, and it gets the full slot
+shown = []
+for _ in range(6):
+    sched.skip()
+    shown.append(sched.frame(bctx)[0])
+assert 'wild_break' not in shown and 'wild' not in shown, shown
+brk.data = {'break_since': 2.0}  # the next break gets its own summary
+shown = []
+for _ in range(3):
+    sched.skip()
+    shown.append(sched.frame(bctx)[0])
+assert shown.count('wild_break') == 1, shown
+
 # Team colors: dark main colors are swapped for a bright alternate or brightened
 from pixel.slides import team_color
 from pixel.games import clock_label

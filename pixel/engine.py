@@ -107,6 +107,7 @@ class Scheduler:
             games.setdefault(key, []).append(n)  # fantasy basketball's live slides share one turn too
         self.live_games = list(games.values())
         self.live_g, self.live_in, self.live_slot, self.live_name = -1, {}, None, None
+        self.breaks_seen = set()  # (break slide, break start): each break's summary gets one slot, then the rotation
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()
         self.pinned, self.forced = False, None
         self.photo_in, self.photo_turn = random.randint(*PHOTO_GAP), False
@@ -170,6 +171,7 @@ class Scheduler:
             img = self.render(self.live_name, ctx)
             if img:
                 return self.live_name, img
+            self.since = time.monotonic()  # it went away mid-slot (the game into a break): a full slot for what's next
         self.live_slot, self.live_name = self.slot, None
         n = len(self.live_games)
         for j in range(1, n + 1):  # live games take equal turns: the next one after the last shown
@@ -178,11 +180,22 @@ class Scheduler:
             start = self.live_in.get(g, -1) + 1
             for m in range(len(names)):  # within a game, its slides take turns
                 i = (start + m) % len(names)
+                seen = self._break_key(names[i], ctx)
+                if seen in self.breaks_seen:
+                    continue  # shown once this break: the break is the rotation's time
                 img = self.render(names[i], ctx)
                 if img:
                     self.live_g, self.live_in[g], self.live_name = g, i, names[i]
+                    if seen:
+                        self.breaks_seen.add(seen)
                     return names[i], img
         return None
+
+    def _break_key(self, name, ctx):
+        if not name.endswith('_break'):
+            return None
+        feed = ctx.feeds.get(self.slides[name][1][0]) if self.slides[name][1] else None
+        return name, ((feed.data or {}).get('break_since') if feed else None)
 
     def frame(self, ctx):
         """Returns (slide name, image), skipping slides that have nothing to show."""

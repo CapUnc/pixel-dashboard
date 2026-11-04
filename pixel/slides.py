@@ -968,13 +968,13 @@ def final_summary(feed_name, live):
     return slide
 
 
-BREAK_SUMMARY_SECONDS = 150  # how long into a break its summary keeps the game's live turn
+BREAK_SUMMARY_SECONDS = 150  # a break noticed later than this gets no summary (the scheduler shows it one slot)
 
 
 def break_summary(feed_name):
     """At the start of a break (halftime, end of a quarter or period): where the game stands. Hockey and soccer get
-    the team stats side by side, football and basketball the stat leaders. After a couple of minutes the game
-    steps out of the live share until play resumes."""
+    the team stats side by side, football and basketball the stat leaders. The scheduler shows it for one slot,
+    then the game steps out of the live share until play resumes."""
     def slide(ctx):
         game = ctx.feeds[feed_name].data
         if (not game or not game.get('break') or not shows_live(ctx, feed_name, game)
