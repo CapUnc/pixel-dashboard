@@ -133,7 +133,7 @@ class Scheduler:
         rest = [k for k in rest if k not in spread]
         step = len(rest) / max(1, len(spread))
         for j in reversed(range(len(spread))):
-            rest.insert(min(len(rest), int(j * step + random.random() * step)), spread[j])
+            rest.insert(min(len(rest), int(j * step + random.random() * max(0, step - 1))), spread[j])  # -1: never the next one's spot
         return [n for k in rest + cool for n in self.units[k]]
 
     def _advance(self):
