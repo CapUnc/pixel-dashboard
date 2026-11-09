@@ -465,11 +465,10 @@ def fetch_hoops(settings, today=None):
                           mine.get('players_points') or {})
         opp_rows = today_rows((opp or {}).get('starters') or [], set((opp or {}).get('starters') or []),
                               (opp or {}).get('players_points') or {})
-        tonight = lambda rs: sum(r['pts'] or 0 for r in rs if r.get('starter', True) and r['state'] in ('in', 'post'))
         nick = {int(r): fs.get('nicknames', {}).get(lid, {}).get(r) or n for r, n in nicknames(cfg['teams']).items()}
         (my_wl, my_avg), (opp_wl, opp_avg) = record(me), record((opp or {}).get('roster_id'))
         out['leagues'].append({'id': lid, 'name': league['name'], 'me': me, 'nick': nick, 'players': rows,
-                               'opp_players': opp_rows, 'my_tonight': tonight(rows), 'opp_tonight': tonight(opp_rows),
+                               'opp_players': opp_rows,
                                'my_pts': mine.get('points') or 0.0, 'opp_pts': (opp or {}).get('points') or 0.0,
                                'my_record': my_wl, 'opp_record': opp_wl, 'my_avg': my_avg, 'opp_avg': opp_avg,
                                'opp': (opp or {}).get('roster_id')})
@@ -497,7 +496,6 @@ def hoops_feed(settings):
 HOOPS_SAMPLE = {'week': 2, 'live': True, 'leagues': [{
     'id': 'h1', 'name': 'Luther basketball 2', 'me': 10, 'nick': {10: 'MATT', 4: 'HOOPS'}, 'opp': 4,
     'my_pts': 425.4, 'opp_pts': 398.1, 'my_record': '1-0', 'opp_record': '0-1', 'my_avg': 512.3, 'opp_avg': 470.8,
-    'my_tonight': 96.6, 'opp_tonight': 71.0,
     'opp_players': [{'id': '9', 'name': 'TATUM', 'state': 'in', 'clock': 'Q3 4:12', 'played': 0.6, 'pts': 41.0, 'proj': 44.0,
                      'left': 2, 'starter': True, 'out': False},
                     {'id': '10', 'name': 'LARSSON', 'state': 'post', 'clock': '', 'played': 1.0, 'pts': 30.0, 'proj': 25.0,

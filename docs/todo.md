@@ -20,9 +20,6 @@ Build in this order, top to bottom. The numbers stay as they are, so "do N" stil
 
 _Why here:_ No order between them; none depends on another.
 
-22. **Fantasy basketball TONIGHT list: no totals** (Matt, 2026-11-09).
-    - The `TONIGHT` list (`hoops_matchup`, `slides.py:1336`) has Matt's and the opponent's totals on its second line. They mean little, since each side has a different number of players on tonight.
-    - Change: drop that line (`totals()`, `slides.py:1347`) and give the space to the list (an 8th row if it fits). The `TONIGHT` row on the head-to-head slide (`hoops_versus`) goes too, for the same reason.
 23. **HOT player: games left after tonight** (Matt, 2026-11-09).
     - Today (`fantasy.py:448`) "games left" counts every game from today on and only drops tonight's once it's final. So a player in his last game of the week reads `1 GAME LEFT`.
     - Change: count only the games after today. `2 GAMES LEFT`, `1 GAME LEFT`, or `LAST GAME` when tonight is his last of the week. Add a check.py assert for all three.

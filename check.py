@@ -543,6 +543,13 @@ _cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers'
            'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
            [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
 assert _cal('in') is not None and _cal('post') is None
+# Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
+_h8 = copy.deepcopy(HOOPS_SAMPLE)
+for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
+    _r.update(state='post', pts=10.0, starter=True)
+_t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
+                                         elapsed=0, scrolls=[], cycle=0))
+assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
 print('ok')
 
 # Basketball lineup warnings: only a starter ruled out who has nothing counted yet this week
@@ -666,4 +673,11 @@ _cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers'
            'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
            [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
 assert _cal('in') is not None and _cal('post') is None
+# Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
+_h8 = copy.deepcopy(HOOPS_SAMPLE)
+for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
+    _r.update(state='post', pts=10.0, starter=True)
+_t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
+                                         elapsed=0, scrolls=[], cycle=0))
+assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
 print('ok')

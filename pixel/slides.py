@@ -1212,14 +1212,14 @@ LIST_ROWS = (FULL_H - 13) // ROW  # rows that fit under a list's two-line header
 
 def list_slide(ctx, title, subtitle, rows):
     """A pinned two-line header (league name, then what the list is) over a list that scrolls down one row a
-    second after a 3-second pause, then holds at the bottom. rows: [(height, draw(img, y))]."""
+    second after a 3-second pause, then holds at the bottom. rows: [(height, draw(img, y))]. subtitle None: one line."""
     img = new()
     draw_centered(img, 0, title, GRAY)
     if callable(subtitle):
         subtitle(img, 6)
-    else:
+    elif subtitle:
         draw_centered(img, 6, subtitle, DIM)
-    top = 13
+    top = 13 if subtitle else 7
     total = sum(h for h, _ in rows)
     sheet = Image.new('RGB', (W, max(total + ROW, 1)))
     y = 0
@@ -1349,7 +1349,7 @@ def _hoops_value(r, mine=True):
 
 def hoops_matchup(i):
     """Tonight, head to head: both teams' starters who've played or are playing tonight in one list, most points
-    first, Matt's in teal and his opponent's in coral, under each side's total for tonight. Before tip-off, both
+    first, Matt's in teal and his opponent's in coral. No totals: each side has a different number on tonight. Before tip-off, both
     sides' starters with a game today and their projections."""
     def slide(ctx):
         lg = _hoops(ctx, i)
@@ -1358,11 +1358,6 @@ def hoops_matchup(i):
         both = [(r, TEAL) for r in lg['players'] if r.get('starter', True)] + [(r, CORAL) for r in lg.get('opp_players', [])]
         played = [(r, c) for r, c in both if r['state'] in ('in', 'post')]
 
-        def totals(img, y):
-            draw_text(img, (0, y), f"{lg.get('my_tonight', 0):.0f}", TEAL)
-            draw_centered(img, y, '-', DIM)
-            draw_right(img, W - 1, y, f"{lg.get('opp_tonight', 0):.0f}", CORAL)
-
         rows = []
         for r, c in sorted(played, key=lambda rc: -(rc[0]['pts'] or 0)) if played else both:
             def draw(img, y, r=r, c=c):
@@ -1370,13 +1365,13 @@ def hoops_matchup(i):
                 draw_right(img, W - 1, y, value, color or WHITE)
                 draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c if played else tuple(v // 2 + 40 for v in c))
             rows.append((ROW, draw))
-        return list_slide(ctx, 'TONIGHT', totals, rows[:LIST_ROWS])  # the top ones that fit: no scrolling
+        return list_slide(ctx, 'TONIGHT', None, rows[:LIST_ROWS + 1])  # no totals line (to do 22): one more row fits
     return slide
 
 
 def hoops_versus(i):
     """The week's matchup: Sleeper's running totals so far (it counts unlocked players' latest games, and it can't
-    tell anyone which are locked), each team's record and average a week, tonight's points, and the margin."""
+    tell anyone which are locked), each team's record and average a week, and the margin."""
     def slide(ctx):
         lg = _hoops(ctx, i)
         if not lg or 'my_record' not in lg:
@@ -1387,18 +1382,15 @@ def hoops_versus(i):
         draw_text(img, (0, 7), f"{lg['my_pts']:.0f}", WHITE, 2)
         draw_right(img, W - 1, 7, f"{lg['opp_pts']:.0f}", WHITE, 2)
         draw_centered(img, 20, 'SO FAR', DIM)
-        draw_text(img, (0, 28), lg['my_record'], WHITE)
-        draw_centered(img, 28, 'RECORD', GRAY)
-        draw_right(img, W - 1, 28, lg['opp_record'], WHITE)
+        draw_text(img, (0, 29), lg['my_record'], WHITE)
+        draw_centered(img, 29, 'RECORD', GRAY)
+        draw_right(img, W - 1, 29, lg['opp_record'], WHITE)
         a, b = round(lg['my_avg']), round(lg['opp_avg'])
-        draw_text(img, (0, 35), str(a), GREEN if a > b else WHITE)
-        draw_centered(img, 35, 'AVG', GRAY)
-        draw_right(img, W - 1, 35, str(b), GREEN if b > a else WHITE)
-        draw_text(img, (0, 42), f"{lg.get('my_tonight', 0):.0f}", TEAL)
-        draw_centered(img, 42, 'TONIGHT', GRAY)
-        draw_right(img, W - 1, 42, f"{lg.get('opp_tonight', 0):.0f}", CORAL)
-        margin = lg['my_pts'] - lg['opp_pts']
-        draw_centered(img, 50, f"{'UP' if margin >= 0 else 'DOWN'} {abs(margin):.0f}", TEAL if margin >= 0 else CORAL, 2)
+        draw_text(img, (0, 37), str(a), GREEN if a > b else WHITE)
+        draw_centered(img, 37, 'AVG', GRAY)
+        draw_right(img, W - 1, 37, str(b), GREEN if b > a else WHITE)
+        margin = lg['my_pts'] - lg['opp_pts']  # no TONIGHT row (to do 22): the sides have different numbers on
+        draw_centered(img, 48, f"{'UP' if margin >= 0 else 'DOWN'} {abs(margin):.0f}", TEAL if margin >= 0 else CORAL, 2)
         return img
     return slide
 
