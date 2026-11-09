@@ -20,12 +20,6 @@ Build in this order, top to bottom. The numbers stay as they are, so "do N" stil
 
 _Why here:_ No order between them; none depends on another.
 
-20. **Team page says PLAYING NOW during a live game** (Matt, 2026-11-09).
-    - Today `team_page` (`slides.py:818`) always shows the next game's start time, because a game in progress isn't "completed" in ESPN's schedule. The team info only refreshes every 3 hours, so a finished game can also linger as "next game".
-    - Change: when the team's game feed has `state == 'in'`, the next-game line reads `PLAYING NOW` (yellow) in place of `TODAY 7PM`, and the TV line stays. When the feed says the game is over, skip that game and show the one after it.
-21. **3-day schedule says NOW for a live game** (Matt, 2026-11-09).
-    - Today `event_calendar` (`slides.py:865`) shows the start time (`7P`) and drops the game 3 hours after the start, finished or not.
-    - Change: look up the team's game feed. While it's live the time reads `NOW` (yellow). The game stays in today's column until it's over, then it goes. A finished game is dropped right away.
 22. **Fantasy basketball TONIGHT list: no totals** (Matt, 2026-11-09).
     - The `TONIGHT` list (`hoops_matchup`, `slides.py:1336`) has Matt's and the opponent's totals on its second line. They mean little, since each side has a different number of players on tonight.
     - Change: drop that line (`totals()`, `slides.py:1347`) and give the space to the list (an 8th row if it fits). The `TONIGHT` row on the head-to-head slide (`hoops_versus`) goes too, for the same reason.

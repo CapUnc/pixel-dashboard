@@ -801,6 +801,21 @@ def game_when(iso, now, with_day=True):
     return f'{day} {clock_short(t)}' if with_day else clock_short(t)
 
 
+def upcoming_now(info, game):
+    """The team's upcoming games as (row, live), with the one its game feed is following marked live while it's on
+    and dropped once it's over. The schedule only refreshes every 3 hours, so it can lag behind (to dos 20, 21)."""
+    def same(u):
+        if u.get('id') and game.get('id'):
+            return u['id'] == game['id']
+        return bool(game.get('start')) and _when(u['date']) == _when(game['start'])
+    return [(u, game.get('state') == 'in' and same(u)) for u in info['upcoming']
+            if not (game.get('state') == 'post' and same(u))]
+
+
+def _when(iso):
+    return datetime.fromisoformat(iso.replace('Z', '+00:00'))
+
+
 def result_line(r):
     mark = 'T' if r['tie'] else 'W' if r['won'] else 'L'
     return mark, f"{r['us']}-{r['them']} {'VS' if r['home'] else '@'} {r['opp']}"
@@ -842,11 +857,18 @@ def team_page(key):
             draw_text(img, (0, y), mark, GREEN if mark == 'W' else RED if mark == 'L' else GRAY)
             draw_text(img, (6, y), _fit(rest, W - 6), WHITE)
             y += 7
-        if info['upcoming']:  # just the next game: when and who on one line, the TV channel under it
-            u = info['upcoming'][0]
-            draw_text(img, (0, y), _fit(f"{game_when(u['date'], ctx.now)} {'VS' if u['home'] else '@'} {u['opp']}"), YELLOW)
-            if u['tv'] and y + 7 <= FULL_H - 5:
-                draw_text(img, (0, y + 7), _fit(u['tv'].upper()), GRAY)
+        upcoming = upcoming_now(info, game)
+        if upcoming:  # just the next game: when (or PLAYING NOW) and who on one line, the TV channel under it
+            u, live = upcoming[0]
+            who = f"{'VS' if u['home'] else '@'} {u['opp']}"
+            if live:  # too wide for one line: PLAYING NOW, then who and the TV channel
+                draw_text(img, (0, y), 'PLAYING NOW', YELLOW)
+                if y + 7 <= FULL_H - 5:
+                    draw_text(img, (0, y + 7), _fit(f"{who} {u['tv'].upper()}".strip()), GRAY)
+            else:
+                draw_text(img, (0, y), _fit(f"{game_when(u['date'], ctx.now)} {who}"), YELLOW)
+                if u['tv'] and y + 7 <= FULL_H - 5:
+                    draw_text(img, (0, y + 7), _fit(u['tv'].upper()), GRAY)
         return img
     return slide
 
@@ -862,10 +884,10 @@ def event_calendar(ctx):
         info, game = ctx.feeds[f'info_{t.key}'].data, ctx.feeds[t.key].data or {}
         if not info or tier(ctx, t.key) == 'off' or not game.get('in_season', True):
             continue
-        for u in info['upcoming']:
-            when = datetime.fromisoformat(u['date'].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo)
-            if when.date() in by_day and when >= ctx.now - timedelta(hours=3):
-                by_day[when.date()].append((when, t, info, u))
+        for u, live in upcoming_now(info, game):  # a live game stays until it's over, whatever the hour
+            when = _when(u['date']).astimezone(ctx.now.tzinfo)
+            if when.date() in by_day and (live or when >= ctx.now - timedelta(hours=3)):
+                by_day[when.date()].append((when, t, info, u, live))
     if not any(by_day.values()):
         return None
     img = new()
@@ -879,12 +901,13 @@ def event_calendar(ctx):
             continue
         size = 16 if len(games) == 1 else 12  # one game gets a bigger logo
         y = 7
-        for when, t, info, u in games[:2]:
+        for when, t, info, u, live in games[:2]:
             team_mark(img, {'abbr': info['abbr'] or '', 'logo': info['logo']}, LEAGUE_FOLDER.get(t.key, 'team'), size,
                       cx - size // 2, y, team_color(info['color']))
             y += size + 1
-            hhmm = clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
-            draw_text(img, (cx - text_width(hhmm) // 2, y), hhmm, WHITE)
+            hhmm = 'NOW' if live else \
+                clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
+            draw_text(img, (cx - text_width(hhmm) // 2, y), hhmm, YELLOW if live else WHITE)
             opp = f"{'' if u['home'] else '@'}{u['opp']}"
             opp = _fit(opp, 20)
             draw_text(img, (cx - text_width(opp) // 2, y + 7), opp, GRAY)

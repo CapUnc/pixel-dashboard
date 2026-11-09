@@ -529,6 +529,20 @@ _S._hot.clear()
 _r = [{'id': 'curry'}]
 assert _S._hot_now(_r, 0) == _r and _S._hot_now(_r, 100) == _r and _S._hot_now(_r, 400) == []
 assert _S._hot_now(_r, 181 + 1800 + 1) == _r
+# The team's live game (to dos 20, 21): PLAYING NOW / NOW while it's on, gone once it's over, matched by id or start
+from pixel.slides import upcoming_now, event_calendar
+_inf = {'upcoming': [{'id': '7', 'date': '2026-11-10T01:00Z', 'opp': 'DAL', 'home': True, 'tv': ''},
+                     {'id': '8', 'date': '2026-11-12T01:00Z', 'opp': 'LAL', 'home': False, 'tv': ''}]}
+assert [l for _, l in upcoming_now(_inf, {'id': '7', 'state': 'in'})] == [True, False]
+assert [u['opp'] for u, _ in upcoming_now(_inf, {'id': '7', 'state': 'post'})] == ['LAL']
+assert [l for _, l in upcoming_now(_inf, {'id': '7', 'state': 'pre'})] == [False, False]
+assert upcoming_now({'upcoming': [{'date': '2026-11-10T01:00Z'}]}, {'id': 'x', 'start': '2026-11-10T01:00:00Z', 'state': 'in'})[0][1]
+_late = datetime(2026, 11, 9, 23, 30, tzinfo=TZ)  # 4 1/2 hours after a 7 PM start: overtime and a long delay
+_cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers': {k.key: 'off' for k in TEAMS} | {'wolves': 'live'}},
+    feeds={'info_wolves': SimpleNamespace(data=SAMPLE_INFO['wild'] | {'upcoming': [dict(_inf['upcoming'][0], date='2026-11-10T00:00Z')]}),
+           'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
+           [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
+assert _cal('in') is not None and _cal('post') is None
 print('ok')
 
 # Basketball lineup warnings: only a starter ruled out who has nothing counted yet this week
@@ -638,4 +652,18 @@ for _ in range(500):  # random: enough passes that two side by side would show u
     _names = _eng.Scheduler()._shuffled()
     _at = [i for i, n in enumerate(_names) if n.startswith('clock')]
     assert len(_at) == 4 and all(b - a > 1 for a, b in zip(_at, _at[1:])), _names
+# The team's live game (to dos 20, 21): PLAYING NOW / NOW while it's on, gone once it's over, matched by id or start
+from pixel.slides import upcoming_now, event_calendar
+_inf = {'upcoming': [{'id': '7', 'date': '2026-11-10T01:00Z', 'opp': 'DAL', 'home': True, 'tv': ''},
+                     {'id': '8', 'date': '2026-11-12T01:00Z', 'opp': 'LAL', 'home': False, 'tv': ''}]}
+assert [l for _, l in upcoming_now(_inf, {'id': '7', 'state': 'in'})] == [True, False]
+assert [u['opp'] for u, _ in upcoming_now(_inf, {'id': '7', 'state': 'post'})] == ['LAL']
+assert [l for _, l in upcoming_now(_inf, {'id': '7', 'state': 'pre'})] == [False, False]
+assert upcoming_now({'upcoming': [{'date': '2026-11-10T01:00Z'}]}, {'id': 'x', 'start': '2026-11-10T01:00:00Z', 'state': 'in'})[0][1]
+_late = datetime(2026, 11, 9, 23, 30, tzinfo=TZ)  # 4 1/2 hours after a 7 PM start: overtime and a long delay
+_cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers': {k.key: 'off' for k in TEAMS} | {'wolves': 'live'}},
+    feeds={'info_wolves': SimpleNamespace(data=SAMPLE_INFO['wild'] | {'upcoming': [dict(_inf['upcoming'][0], date='2026-11-10T00:00Z')]}),
+           'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
+           [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
+assert _cal('in') is not None and _cal('post') is None
 print('ok')

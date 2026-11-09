@@ -700,7 +700,7 @@ def _game_row(e, team_id):
     score = lambda c: int(float((c.get('score') or {}).get('value', 0))) if isinstance(c.get('score'), dict) else int(c.get('score') or 0)
     tv = next((b.get('media', {}).get('shortName') for b in comp.get('broadcasts') or []
                if b.get('media', {}).get('shortName')), '')
-    return {'date': e['date'], 'opp': them['team']['abbreviation'], 'home': us['homeAway'] == 'home',
+    return {'id': e.get('id'), 'date': e['date'], 'opp': them['team']['abbreviation'], 'home': us['homeAway'] == 'home',
             'us': score(us), 'them': score(them), 'won': us.get('winner'), 'tie': score(us) == score(them), 'tv': tv,
             'logo': us['team'].get('logos', [{}])[0].get('href') if us['team'].get('logos') else None}
 
