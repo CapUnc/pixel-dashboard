@@ -63,7 +63,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       5. a hyphenated last name on two lines (`GILGEOUS-` / `ALEXANDER`);
       6. the last name cut to fit, as a last resort.
     - It never scrolls. Every place that draws a player's name in an alert uses it (the card, the yellow and red card strips, any name in an animation). check.py: every sample with the three longest real names fits inside the border.
-    - Mock-up: `exports/plan-2026-11-09/card-options.png`, middle row.
+    - Mock-up: `exports/plan-2026-11-09/card-options.png`, bottom row (`TRIANTIS`, `GILGEOUS-` / `ALEXANDER`, `T.CHANCALAY`).
 29. **A new end card: bigger name and score, no sparkles** (Matt, 2026-11-09: lots of empty space in the middle, the moving colours don't look like much).
     - Today (`alert_card`, `anim.py:2262`): the label band, the name, the detail line, then both teams' names and scores small in the bottom corners, with the middle empty. The "moving colours" are five yellow sparkle dashes that blink.
     - **Picked (Matt, 2026-11-09): B, team tiles.** Mock-up `exports/plan-2026-11-09/card-options.png`, bottom row (top row is today, middle row was A).
@@ -174,8 +174,8 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - **Alerts (Matt, 2026-11-09): only when the added team is set to Live.** Live: alerts, live slides and the final. Digest: the live score now and then, and the final. Off: nothing. A "this week" team starts as Live. (`Engine.take_alerts` checks the tier for added teams. The Minnesota teams keep their alerts at every tier, as now.)
     - **Storage:** a new `follows` list in the settings, each with the league, ESPN id, short name, and an end time (none for the season), changed by its own actions (`follow_add`, `follow_remove`), like `set_tier`.
     - **Running it:** an added team gets everything a listed team does (game feed, team info, team page, the 3-day schedule, live slides, the final). Feeds and slides are set up at start-up, so a follow change saves and then restarts the service (about 5 s, the board shows the last picture meanwhile). Expiry is checked once a minute (the game's end time plus `FINAL_HOURS`) and restarts the same way.
-    - **Fixes this needs:** `game_feeds` maps each league to only one Minnesota team (`games.py:639`). If the Vikings reached the Super Bowl, the Super Bowl feed would pick the same game and show it twice. It becomes a set of every followed team in the league. The daily scene would call the Packers "Minnesota Packers" (`extras.py:355`); it uses each team's own name.
-    - Mock-up of the console in the chat (2026-11-09).
+    - **Fixes this needs:** `game_feeds` maps each league to only one Minnesota team (`games.py:639`). If the Vikings reached the Super Bowl, the Super Bowl feed would pick the same game and show it twice. It becomes a set of every followed team in the league.
+    - The console look (from the chat mock-up, 2026-11-09): each league's card lists its teams, one row each with the Live / Digest / Off control. Added teams carry a `THIS WEEK` badge and an × to remove. Under them, `+ Follow a team` opens a search box over that league's teams; pick one, then `Whole season` or `This week only`.
 42. **The current mix, under the live view** (Matt, 2026-11-09).
     - A box under the live view on Home, updated with the rest of the page (every 2 s):
       - **One line saying what's going on:** "Normal rotation: every slide 30 s, a photo every 3 to 6 slides." Or: "2 live games: they share 50% of the slots, the rotation gets the rest." Or: "Wild at the break: its summary showed once; it gives its share back until play resumes."
@@ -183,7 +183,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - **Up next:** the next 6 slides in order, live turns included, so you can see the spacing.
       - **Pinned and test-mode overrides** show here too.
     - **Behind it:** `Engine.state()` gains a `mix` block, read under the engine lock. The scheduler starts remembering which live games had a slide on their last turn (it doesn't keep that today) and works out the next 6 picks without using them up.
-    - Mock-up of the box in the chat (2026-11-09).
+    - The look (from the chat mock-up, 2026-11-09): a card titled "Current mix" with the one-line summary, the split bar, a small table of each share, then "Up next" as a row of small tags coloured to match the bar.
 43. **Alert samples grouped by sport** (Matt, 2026-11-09).
     - The console's alert list is one long list today. It becomes collapsible groups: Football, Hockey, Soccer, Baseball, Basketball, Fantasy. Each opens to its Play buttons.
     - `state()` sends each sample's sport with its name (every sample already has one). "Close game late" goes under Football; "Fantasy odds flip" (to do 40) under Fantasy. The per-sport "Win" samples (to do 39) go in their sports.
@@ -223,17 +223,14 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - **The wide shot needs reworking.** In a real rink the crowd is all around the box, not just inside its window. Behind the glass, fans fill the whole width of the picture above the boards. Glass panes with thin posts run the whole length of the boards, not only over the box. The box itself is a darker opening in the boards, behind its own glass, with the door in the boards. (The photos are taken at an angle, so ours stays straight on.)
       - **The boards (the wall) need work:** still mostly the light grey used now, with a **blue stripe along the top** and the **yellow stripe along the bottom**. In place of plain coloured squares, made-up ads: short nonsense brand names in the small font, each with a little made-up logo shape (a leaf, a swoosh, a block letter) in its own colour, spaced along the boards. No real companies.
     - Today: the skater is drawn side-on facing right the whole time, and the inside of the box is a flat dark navy. The card doesn't say how long the penalty is.
-    - Plan (beats, at 75 ms a frame, about 9 s as now):
-      1. The door opens and he skates in from the left, side-on, as now (about 18 frames).
-      2. **He steps up into the box and turns to face us** (a new front-facing skater, sitting; 4 frames to turn).
-      3. The door shuts (about 8 frames).
-      4. **Head down:** after a short beat, his head drops, helmet tipped forward, shoulders slumped (a new pose; 3 frames to drop, then held). The penalty clock on the glass starts counting down from 2:00.
+    - Plan so far (beats at 75 ms a frame, about 9 s as now; frame counts settle in round 2):
+      1. **Wide shot:** the crowd fills the picture above the boards, glass all along, the box a darker opening. The door opens and he skates in from the left, side-on, as now (about 18 frames).
+      2. He steps up into the box and the door shuts (about 12 frames).
+      3. **Cut to the close-up:** him at double size, facing us, the crowd above, the team stripe, the bench, bottles and stick rack behind him, the penalty clock on the glass counting down from 2:00.
+      4. **Head down:** after a short beat, his head drops, helmet tipped forward, shoulders slumped (3 frames to drop, then held).
       5. Then the end card. Its detail line gains the minutes: `TRIPPING 2 MIN`.
-    - **The background:** a real penalty box in place of the dark navy. Options so far:
-      - **A, the crowd behind the glass:** fans in rows behind and above the box, in both teams' colours, with arena lights.
-      - **B, inside the box:** a back wall with the team's colour stripe, a bench, a stick rack, water bottles, and the timekeeper's window with the clock.
-      - **C, both:** the box's back wall is low glass, so the crowd shows above the bench.
-    - New `art()` poses: front-facing sitting skater, and the same with head down. Contact sheet first, then the review page.
+    - **Next step:** a round 2 mock-up of the wide shot (the crowd all around, the new boards), then a contact sheet of the whole thing, then the review page.
+    - New `art()` drawings: the front-facing sitting skater and the same with his head down (done properly, not the round 1 stand-ins), and the made-up ads.
 
 ### Later
 
