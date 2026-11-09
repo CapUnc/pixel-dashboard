@@ -167,13 +167,8 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
     - Console samples: one "Win" per sport (football, hockey, soccer, baseball, basketball), since the logo and colours differ.
 40. **Fantasy: better wording than "lead change"** (Matt, 2026-11-09: it's the win chance crossing 50%, not a real lead change).
     - Today: the tug-of-war bar, then a band reading `AHEAD!` or `BEHIND`, then `LEAD CHANGE`, the league name, and `51% TO WIN`. It fires when Matt's win chance crosses 51% or 49%.
-    - Ideas (band, then the line under it):
-      1. `FAVORED!` / `ODDS FLIPPED` (and `UNDERDOG` / `ODDS FLIPPED`). **Recommended:** it says what changed, and it's short enough for the big font.
-      2. `NOW FAVORED` / `NOW UNDERDOG`, the line under it just the league.
-      3. `ON TRACK!` / `PROJECTED WIN` (and `OFF TRACK` / `PROJECTED LOSS`).
-      4. `TIDE TURNS` / `YOU'RE FAVORED` (and `TIDE TURNS` / `THEY'RE FAVORED`).
-    - The `51% TO WIN` line stays in every option. The console sample becomes "Fantasy odds flip".
-    - Asks: which one.
+    - **Picked (Matt, 2026-11-09):** the band reads `FAVORED!` (teal) or `UNDERDOG` (coral), then `ODDS FLIPPED`, the league name, and `51% TO WIN`. The tug-of-war bar before it stays. "LEAD CHANGE" goes everywhere it appears.
+    - The console sample becomes "Fantasy odds flip".
 
 ### Console
 
@@ -198,7 +193,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
     - Mock-up of the box in the chat (2026-11-09).
 43. **Alert samples grouped by sport** (Matt, 2026-11-09).
     - The console's alert list is one long list today. It becomes collapsible groups: Football, Hockey, Soccer, Baseball, Basketball, Fantasy. Each opens to its Play buttons.
-    - `state()` sends each sample's sport with its name (every sample already has one). "Close game late" goes under Football; "Fantasy lead change" (renamed in to do 40) under Fantasy. The per-sport "Win" samples (to do 39) go in their sports.
+    - `state()` sends each sample's sport with its name (every sample already has one). "Close game late" goes under Football; "Fantasy odds flip" (to do 40) under Fantasy. The per-sport "Win" samples (to do 39) go in their sports.
 44. **Add photos from the console** (Matt, 2026-11-09).
     - Today the Photos page only edits crops; there's no upload.
     - Change:
