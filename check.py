@@ -565,6 +565,12 @@ for _k, _p in enumerate(_fp):
 _fp.append(dict(_fp[0], type={'text': 'Technical Foul'}, clock={'displayValue': '9:10'}))  # the double logged again
 assert fouls(_fp) == {'1': {'tf': 2, 'ff': 0}, '2': {'tf': 1, 'ff': 1}}, fouls(_fp)
 assert hoops_points({'pts': 20, 'tf': 2, 'ff': 1}, {'pts': 1, 'tf': -2, 'ff': -2}) == 14
+# Stocks (to do 24): no TODAY slide unless the market has traded today; the month shows regardless
+_sx = [dict(st, last_trade=datetime(2026, 11, 6, 15, 0, tzinfo=TZ).timestamp()) for st in X.SAMPLE_STOCKS]  # a Friday
+_sc2 = lambda d: SimpleNamespace(now=d, settings={'stocks': True}, feeds={'stocks': SimpleNamespace(data=_sx)})
+assert _SL['stocks'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is None  # Sunday
+assert _SL['stocks_month'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is not None
+assert _SL['stocks'][0](_sc2(datetime(2026, 11, 6, 16, 0, tzinfo=TZ))) is not None  # Friday after the close
 print('ok')
 
 # Basketball lineup warnings: only a starter ruled out who has nothing counted yet this week
@@ -710,4 +716,10 @@ for _k, _p in enumerate(_fp):
 _fp.append(dict(_fp[0], type={'text': 'Technical Foul'}, clock={'displayValue': '9:10'}))  # the double logged again
 assert fouls(_fp) == {'1': {'tf': 2, 'ff': 0}, '2': {'tf': 1, 'ff': 1}}, fouls(_fp)
 assert hoops_points({'pts': 20, 'tf': 2, 'ff': 1}, {'pts': 1, 'tf': -2, 'ff': -2}) == 14
+# Stocks (to do 24): no TODAY slide unless the market has traded today; the month shows regardless
+_sx = [dict(st, last_trade=datetime(2026, 11, 6, 15, 0, tzinfo=TZ).timestamp()) for st in X.SAMPLE_STOCKS]  # a Friday
+_sc2 = lambda d: SimpleNamespace(now=d, settings={'stocks': True}, feeds={'stocks': SimpleNamespace(data=_sx)})
+assert _SL['stocks'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is None  # Sunday
+assert _SL['stocks_month'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is not None
+assert _SL['stocks'][0](_sc2(datetime(2026, 11, 6, 16, 0, tzinfo=TZ))) is not None  # Friday after the close
 print('ok')

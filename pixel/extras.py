@@ -181,7 +181,8 @@ def fetch_stocks():
         _, month = _chart(symbol, '1mo', '1d')
         period = meta.get('currentTradingPeriod', {}).get('regular', {})
         out.append({'name': name, 'price': meta['regularMarketPrice'], **today, 'month': month,
-                    'open': period.get('start', 0) <= time.time() <= period.get('end', 0)})
+                    'open': period.get('start', 0) <= time.time() <= period.get('end', 0),
+                    'last_trade': meta.get('regularMarketTime')})  # when it last traded: is today a market day?
     return out
 
 

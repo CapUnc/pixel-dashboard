@@ -20,9 +20,6 @@ Build in this order, top to bottom. The numbers stay as they are, so "do N" stil
 
 _Why here:_ No order between them; none depends on another.
 
-24. **Stocks: no TODAY slide when the market didn't open today** (Matt, 2026-11-09).
-    - Today the TODAY slide shows the last session's numbers on weekends and holidays.
-    - Change: Yahoo's `regularMarketTime` (the last trade) is kept with the data. If it isn't today (Central time), the TODAY slide returns `None` and only the 1 MONTH slide shows. That handles weekends and every market holiday with no holiday list. Side effect: on a weekday before 8:30 AM only the month shows too, which seems right.
 25. **League leaders: only players who qualify** (Matt, 2026-11-09).
     - Today `top5_flags` (`games.py:717`) takes ESPN's leader lists as they are, with no minimum. Checked live: Anthony Edwards is 3rd in 3-pointers a game (4.5) after 4 of Minnesota's games. The same lists have a 100% free-throw shooter and a 74.9 efficiency rating.
     - **Change (Matt, 2026-11-09: use an official source, not our own sums):** take the leaders from the leagues themselves, which already leave out players who don't qualify.

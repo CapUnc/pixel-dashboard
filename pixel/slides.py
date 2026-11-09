@@ -1899,6 +1899,9 @@ def stocks(month):
         data = ctx.feeds['stocks'].data if 'stocks' in ctx.feeds else None
         if not data or not _on(ctx, 'stocks') or (month and not data[0].get('month')):
             return None
+        traded = data[0].get('last_trade')
+        if not month and traded and datetime.fromtimestamp(traded, ctx.now.tzinfo).date() != ctx.now.date():
+            return None  # no trading yet today: a weekend, a holiday, or before the open (to do 24)
         img = new()
         draw_centered(img, 0, '1 MONTH' if month else 'TODAY', GRAY)
         for i, st in enumerate(data[:2]):
