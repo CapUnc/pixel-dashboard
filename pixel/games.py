@@ -458,6 +458,7 @@ def parse_game(raw, ours, sport):
     teams = [{'abbr': c['team']['abbreviation'], 'id': c['id'], 'score': int(c.get('score') or 0),
               'colors': [c['team'].get('color'), c['team'].get('alternateColor')],
               'home': c['homeAway'] == 'home', 'logo': c['team'].get('logo'),
+              'name': (c['team'].get('shortDisplayName') or '').upper(),  # VIKINGS; a college's short name
               'record': next((r.get('summary') for r in c.get('records') or [] if r.get('summary')), '')}
              for c in comp['competitors']]
     teams.sort(key=lambda t: (t['abbr'] != ours, t['home']))

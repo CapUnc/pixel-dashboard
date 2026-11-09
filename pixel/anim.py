@@ -525,12 +525,19 @@ def td_return(alert):
     return opening + seg(burst, 30) + seg(score, 24) + _end(beat(score) + celebrate(alert, 'TOUCHDOWN'))
 
 
-def uprights(d, flash=False):
-    """Behind the kicker, looking at the goalposts: night stadium, the field, thick yellow posts on a curved base."""
+def uprights(img, flash=False, home=None):
+    """Behind the kicker, looking at the goalposts: night stadium, the home team's end zone with its name in it
+    (to do 37), the goal line, the field, thick yellow posts on a curved base at the back of the end zone."""
+    d = ImageDraw.Draw(img)
     rink_back(d, 36, 26)
     d.rectangle([LO, 36, HI, HI], fill=FIELD)
-    for y in (42, 50, 59):  # yard lines running away from us
+    for y in (50, 59):  # yard lines running away from us
         d.line([(LO, y), (HI, y)], fill=(60, 160, 80))
+    if home:
+        zone = team_color(home['colors'])
+        d.rectangle([LO, 36, HI, 45], fill=zone)
+        small(img, 39, home.get('name') or home['abbr'], tuple((v + 255) // 2 for v in zone))  # a light tint
+    d.line([(LO, 46), (HI, 46)], fill=WHITE)  # the goal line
     color = WHITE if flash else YELLOW
     d.rectangle([31, 30, 33, 44], fill=color)  # the base post
     d.rectangle([20, 29, 44, 31], fill=color)  # crossbar
@@ -571,7 +578,8 @@ def kick(alert, label, outcome):
         d = ImageDraw.Draw(img)
         doink = (outcome == 'HIT CROSSBAR' and CROSSBAR_AT <= t < CROSSBAR_AT + 0.04
                  or outcome == 'HIT UPRIGHT' and UPRIGHT_AT <= t < UPRIGHT_AT + 0.04)
-        uprights(d, flash=(outcome == 'good' and t > 0.7 and int(t * 20) % 2 == 0) or doink)
+        uprights(img, flash=(outcome == 'good' and t > 0.7 and int(t * 20) % 2 == 0) or doink,
+                 home=next((s for s in (alert['left'], alert['right']) if s.get('home')), None))
         x, y, size = 32, 56 - 44 * ease(t), 4 - 2 * t  # flies away from us and shrinks
         if outcome == 'BLOCKED':
             hit_y = 56 - 44 * ease(BLOCK_AT)  # all but at the bar, headed straight between the posts
@@ -2131,7 +2139,7 @@ def heartbeat(alert):
 
 def fantasy_flip(alert):
     """A tug of war: Matt's teal against his opponent's coral, the split sliding across the middle as the win
-    chance goes from one side of 50% to the other, then AHEAD! or BEHIND."""
+    chance goes from one side of 50% to the other, then FAVORED! or UNDERDOG and ODDS FLIPPED (to do 40)."""
     me, opp = alert['team'], alert['other']
     ahead = alert['after'] > 0.5
 
@@ -2151,7 +2159,7 @@ def fantasy_flip(alert):
 
     def say(img, t):
         band(img, 8, 22, TEAL if ahead else CORAL, alert['label'], max_scale=3)
-        small(img, 36, 'LEAD CHANGE', WHITE)
+        small(img, 36, 'ODDS FLIPPED', WHITE)
         small(img, 45, alert['sub'], GRAY)
         small(img, 54, f"{round(alert['after'] * 100)}% TO WIN", TEAL if ahead else CORAL)
     return seg(tug, 36) + beat(tug) + seg(say, 30)
@@ -2256,7 +2264,7 @@ def card_alert(alert):
     return a
 
 
-CARD_ONLY = {'two_point': 'CONVERSION'}  # alerts that are just the card (with this detail line if they have none)
+CARD_ONLY = {'two_point': 'CONVERSION', 'two_point_fail': '2-PT TRY FAILS', 'turnover': ''}  # alerts that are just the card (with this detail line if they have none)
 CARD_MS, CARD_SECONDS, CUSHION_MS = 250, 4.0, 1000  # card pictures; how long the card stays (D1); see steps()
 OLD_HOLD_MS = 2000  # alerts not redesigned yet: their last frame held this long, as before
 

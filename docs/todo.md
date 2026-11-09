@@ -10,42 +10,12 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
+- **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
 - **The 2026-11-09 batch is decided.** Every item from 20 to 45 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
-
-### 1. Alerts on the new card
-
-_Why here:_ 27 and 38 are cards themselves (like the 2-point card, `alert_card`), so building them after 29 means one review, not two. The rest are small and independent.
-
-27. **Interception labelled right, and a plain card for other turnovers** (Matt, 2026-11-09).
-    - The console sample called "Turnover" is the interception animation. It's renamed "Interception" (the "Fumble" sample stays).
-    - Today any turnover that isn't an interception plays the fumble animation, including a turnover on downs or a muffed punt.
-    - Change: the fumble animation plays only when ESPN says fumble. Anything else gets a text card that drops in, like the 2-point card: `TURNOVER` with `ON DOWNS`, `MUFFED PUNT`, or nothing, plus the score. A new "Turnover" sample for it.
-38. **Failed 2-point try** (Matt, 2026-11-09).
-    - Today a failed try plays nothing. The recordings have real ones ("...ATTEMPT FAILS", Detroit and the Giants).
-    - Change: a new kind, `two_point_fail`, found the same way as the good one (`point_after`, `alerts.py:58`): `TWO-POINT` with `FAILS`, `FAILED` or `NO GOOD`.
-      - Like the good one, it's a card that drops in: `NO GOOD` band in the trying team's colour, the team, `2-PT TRY FAILS`, and the score.
-      - A new console sample, and a check.py test replaying the Detroit game.
-36. **Hockey overtime goal: the same as a regular goal, and small hockey fixes** (Matt, 2026-11-09).
-    - It already is the same animation: an overtime goal is a normal goal with an `OVERTIME` tag that no longer shows anywhere. The "Overtime goal" sample goes from the console, and the win alert follows as now.
-    - **Found while checking:**
-      - A misconduct penalty (`MISCONDUCT 5`) played a penalty alert, though the code means to skip misconducts. Skip it.
-      - A penalty ESPN never renamed from its placeholder ("Penalty Shot Infraction", Boldy's in overtime on Nov 7) never alerted at all. If the placeholder still stands after 2 minutes, play it as a plain `PENALTY`.
-
-37. **Field goals: an end zone in front of the posts** (Matt, 2026-11-09).
-    - Today the field-goal view (`uprights()`, `anim.py:529`) is grass right up to the posts.
-    - Change, mock-up `exports/plan-2026-11-09/fg-endzone.png` (top row today; middle row a plain end zone; bottom row with the team name in it):
-      - The end zone runs from the horizon (y 36) to a white goal line at y 46, in the home team's colour, which is how real stadiums paint it. Grass with yard lines runs from there down.
-      - The posts stand at the back of the end zone, as they do in a real stadium.
-    - Used by every field goal and extra point, and the blocked kick.
-    - **Picked (Matt, 2026-11-09): with the team name.** The home team's name (`VIKINGS`) across the end zone in a light tint of its colour, as in the bottom row, partly behind the post's base. Every NFL name fits in the small font (the longest, `COMMANDERS` and `BUCCANEERS`, are 40 px); college teams use their short name.
-40. **Fantasy: better wording than "lead change"** (Matt, 2026-11-09: it's the win chance crossing 50%, not a real lead change).
-    - Today: the tug-of-war bar, then a band reading `AHEAD!` or `BEHIND`, then `LEAD CHANGE`, the league name, and `51% TO WIN`. It fires when Matt's win chance crosses 51% or 49%.
-    - **Picked (Matt, 2026-11-09):** the band reads `FAVORED!` (teal) or `UNDERDOG` (coral), then `ODDS FLIPPED`, the league name, and `51% TO WIN`. The tug-of-war bar before it stays. "LEAD CHANGE" goes everywhere it appears.
-    - The console sample becomes "Fantasy odds flip".
 
 ### 2. The win screen (every sport)
 

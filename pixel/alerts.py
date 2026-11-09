@@ -36,16 +36,16 @@ def _alert(kind, game, team, label, sub='', **extra):
             'league': game.get('league', 'team'),
             'team': {k: side.get(k) for k in ('abbr', 'colors', 'score', 'logo')},
             'other': {k: other[k] for k in ('abbr', 'colors', 'score')},
-            'left': {k: game['left'][k] for k in ('abbr', 'colors', 'score')},
-            'right': {k: game['right'][k] for k in ('abbr', 'colors', 'score')}, **extra}
+            'left': {k: game['left'].get(k) for k in ('abbr', 'colors', 'score', 'home', 'name')},
+            'right': {k: game['right'].get(k) for k in ('abbr', 'colors', 'score', 'home', 'name')}, **extra}
 
 
 def fantasy_flip(league, me_nick, opp_nick, before, after):
     """Matt's projected winner changed in a fantasy matchup: his win chance crossed 50% one way or the other."""
-    ahead = after > 0.5
+    ahead = after > 0.5  # it's the odds crossing 50%, not a real lead change (to do 40)
     me = {'abbr': me_nick, 'colors': ['2fd3b0', '2fd3b0'], 'score': round(after * 100)}
     opp = {'abbr': opp_nick, 'colors': ['ff7a59', 'ff7a59'], 'score': round((1 - after) * 100)}
-    return {'kind': 'fantasy_flip', 'sport': 'football', 'label': 'AHEAD!' if ahead else 'BEHIND', 'sub': league,
+    return {'kind': 'fantasy_flip', 'sport': 'football', 'label': 'FAVORED!' if ahead else 'UNDERDOG', 'sub': league,
             'game_id': f'fantasy {league}', 'team': me, 'other': opp, 'left': me, 'right': opp,
             'before': before, 'after': after, 'fantasy': 'mine', 'mn': True}
 
@@ -74,6 +74,8 @@ def point_after(p, game, team):
     up = (p.get('text') or '').upper()
     if 'TWO-POINT' in up and ('SUCCEEDS' in up or 'ATTEMPT IS GOOD' in up):
         return [_alert('two_point', game, team, '2-PT GOOD')]
+    if 'TWO-POINT' in up and any(w in up for w in ('FAILS', 'FAILED', 'NO GOOD')):  # to do 38
+        return [_alert('two_point_fail', game, team, 'NO GOOD')]
     if 'EXTRA POINT IS GOOD' in up:
         return [_alert('extra_point', game, team, 'EXTRA POINT')]
     return []
@@ -111,9 +113,15 @@ def football(p, game, scorer):
         out.append(_alert('safety', game, scorer or offense, 'SAFETY', '+2'))
     elif p.get('isTurnover') or kind in ('Interception', 'Pass Interception Return', 'Fumble Recovery (Opponent)'):
         defense = game['right']['id'] if str(offense) == str(game['left']['id']) else game['left']['id']
-        what = 'INTERCEPTION' if 'Interception' in kind or 'INTERCEPTED' in up else 'FUMBLE'
         by = re.search(r'(?:INTERCEPTED|RECOVERED) by ([A-Z][\w.\'-]+)', text, re.I)
-        out.append(_alert('big_play', game, defense, 'TURNOVER', what, player=by[1].upper() if by else '', text=text))
+        if 'Interception' in kind or 'INTERCEPTED' in up:
+            out.append(_alert('big_play', game, defense, 'TURNOVER', 'INTERCEPTION', player=by[1].upper() if by else ''))
+        elif 'MUFF' in up:  # the kicking team gets it back (to do 27)
+            out.append(_alert('turnover', game, offense, 'TURNOVER', 'MUFFED PUNT' if 'PUNT' in up else ''))
+        elif 'Fumble' in kind or 'FUMBLE' in up:
+            out.append(_alert('big_play', game, defense, 'TURNOVER', 'FUMBLE', player=by[1].upper() if by else ''))
+        else:  # on downs, or anything else ESPN calls a turnover: a plain card
+            out.append(_alert('turnover', game, defense, 'TURNOVER', 'ON DOWNS' if 'DOWNS' in up or 'Downs' in kind else ''))
     elif yards >= 20 and kind in ('Rush', 'Pass Reception'):
         catch = re.search(r' to ([A-Z][\w.\'-]+)', text) if kind == 'Pass Reception' else None
         out.append(_alert('big_play', game, offense, 'BIG PLAY', f"{yards} YD {'RUN' if kind == 'Rush' else 'RECEPTION'}",
@@ -137,11 +145,27 @@ def _placeholder(p):
     return (p.get('type') or {}).get('id') == '143'
 
 
-def hockey(p, game):
+def _pending(p):
+    """Not settled yet, so checked again next poll: the placeholder, and a misconduct (ESPN sometimes posts a
+    fighting major as 'Misconduct' first, to do 36)."""
+    return _placeholder(p) or (p.get('type') or {}).get('text') == 'Misconduct'
+
+
+PLACEHOLDER_WAIT = 120  # seconds: a placeholder still not renamed after this plays as a plain PENALTY (to do 36)
+
+
+def hockey(p, game, state=None):
     kind, text = p['type']['text'], p.get('text') or ''
     team = (p.get('team') or {}).get('id')
     if _placeholder(p):
-        return []
+        first = (state if state is not None else {}).setdefault('placeholders', {}).setdefault(p.get('id'), time.time())
+        if time.time() - first < PLACEHOLDER_WAIT:
+            return []
+        state['seen'].add(p.get('id'))  # once, even if ESPN renames it later
+        a = _alert('penalty', game, team, 'PENALTY', '', player=_name(text), text=text,
+                   minutes=int(p['type'].get('penaltyMinutes') or 2))
+        a['sub2'] = f"{a['other']['abbr']} POWER PLAY"
+        return [a]
     if 'Penalty Shot' in kind or 'PENALTY SHOT' in text.upper():
         scored = p.get('scoringPlay')
         return [_alert('ps_goal' if scored else 'ps_save', game, team, 'GOAL!' if scored else 'SAVE!',
@@ -149,13 +173,13 @@ def hockey(p, game):
     if p['type'].get('id') == '505' or kind == 'Goal':
         strength = ((p.get('strength') or {}).get('text') or '') + ' ' + ((p.get('shotInfo') or {}).get('text') or '')
         tag = 'EMPTY NET' if 'Empty Net' in strength else 'POWER PLAY' if 'Power Play' in strength else \
-            'SHORTHANDED' if 'Shorthanded' in strength else 'OVERTIME' if (p.get('period') or {}).get('number', 0) > 3 else ''
+            'SHORTHANDED' if 'Shorthanded' in strength else ''  # an overtime goal is a plain goal (to do 36)
         a = _alert('empty_net' if tag == 'EMPTY NET' else 'goal_hockey', game, team, 'GOAL!', '', tag=tag,
                    player=_name(text), text=text)
         a['sub'] = f"{a['team']['abbr']} SCORES"
         return [a]
     minutes = p.get('penaltyMinutes') or p['type'].get('penaltyMinutes')  # ESPN keeps it on the type
-    if minutes and p['type'].get('penaltyType') != 'Misconduct':  # a misconduct gives no power play
+    if minutes and 'Misconduct' not in (kind, p['type'].get('penaltyType')):  # a misconduct gives no power play
         a = _alert('penalty', game, team, 'PENALTY', kind.upper(), player=_name(text), text=text,
                    minutes=int(minutes))
         a['sub2'] = f"{a['other']['abbr']} POWER PLAY"
@@ -275,7 +299,7 @@ def detect(prev, game, raw, state):
     sport, out = game['sport'], []
     plays = _plays(raw, sport)
     new = list({p.get('id'): p for p in plays if p.get('id') not in state['seen']}.values())  # a play can be listed twice
-    state['seen'].update(p.get('id') for p in new if not (sport == 'hockey' and _placeholder(p)))  # re-check placeholders until renamed
+    state['seen'].update(p.get('id') for p in new if not (sport == 'hockey' and _pending(p)))  # re-check until renamed
     first = state.pop('first', False)
     if first:
         if sport == 'basketball':
@@ -296,11 +320,11 @@ def detect(prev, game, raw, state):
             last = score
             found = football(p, game, scorer)
             if any(a['kind'].startswith('td_') for a in found) and not any(
-                    a['kind'] in ('extra_point', 'two_point') for a in found) and 'POINT' not in (p.get('text') or '').upper():
+                    a['kind'] in ('extra_point', 'two_point', 'two_point_fail') for a in found) and 'POINT' not in (p.get('text') or '').upper():
                 state.setdefault('pat', {})[p['id']] = found[0]['team']['abbr']  # watch for the try in later polls
             out += found
         elif sport == 'hockey':
-            out += hockey(p, game)
+            out += hockey(p, game, state)
         elif sport == 'soccer':
             out += soccer(p, game)
         elif sport == 'baseball':
@@ -348,9 +372,10 @@ def detect(prev, game, raw, state):
 # ---------- Test mode: one sample per row of the spec's alert table ----------
 
 def _sample_game(sport, left=('MIN', ['4f2683', 'ffc62f'], 21), right=('GB', ['204e32', 'ffb612'], 17)):
+    names = {'football': ('VIKINGS', 'PACKERS')}.get(sport, (None, None))
     league = {'football': 'nfl', 'hockey': 'nhl', 'baseball': 'mlb', 'basketball': 'nba'}.get(sport, 'team')
     side = lambda abbr, colors, score, tid, home: {
-        'abbr': abbr, 'colors': colors, 'score': score, 'id': tid, 'home': home,
+        'abbr': abbr, 'colors': colors, 'score': score, 'id': tid, 'home': home, 'name': names[not home],
         'logo': f'https://a.espncdn.com/i/teamlogos/{league}/500/scoreboard/{abbr.lower()}.png' if league != 'team' else None}
     return {'id': 'sample', 'sport': sport, 'league': league, 'left': side(*left, '1', True),
             'right': side(*right, '2', False)}
@@ -383,17 +408,18 @@ SAMPLES = {
     'Blocked kick': _s('blocked', 'football', 'BLOCKED!', 'FIELD GOAL', team='right'),
     'Extra point': _s('extra_point', 'football', 'EXTRA POINT'),
     '2-point conversion': _s('two_point', 'football', '2-PT GOOD'),
+    '2-point try fails': _s('two_point_fail', 'football', 'NO GOOD', team='right'),
     'Safety': _s('safety', 'football', 'SAFETY', '+2'),
     'Big play (your player)': dict(_s('big_play', 'football', 'BIG PLAY', '38 YD RECEPTION', player='J.JEFFERSON',
                                       play='Pass Reception', yards=38), fantasy='mine'),
-    'Turnover': _s('big_play', 'football', 'TURNOVER', 'INTERCEPTION', player='H.SMITH'),
+    'Interception': _s('big_play', 'football', 'TURNOVER', 'INTERCEPTION', player='H.SMITH'),
     'Fumble': _s('big_play', 'football', 'TURNOVER', 'FUMBLE', player='B.CASHMAN'),
+    'Turnover': _s('turnover', 'football', 'TURNOVER', 'ON DOWNS'),
     'Red zone': dict(_s('red_zone', 'football', 'RED ZONE', 'GB 14', player='J.ADDISON'), fantasy='mine'),
     'Hockey goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', player='K.KAPRIZOV'),
     'Empty-net goal': _s('empty_net', 'hockey', 'GOAL!', 'MIN SCORES', tag='EMPTY NET', player='J.ERIKSSON EK'),
     'Power-play goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', tag='POWER PLAY', player='M.ZUCCARELLO'),
     'Shorthanded goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', tag='SHORTHANDED', player='M.FOLIGNO'),
-    'Overtime goal': _s('goal_hockey', 'hockey', 'GOAL!', 'MIN SCORES', tag='OVERTIME', player='K.KAPRIZOV'),
     'Penalty': dict(_s('penalty', 'hockey', 'PENALTY', 'TRIPPING', team='right', player='J.BENN', minutes=2),
                     sub2='MIN POWER PLAY'),
     'Penalty shot goal': _s('ps_goal', 'hockey', 'GOAL!', 'PENALTY SHOT', player='K.KAPRIZOV'),
@@ -422,5 +448,5 @@ SAMPLES = {
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
     'Win': _s('win', 'football', 'WIN', '21-17'),
     'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),
-    'Fantasy lead change': fantasy_flip('EMPIRE LEAGUE', 'MEIGHB', 'MCKINN', 0.45, 0.53),
+    'Fantasy odds flip': fantasy_flip('EMPIRE LEAGUE', 'MEIGHB', 'MCKINN', 0.45, 0.53),
 }

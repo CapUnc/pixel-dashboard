@@ -420,6 +420,44 @@ if rec.exists():
     kinds = [a['kind'] for a in feed.alerts]
     assert kinds.count('td_pass') == 2 and 'two_point' in kinds and kinds[-1] == 'win', kinds
 
+# Turnovers (to do 27): fumble animation only for a fumble; downs and a muffed punt get the plain card
+from pixel import alerts as _A
+_g = _A._sample_game('football')
+_to = lambda kind, text: [(a['kind'], a['sub'], a['team']['abbr'])
+                          for a in _A.football({'type': {'text': kind}, 'text': text, 'isTurnover': True,
+                                                'start': {'team': {'id': '2'}}}, _g, None)]
+assert _to('Pass Interception Return', 'X pass INTERCEPTED by H.Smith at 50') == [('big_play', 'INTERCEPTION', 'MIN')]
+assert _to('Fumble Recovery (Opponent)', 'X FUMBLES, RECOVERED by MIN-B.Cashman') == [('big_play', 'FUMBLE', 'MIN')]
+assert _to('Punt', 'P punts 40 yards. A.Returner MUFFS catch, RECOVERED by GB-X') == [('turnover', 'MUFFED PUNT', 'GB')]
+assert _to('Turnover on Downs', 'J.Love pass incomplete') == [('turnover', 'ON DOWNS', 'MIN')]
+assert _to('Rush', 'J.Love up the middle') == [('turnover', '', 'MIN')]
+
+# A failed 2-point try (to do 38): Detroit's at the Vikings game, Nov 1, plays the NO GOOD card for DET
+rec = Path('data/recordings/nfl/2026-11-01-MIN-at-DET.jsonl.gz')
+if rec.exists():
+    from pixel.recorder import read
+    feed = G.GameFeed('t', 'football/nfl', 'football', ours='MIN')
+    for poll in read(rec):
+        feed.parse(poll['raw'])
+    fails = [a['team']['abbr'] for a in feed.alerts if a['kind'] == 'two_point_fail']
+    assert fails == ['DET'] and 'two_point' in [a['kind'] for a in feed.alerts], fails
+
+# Wild vs Lightning (Nov 7, to do 36): Foligno's 'Misconduct' plays nothing; Boldy's overtime penalty, never renamed
+# from the placeholder, plays a plain PENALTY after 2 minutes; the overtime goal has no OVERTIME tag
+rec = Path('data/recordings/nhl/2026-11-07-TB-at-MIN.jsonl.gz')
+if rec.exists():
+    from pixel.recorder import read
+    _clock = [0]
+    _A.time, _keep = SimpleNamespace(time=lambda: _clock[0]), _A.time
+    feed = G.GameFeed('t', 'hockey/nhl', 'hockey', ours='MIN')
+    for poll in read(rec):
+        _clock[0] = poll['t']
+        feed.parse(poll['raw'])
+    _A.time = _keep
+    pens = [(a['sub'], a['player']) for a in feed.alerts if a['kind'] == 'penalty']
+    assert 'MISCONDUCT' not in [p[0] for p in pens] and pens[-1] == ('', 'M.BOLDY'), pens
+    assert not any(a.get('tag') == 'OVERTIME' for a in feed.alerts)
+
 # Wolves dunks (Nov 2 vs MIL): all three made ones, two of them relabelled from a layup and a tip shot minutes
 # later; none for the blocked one or Milwaukee's miss; the gap skips the rest rather than saving them
 rec = Path('data/recordings/nba/2026-11-02-MIL-at-MIN.jsonl.gz')
@@ -496,7 +534,7 @@ _bc = SimpleNamespace(now=datetime(2026, 11, 1, 14, 0), elapsed=0, scrolls=[], c
 assert _S.live_game('vikings')(_bc) is None and _S.break_summary('vikings')(_bc) is not None
 _g['break_since'] -= 600
 assert _S.break_summary('vikings')(_bc) is None
-# Fantasy lead change: an alert when the win chance crosses 50% while NFL games are on, nothing inside 49-51%
+# Fantasy odds flip: an alert when the win chance crosses 50% while NFL games are on, nothing inside 49-51%
 from pixel.engine import Engine as _E
 _lg = lambda w: {'nfl_live': True, 'leagues': [{'id': 'L', 'name': 'Empire', 'nick': {1: 'ME', 2: 'YOU'},
                                                 'mine': ({'roster': 1, 'win': w}, {'roster': 2, 'win': 1 - w})}]}
@@ -505,7 +543,7 @@ _e = _E({'fantasy': _fz2}, SimpleNamespace(__getitem__=lambda s, k: None))
 for _w in (0.45, 0.50, 0.47, 0.53):
     _fz2.data = _lg(_w)
     _e.fantasy_flips()
-assert [q[2]['label'] for q in _e.queue] == ['AHEAD!'], _e.queue
+assert [q[2]['label'] for q in _e.queue] == ['FAVORED!'], _e.queue
 # Plays from NFL games watched only for fantasy: Matt's player gets through, anyone else is dropped
 _ff = SimpleNamespace(data={'leagues': [{'id': 'L', 'mine': ({'starters': [{'name': 'J.CHASE', 'team': 'CIN'}]}, {'starters': []})}]})
 _src = SimpleNamespace(alerts=[{'kind': 'td_pass', 'sport': 'football', 'player': 'J.CHASE', 'text': '', 'team': {'abbr': 'CIN'}, 'fantasy_only': True},
