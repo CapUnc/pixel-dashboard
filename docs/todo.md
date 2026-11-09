@@ -202,7 +202,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - Remove `pixel/devtest.py`, its console section, the `/live.gif` and `/devtest.gif` routes, its hooks in `engine.py` and `__main__.py`, and its block in check.py.
     - **Art (the asset factory):** not needed. Nothing on the board came through it; the approved art in `assets/approved` is loaded directly. Its list is 8 abandoned attempts.
       - Remove the Assets tab, its routes and four actions, `assets/manifest.json` and `assets/candidates/`.
-    - **One catch, the daily scene:** the daily scene slide (off in Settings) borrows the factory's Gemini code. Asks: drop the daily scene too (then `factory.py` goes whole), or keep it (then its few Gemini helpers move into `extras.py`)?
+    - **The daily scene goes too (Matt, 2026-11-09).** It borrowed the factory's Gemini code and has been off. Remove the slide, its Settings switch (`daily_scene`), `make_scene` and its feed in `extras.py`, then `pixel/factory.py` whole, `assets/style-refs/`, the factory asserts in check.py, and the factory and daily scene mentions in CLAUDE.md. Gemini stays for the news and MN history text.
 
 ### Last
 
