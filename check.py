@@ -550,6 +550,21 @@ for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
 _t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
                                          elapsed=0, scrolls=[], cycle=0))
 assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
+# HOT player (to do 23): games left counts only the games after tonight's; technicals and flagrants cost points
+from pixel.slides import games_left
+from pixel.fantasy import fouls
+assert [games_left(n) for n in (2, 1, 0)] == ['2 GAMES LEFT', '1 GAME LEFT', 'LAST GAME']
+_fp = [{'type': {'text': 'Technical Foul'}, 'participants': [{'athlete': {'id': '1'}}]},
+       {'type': {'text': 'Double Technical Foul'}, 'participants': [{'athlete': {'id': '1'}}, {'athlete': {'id': '2'}}]},
+       {'type': {'text': 'Flagrant Foul Type 2'}, 'participants': [{'athlete': {'id': '2'}}]},
+       {'type': {'text': 'Flopping Technical'}, 'participants': [{'athlete': {'id': '3'}}]},
+       {'type': {'text': 'Defensive 3-Seconds Technical'}, 'participants': [{'athlete': {'id': '3'}}]},
+       {'type': {'text': 'Technical Free Throw'}, 'participants': [{'athlete': {'id': '3'}}]}]
+for _k, _p in enumerate(_fp):
+    _p.update(period={'number': 2}, clock={'displayValue': f'9:{_k}0'})
+_fp.append(dict(_fp[0], type={'text': 'Technical Foul'}, clock={'displayValue': '9:10'}))  # the double logged again
+assert fouls(_fp) == {'1': {'tf': 2, 'ff': 0}, '2': {'tf': 1, 'ff': 1}}, fouls(_fp)
+assert hoops_points({'pts': 20, 'tf': 2, 'ff': 1}, {'pts': 1, 'tf': -2, 'ff': -2}) == 14
 print('ok')
 
 # Basketball lineup warnings: only a starter ruled out who has nothing counted yet this week
@@ -680,4 +695,19 @@ for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
 _t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
                                          elapsed=0, scrolls=[], cycle=0))
 assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
+# HOT player (to do 23): games left counts only the games after tonight's; technicals and flagrants cost points
+from pixel.slides import games_left
+from pixel.fantasy import fouls
+assert [games_left(n) for n in (2, 1, 0)] == ['2 GAMES LEFT', '1 GAME LEFT', 'LAST GAME']
+_fp = [{'type': {'text': 'Technical Foul'}, 'participants': [{'athlete': {'id': '1'}}]},
+       {'type': {'text': 'Double Technical Foul'}, 'participants': [{'athlete': {'id': '1'}}, {'athlete': {'id': '2'}}]},
+       {'type': {'text': 'Flagrant Foul Type 2'}, 'participants': [{'athlete': {'id': '2'}}]},
+       {'type': {'text': 'Flopping Technical'}, 'participants': [{'athlete': {'id': '3'}}]},
+       {'type': {'text': 'Defensive 3-Seconds Technical'}, 'participants': [{'athlete': {'id': '3'}}]},
+       {'type': {'text': 'Technical Free Throw'}, 'participants': [{'athlete': {'id': '3'}}]}]
+for _k, _p in enumerate(_fp):
+    _p.update(period={'number': 2}, clock={'displayValue': f'9:{_k}0'})
+_fp.append(dict(_fp[0], type={'text': 'Technical Foul'}, clock={'displayValue': '9:10'}))  # the double logged again
+assert fouls(_fp) == {'1': {'tf': 2, 'ff': 0}, '2': {'tf': 1, 'ff': 1}}, fouls(_fp)
+assert hoops_points({'pts': 20, 'tf': 2, 'ff': 1}, {'pts': 1, 'tf': -2, 'ff': -2}) == 14
 print('ok')

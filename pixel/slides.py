@@ -1408,8 +1408,13 @@ def _hoops_spotlight(ctx, title, title_color, fill, r, lines):
     for y, (left, right, lc, rc) in zip((41, 48), lines):
         draw_text(img, (0, y), left, lc)
         draw_right(img, W - 1, y, right, rc)
-    draw_centered(img, 55, f"{r['left']} GAME{'S' if r['left'] != 1 else ''} LEFT", DIM)
+    draw_centered(img, 55, games_left(r['left']), DIM)
     return img
+
+
+def games_left(n):
+    """His games this week after tonight's."""
+    return 'LAST GAME' if n == 0 else f"{n} GAME{'S' if n != 1 else ''} LEFT"
 
 
 def _hoops_picks(ctx, state):

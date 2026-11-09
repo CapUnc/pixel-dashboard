@@ -20,10 +20,6 @@ Build in this order, top to bottom. The numbers stay as they are, so "do N" stil
 
 _Why here:_ No order between them; none depends on another.
 
-23. **HOT player: games left after tonight** (Matt, 2026-11-09).
-    - Today (`fantasy.py:448`) "games left" counts every game from today on and only drops tonight's once it's final. So a player in his last game of the week reads `1 GAME LEFT`.
-    - Change: count only the games after today. `2 GAMES LEFT`, `1 GAME LEFT`, or `LAST GAME` when tonight is his last of the week. Add a check.py assert for all three.
-    - While in there: tonight's points leave out the league's −2 for a technical or flagrant foul (`hoops_points`, `fantasy.py:363`, only knows points, rebounds, assists, steals, blocks, turnovers, threes and the double/triple-double bonus). Read `tf` and `ff` from ESPN's box score too, so tonight's numbers match Sleeper's.
 24. **Stocks: no TODAY slide when the market didn't open today** (Matt, 2026-11-09).
     - Today the TODAY slide shows the last session's numbers on weekends and holidays.
     - Change: Yahoo's `regularMarketTime` (the last trade) is kept with the data. If it isn't today (Central time), the TODAY slide returns `None` and only the 1 MONTH slide shows. That handles weekends and every market holiday with no holiday list. Side effect: on a weekday before 8:30 AM only the month shows too, which seems right.

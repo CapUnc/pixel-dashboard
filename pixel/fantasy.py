@@ -358,11 +358,31 @@ SAMPLE = {'week': 8, 'nfl_live': True, 'week_started': True, 'game_today': True,
 HOOPS_PROJ = 'https://api.sleeper.app/projections/nba/{season}/{week}?season_type=regular'
 SLEEPER_TO_ESPN_NBA = {'GSW': 'GS', 'NOP': 'NO', 'NYK': 'NY', 'SAS': 'SA', 'UTA': 'UTAH', 'WAS': 'WSH'}
 BOX = {'PTS': 'pts', 'REB': 'reb', 'AST': 'ast', 'STL': 'stl', 'BLK': 'blk', 'TO': 'to'}
+# The fouls Sleeper charges a player, checked against its weekly stats: not flopping, defensive 3 seconds or delay
+TECHS = {'Technical Foul', 'Double Technical Foul'}
+
+
+def fouls(plays):
+    """{ESPN athlete id: {'tf': n, 'ff': n}} from a game's plays: the box score has no technicals or flagrants.
+    ESPN can log a double technical and then one of its players' technicals again at the same moment, so a player
+    counts once per kind at any one moment."""
+    out, seen = {}, set()
+    for p in plays:
+        kind = (p.get('type') or {}).get('text', '')
+        stat = 'tf' if kind in TECHS else 'ff' if kind.startswith('Flagrant Foul') else None
+        for who in p.get('participants') or [] if stat else []:
+            pid = str((who.get('athlete') or {}).get('id'))
+            moment = (pid, stat, (p.get('period') or {}).get('number'), (p.get('clock') or {}).get('displayValue'))
+            if moment not in seen:
+                seen.add(moment)
+                row = out.setdefault(pid, {'tf': 0, 'ff': 0})
+                row[stat] += 1
+    return out
 
 
 def hoops_points(stats, scoring):
     """One game's fantasy points under the league's scoring, with double- and triple-double bonuses."""
-    total = sum(scoring.get(k, 0) * stats.get(k, 0) for k in ('pts', 'reb', 'ast', 'stl', 'blk', 'to', 'tpm'))
+    total = sum(scoring.get(k, 0) * stats.get(k, 0) for k in ('pts', 'reb', 'ast', 'stl', 'blk', 'to', 'tpm', 'tf', 'ff'))
     tens = sum(stats.get(k, 0) >= 10 for k in ('pts', 'reb', 'ast', 'stl', 'blk'))
     return total + scoring.get('dd', 0) * (tens >= 2) + scoring.get('td', 0) * (tens >= 3)
 
@@ -387,7 +407,9 @@ def nba_today(day):
             min(1.0, ((min(period, 4) - 1) * 12 + 12 - clock / 60) / 48) if period <= 4 else 1.0
         box = {}
         if state != 'pre':
-            for t in _get(f"{ESPN}/basketball/nba/summary?event={e['id']}").get('boxscore', {}).get('players', []):
+            summary = _get(f"{ESPN}/basketball/nba/summary?event={e['id']}")
+            fouled = fouls(summary.get('plays') or [])
+            for t in summary.get('boxscore', {}).get('players', []):
                 labels = t['statistics'][0]['labels']
                 for a in t['statistics'][0]['athletes']:
                     if not a.get('stats'):
@@ -395,6 +417,7 @@ def nba_today(day):
                     row = dict(zip(labels, a['stats']))
                     stats = {BOX[k]: float(row[k]) for k in BOX if row.get(k, '').lstrip('-').isdigit()}
                     stats['tpm'] = float(row.get('3PT', '0-0').split('-')[0] or 0)
+                    stats.update(fouled.get(str(a['athlete'].get('id')), {}))
                     box[_key(a['athlete']['displayName'])] = stats
         for c in e['competitions'][0]['competitors']:
             teams[c['team']['abbreviation']] = {'state': state, 'played': played, 'box': box,
@@ -453,10 +476,10 @@ def fetch_hoops(settings, today=None):
                     continue  # no game today
                 g = g or {'state': 'pre', 'played': 0.0, 'box': {}}
                 stats = g['box'].get(_key(f"{p.get('first_name', '')} {p.get('last_name', '')}"))
-                left = sum(d >= today for d in dates) - (g['state'] == 'post')
+                left = sum(d > today for d in dates)  # after tonight's (to do 23)
                 out_rows.append({'id': pid, 'name': last, 'state': g['state'], 'clock': g.get('clock', ''),
                                  'played': g['played'], 'pts': hoops_points(stats, scoring) if stats else None,
-                                 'proj': proj or 0.0, 'left': max(0, left), 'starter': pid in starters,
+                                 'proj': proj or 0.0, 'left': left, 'starter': pid in starters,
                                  'out': p.get('injury_status') in OUT, 'counted': bool(week_points.get(pid))})
             return out_rows
 
