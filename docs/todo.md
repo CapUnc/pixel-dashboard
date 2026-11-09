@@ -60,13 +60,11 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
     - Mock-up: `exports/plan-2026-11-09/card-options.png`, middle row.
 29. **A new end card: bigger name and score, no sparkles** (Matt, 2026-11-09: lots of empty space in the middle, the moving colours don't look like much).
     - Today (`alert_card`, `anim.py:2262`): the label band, the name, the detail line, then both teams' names and scores small in the bottom corners, with the middle empty. The "moving colours" are five yellow sparkle dashes that blink.
-    - Mock-ups, `exports/plan-2026-11-09/card-options.png`. Top row is today. Middle row is option A. Bottom row is option B.
-      - **A, the scoreboard (recommended):** the band stays and still flashes. The name uses to do 28's rule, and the name and detail are centred in the space under the band. The score is two centred columns, each team's short name over its score in the big 15 px digits, with a dash between. The scorer's number is yellow. No sparkles.
-      - **B, team tiles:** the same, but each score sits on a tile in its team's colour.
-    - Spacing (round 2, Matt 2026-11-09: no gap under the detail line): the band is 14 px tall (was 16). The name and detail are centred between the band and the score, with at least 2 dark rows between each line and 3 above the score.
-    - Three-digit basketball scores fit at the big size in A, but the gap is tight; the two columns are centred 1 px further apart.
+    - **Picked (Matt, 2026-11-09): B, team tiles.** Mock-up `exports/plan-2026-11-09/card-options.png`, bottom row (top row is today, middle row was A).
+      - The band (14 px, was 16) stays and still flashes. The name uses to do 28's rule. The name and the detail line are centred between the band and the tiles.
+      - Two tiles side by side, each a dark tint of its team's colour with a bright top edge: the team's short name, then its score in the big 15 px digits. The scorer's number is yellow. No sparkles.
+      - The gap rule: at least one empty row between any text and a tile's or band's edge. In the tiles: the edge at y 37, the name at y 39, the score at y 45 to 59, and two rows of tile under it. Three-digit scores (112) keep at least 1 px to the tile's sides.
     - Applies to every alert that ends on the card (all sports).
-    - Asks: A or B.
 
 ### Soccer
 

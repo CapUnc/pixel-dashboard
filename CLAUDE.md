@@ -82,6 +82,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - `draw_text`, `draw_centered`, `draw_right`, `text_width`, `fit_scale`.
 - Scale 1 is the 3×5 font (capitals only). Scales 2–4 use hand-drawn digits or the Jersey pixel fonts (`assets/fonts`), at 10, 15 or 20 px tall.
 - The Pixoo's own fonts are too big, so all text is drawn into the frames.
+- **Leave a gap (Matt's rule, 2026-11-09):** always at least one empty row or column between text and the edge of any tile, band, box or border. The only exception is inside animations.
 
 **The rotation** (`Scheduler` in `engine.py`):
 - Each pass is shuffled.
