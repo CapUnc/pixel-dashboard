@@ -362,10 +362,26 @@ fake = {'leaders': {'categories': [
                                                                 lead('9', 'D', 9), lead('30', 'Hughes', 9), lead('30', 'Sixth', 8)]},
     {'displayName': 'Goals Against Average', 'abbreviation': 'GAA', 'leaders': [lead('9', 'A', 1.3), lead('30', 'Wallstedt', 1.9)]},
     {'displayName': 'Penalty Minutes', 'abbreviation': 'PIM', 'leaders': [lead('30', 'Goon', 40)]}]}}
+import dataclasses
 real_get, G._get = G._get, lambda url: fake
-assert G.top5_flags(next(t for t in G.TEAMS if t.key == 'wild')) == [
-    ('KAPRIZOV', '1ST IN GOALS'), ('HUGHES', 'T4TH IN ASSISTS'), ('WALLSTEDT', '2ND IN GAA')]
+assert G.top5_flags(dataclasses.replace(next(t for t in G.TEAMS if t.key == 'wild'), league='hockey/espn-only')) == [
+    ('KAPRIZOV', '1ST IN GOALS'), ('HUGHES', 'T4TH IN ASSISTS'), ('WALLSTEDT', '2ND IN GAA')]  # ESPN's lists (NFL, NDSU)
 G._get = real_get
+# NBA and NHL leaders come from the leagues' own lists (to do 25). NBA.com's list holds only qualified players; the
+# percentages also need the NBA's minimum makes for the games so far (FG 300 over 82 games: 36.6 after 10)
+_nba = lambda name, team, gp, **st: dict(dict.fromkeys(['PTS', 'REB', 'AST', 'STL', 'BLK', 'FG3M', 'FGM', 'FG_PCT', 'FG3_PCT',
+                                                         'FTM', 'FT_PCT'], 0), PLAYER=name, TEAM=team, GP=gp, **st)
+_rows = [_nba('Rudy Gobert', 'MIN', 10, REB=12.0, FGM=5.0, FG_PCT=.70), _nba('Jaren Jackson Jr.', 'MIN', 10, BLK=3.0),
+         _nba('Big Man', 'OKC', 10, REB=13.0), _nba('Few Shots', 'LAL', 10, FG_PCT=.80, FGM=3.0)] + \
+        [_nba(f'X Y{k}', 'BOS', 10, PTS=20, REB=6, AST=8, STL=2, BLK=2, FG3M=3, FGM=5, FG_PCT=.5, FG3_PCT=.4, FTM=3, FT_PCT=.9)
+         for k in range(6)]
+assert G.nba_leader_flags(_rows, 'MIN') == [('GOBERT', '2ND IN REB'), ('JACKSON', '1ST IN BLK'), ('GOBERT', '1ST IN FG%')]
+assert ('GOBERT', '1ST IN FG%') not in G.nba_leader_flags(_rows, 'MIN', percentages=False)  # the WNBA: none
+_nhl = lambda name, team, v: {'lastName': {'default': name}, 'teamAbbrev': team, 'value': v}
+assert G.nhl_leader_flags({'goals': [_nhl('Kaprizov', 'MIN', 9), _nhl('A', 'NSH', 9)], 'points': [_nhl('B', 'X', 20)] * 5 +
+                           [_nhl('Kaprizov', 'MIN', 12)]},
+                          {'goalsAgainstAverage': [_nhl('A', 'OTT', 1.3), _nhl('Wallstedt', 'MIN', 1.99)]}, 'MIN') == [
+    ('KAPRIZOV', 'T1ST IN GOALS'), ('WALLSTEDT', '2ND IN GAA')]
 assert G.rank_label([-5, -3, -3], -3) == 'T2ND' and G.rank_label([-5, -3], -5) == '1ST'
 assert G.event_label('World Series - Game 7') == 'WORLD SERIES G7' and G.event_label('Big Ten Championship') == 'BIG TEN TITLE'
 assert G.series_label('LAD win series 4-3') == 'LAD WINS 4-3' and G.series_label('Series tied 2-2') == 'SERIES TIED 2-2'

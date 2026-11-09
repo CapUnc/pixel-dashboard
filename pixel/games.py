@@ -714,9 +714,80 @@ LEADER_LABEL = {'Passing Yards': 'PASS YDS', 'Rushing Yards': 'RUSH YDS', 'Recei
                 'Shutouts': 'SHUTOUTS', 'Home Runs': 'HR', 'Stolen Bases': 'STEALS'}
 
 
+def _last_name(name):
+    name = unicodedata.normalize('NFKD', name or '').encode('ascii', 'ignore').decode().upper()
+    return re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', name)
+
+
+def _top5(label, rows, abbr, lower_better=False):
+    """Our team's players in the top 5 of rows [(team abbr, last name, value)]: [(name, 'T4TH IN GOALS')]."""
+    values = [v if lower_better else -v for _, _, v in rows]
+    return [(_last_name(name), f'{spot} IN {label}') for (team, name, _), v in zip(rows, values)
+            if team == abbr and int((spot := rank_label(values, v)).lstrip('T')[:-2]) <= 5]
+
+
+# NBA and WNBA leaders from NBA.com's own list, which holds only the players who qualify (to do 25)
+NBA_LEADERS = 'https://stats.nba.com/stats/leagueLeaders'
+NBA_HEADERS = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) '
+               'Chrome/126 Safari/537.36', 'Referer': 'https://www.nba.com/', 'Origin': 'https://www.nba.com'}
+NBA_STATS = {'PTS': 'PTS', 'REB': 'REB', 'AST': 'AST', 'STL': 'STL', 'BLK': 'BLK', 'FG3M': '3PM'}
+# NBA.com won't serve its percentage lists, so they're ranked from the same qualified players, keeping those with the
+# NBA's minimum makes (over 82 games) for the games so far
+NBA_PCT = {'FG_PCT': ('FG%', 'FGM', 300), 'FG3_PCT': ('3P%', 'FG3M', 82), 'FT_PCT': ('FT%', 'FTM', 125)}
+
+
+def nba_leader_flags(rows, abbr, percentages=True):
+    """rows: NBA.com's leader list as dicts, one a qualified player, per-game numbers."""
+    pick = lambda col, rs: [(r['TEAM'], r['PLAYER'].split(' ', 1)[-1], r[col]) for r in rs]
+    flags = [f for col, label in NBA_STATS.items() for f in _top5(label, pick(col, rows), abbr)]
+    if percentages and rows:  # the WNBA's minimums aren't known here, so it gets no percentage lines
+        so_far = max(r['GP'] for r in rows)
+        for col, (label, made, season_min) in NBA_PCT.items():
+            ok = [r for r in rows if r[made] * r['GP'] >= season_min * so_far / 82]
+            flags += _top5(label, pick(col, ok), abbr)
+    return flags
+
+
+def nba_flags(t, now=None):
+    now = now or datetime.now(CENTRAL)
+    wnba = t.league.endswith('wnba')
+    year = now.year - (now.month < (5 if wnba else 10))  # the season that's on, or the last one
+    r = requests.get(NBA_LEADERS, headers=NBA_HEADERS, timeout=20, params={
+        'LeagueID': '10' if wnba else '00', 'PerMode': 'PerGame', 'Scope': 'S', 'SeasonType': 'Regular Season',
+        'Season': str(year) if wnba else f'{year}-{(year + 1) % 100:02d}', 'StatCategory': 'PTS'})
+    r.raise_for_status()  # NBA.com sometimes refuses: then no leader lines, not ESPN's unqualified ones
+    rs = r.json()['resultSet']
+    return nba_leader_flags([dict(zip(rs['headers'], x)) for x in rs['rowSet']], t.abbr, not wnba)
+
+
+# NHL leaders from the NHL's own lists; its goalie lists already apply the league's minimum games
+NHL = 'https://api-web.nhle.com/v1'
+NHL_SKATERS = {'goals': 'GOALS', 'assists': 'ASSISTS', 'points': 'PTS'}
+NHL_GOALIES = {'wins': 'WINS', 'shutouts': 'SHUTOUTS', 'savePctg': 'SV%', 'goalsAgainstAverage': 'GAA'}
+
+
+def nhl_leader_flags(skaters, goalies, abbr):
+    flags = []
+    for data, cats in ((skaters, NHL_SKATERS), (goalies, NHL_GOALIES)):
+        for cat, label in cats.items():
+            rows = [(x['teamAbbrev'], x['lastName']['default'], x['value']) for x in data.get(cat) or []]
+            flags += _top5(label, rows, abbr, lower_better=cat == 'goalsAgainstAverage')
+    return flags
+
+
+def nhl_flags(t):
+    return nhl_leader_flags(_get(f"{NHL}/skater-stats-leaders/current?categories={','.join(NHL_SKATERS)}&limit=10"),
+                            _get(f"{NHL}/goalie-stats-leaders/current?categories={','.join(NHL_GOALIES)}&limit=10"), t.abbr)
+
+
 def top5_flags(t):
     """The team's players in their league's top 5 of a stat: [('KAPRIZOV', '1ST IN GOALS')], or 'T4TH' when level
-    with someone (the list asks for 10 so a tie at 5th shows). ESPN has no MLS list."""
+    with someone (the list asks for 10 so a tie at 5th shows). ESPN has no MLS list. The NBA, WNBA and NHL come
+    from the leagues' own lists, which leave out players who don't qualify yet (to do 25)."""
+    if t.league.endswith(('/nba', '/wnba')):
+        return nba_flags(t)
+    if t.league.endswith('/nhl'):
+        return nhl_flags(t)
     group = '&group=81' if 'college' in t.league else ''  # NDSU: FCS leaders, not FBS
     cats = (_get(f'{ESPN_V3}/{t.league}/leaders?limit=10{group}').get('leaders') or {}).get('categories') or []
     flags, seen = [], set()
@@ -731,9 +802,7 @@ def top5_flags(t):
         for x, v in zip(c.get('leaders', []), values):
             spot = rank_label(values, v)
             if str((x.get('team') or {}).get('id')) == str(t.espn_id) and int(spot.lstrip('T')[:-2]) <= 5:
-                name = unicodedata.normalize('NFKD', x['athlete'].get('lastName') or '').encode('ascii', 'ignore')
-                name = re.sub(r'\s+(JR|SR|II|III|IV)\.?$', '', name.decode().upper())
-                flags.append((name, f'{spot} IN {label}'))
+                flags.append((_last_name(x['athlete'].get('lastName')), f'{spot} IN {label}'))
     return flags
 
 

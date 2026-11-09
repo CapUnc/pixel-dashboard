@@ -20,16 +20,6 @@ Build in this order, top to bottom. The numbers stay as they are, so "do N" stil
 
 _Why here:_ No order between them; none depends on another.
 
-25. **League leaders: only players who qualify** (Matt, 2026-11-09).
-    - Today `top5_flags` (`games.py:717`) takes ESPN's leader lists as they are, with no minimum. Checked live: Anthony Edwards is 3rd in 3-pointers a game (4.5) after 4 of Minnesota's games. The same lists have a 100% free-throw shooter and a 74.9 efficiency rating.
-    - **Change (Matt, 2026-11-09: use an official source, not our own sums):** take the leaders from the leagues themselves, which already leave out players who don't qualify.
-      - **NBA and WNBA:** NBA.com's own leader list (`stats.nba.com/stats/leagueLeaders`, `LeagueID` 00 or 10), the one NBA.com's leaders page uses. Checked live: it ranks only the 299 qualified players, and Edwards (4 games) isn't on it. One call per stat (points, rebounds, assists, steals, blocks, threes made), and our team's players in the top 5 get their line, as now.
-      - **The percentages (FG%, FT%, 3P%), Matt: qualify them too.** NBA.com refused its percentage lists when tried today. So they're ranked from the same official list of qualified players, keeping only those with the NBA's minimum makes for the games so far (FG 300, 3P 82, FT 125 over 82 games). It's one filter, not a separate calculation. If NBA.com starts serving those lists, use them directly instead.
-      - Efficiency rating (PER) and the double-double count go: the NBA doesn't rank them.
-      - **NHL:** the NHL's own API (`api-web.nhle.com/v1/skater-stats-leaders/current` and `goalie-stats-leaders/current`). Checked live: the goalie lists already apply the league's minimum games.
-      - **NFL:** stays on ESPN. Its leaders are season totals, so qualifying doesn't come into it.
-      - NBA.com sometimes refuses requests. If it does, the team page shows no leader lines that time rather than ESPN's unqualified ones.
-    - check.py: a saved copy of each list, and our team's flags taken from it.
 26. **Weekly schedule slide: a switch, off for now** (Matt, 2026-11-09).
     - The "This week" slide (`agenda`, `slides.py:1800`) has no switch today; it hides only when it has nothing to show.
     - Change: a new `agenda` setting (off) on the console's Features list beside Photos and Stocks, read with `_on(ctx, 'agenda')`.
