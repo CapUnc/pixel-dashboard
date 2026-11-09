@@ -135,7 +135,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - The end zone runs from the horizon (y 36) to a white goal line at y 46, in the home team's colour, which is how real stadiums paint it. Grass with yard lines runs from there down.
       - The posts stand at the back of the end zone, as they do in a real stadium.
     - Used by every field goal and extra point, and the blocked kick.
-    - Asks: plain, or with the team name (`VIKINGS`) in it?
+    - **Picked (Matt, 2026-11-09): with the team name.** The home team's name (`VIKINGS`) across the end zone in a light tint of its colour, as in the bottom row, partly behind the post's base. Every NFL name fits in the small font (the longest, `COMMANDERS` and `BUCCANEERS`, are 40 px); college teams use their short name.
 38. **Failed 2-point try** (Matt, 2026-11-09).
     - Today a failed try plays nothing. The recordings have real ones ("...ATTEMPT FAILS", Detroit and the Giants).
     - Change: a new kind, `two_point_fail`, found the same way as the good one (`point_after`, `alerts.py:58`): `TWO-POINT` with `FAILS`, `FAILED` or `NO GOOD`.
