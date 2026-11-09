@@ -218,6 +218,10 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - `exports/plan-2026-11-09/penalty-box-close.png`: a close-up after the door shuts, him at double size. Columns: today, A, B, C. Top row facing us, bottom row head down.
       - What they showed: in the wide shot the box is a small window and only the top of his head shows, so a background barely registers. The close-up reads much better. The player drawings there are rough stand-ins.
       - The mock-up code is in `exports/mockup-code/pbox.py`.
+    - **Round 1 notes (Matt, 2026-11-09, with two real photos of a penalty box from the ice):**
+      - **The close-up is OK** as in the mock-up: the crowd behind and above him, the team stripe, the bench, bottles and stick rack, then his head drops.
+      - **The wide shot needs reworking.** In a real rink the crowd is all around the box, not just inside its window. Behind the glass, fans fill the whole width of the picture above the boards. Glass panes with thin posts run the whole length of the boards, not only over the box. The box itself is a darker opening in the boards, behind its own glass, with the door in the boards. (The photos are taken at an angle, so ours stays straight on.)
+      - **The boards (the wall) need work:** still mostly the light grey used now, with a **blue stripe along the top** and the **yellow stripe along the bottom**. In place of plain coloured squares, made-up ads: short nonsense brand names in the small font, each with a little made-up logo shape (a leaf, a swoosh, a block letter) in its own colour, spaced along the boards. No real companies.
     - Today: the skater is drawn side-on facing right the whole time, and the inside of the box is a flat dark navy. The card doesn't say how long the penalty is.
     - Plan (beats, at 75 ms a frame, about 9 s as now):
       1. The door opens and he skates in from the left, side-on, as now (about 18 frames).
