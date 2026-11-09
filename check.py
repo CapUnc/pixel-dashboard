@@ -434,7 +434,7 @@ if rec.exists():
         _A.DUNK_GAP = _keep
         dunks = [a for a in feed.alerts if a['kind'] == 'dunk']
         assert [a['label'] for a in dunks] == _want, dunks
-        assert dunks[0]['alley'] and dunks[0]['player'] == 'R. GOBERT'
+        assert dunks[0]['alley'] and dunks[0]['player'] == 'R.GOBERT'
 
 # Wild at Flyers (Nov 3): ESPN posts each penalty first as 'Penalty Shot Infraction', then renames it. No penalty
 # shot alerts; each minor fires once, under its real name (the misconduct gives no power play, so no alert)
@@ -745,3 +745,32 @@ assert _SL['stocks'][0](_sc2(datetime(2026, 11, 6, 16, 0, tzinfo=TZ))) is not No
 from pixel.engine import DEFAULTS
 assert DEFAULTS['agenda'] is False and _SL['agenda'][0](SimpleNamespace(settings={'agenda': False}, feeds={})) is None
 print('ok')
+
+# Names fit everywhere (to do 28), the new end card (29), soccer names, own goals and cards (30)
+from pixel.font import fit_name
+from pixel.alerts import short_name
+assert fit_name('J.DAVIS', 58) == [('J.DAVIS', 2)] and fit_name('N.TRIANTIS', 58) == [('TRIANTIS', 2)]
+assert fit_name('S.GILGEOUS-ALEXANDER', 58) == [('GILGEOUS-', 1), ('ALEXANDER', 1)]
+assert fit_name('EXTRA POINT', 58)[0][0] == 'EXTRA POINT'
+assert text_width(fit_name('A.VERYLONGSURNAMEOVERFLOWING', 58, (1,), 1)[0][0]) <= 58
+assert short_name('Nectarios Triantis') == 'N.TRIANTIS' and short_name('Tomás Chancalay') == 'T.CHANCALAY'
+assert short_name('S.Barkley') == 'S.BARKLEY' and short_name('A. Edwards') == 'A.EDWARDS' and short_name('A.St. Brown') == 'A.ST. BROWN'
+for _n, _a in SAMPLES.items():
+    if not anim.recipe(_a):
+        continue
+    for _who in ('S.GILGEOUS-ALEXANDER', 'N.TRIANTIS', 'T.CHANCALAY'):
+        _c = anim.card_alert(dict(_a, player=_who, left=dict(_a['left'], score=112), right=dict(_a['right'], score=108)))
+        for _v in range(2):
+            _img = blank().copy()
+            anim.alert_card(_c, _v)(_img, 0)
+            assert all(_img.getpixel((x, y)) == (0, 0, 0) for x in range(64) for y in range(64)
+                       if min(x, y, 63 - x, 63 - y) < 2), (_n, _who)
+_rec = Path('data/recordings/usa.1/2026-11-07-SJ-at-MIN.jsonl.gz')
+if _rec.exists():
+    _feed = G.GameFeed('t', 'soccer/usa.1', 'soccer', ours='MIN')
+    for _poll in read(_rec):
+        _feed.parse(_poll['raw'])
+    _got = {(a['kind'], a.get('player')) for a in _feed.alerts}
+    assert {('own_goal', 'A.GUNN'), ('goal_soccer', 'T.CHANCALAY'), ('goal_soccer', 'N.TRIANTIS'),
+            ('yellow_card', 'P.JUDD')} <= _got, _got
+    assert all(anim.recipe(a) for a in _feed.alerts if a['kind'] in ('yellow_card', 'red_card'))

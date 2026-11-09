@@ -10,7 +10,7 @@ import zlib
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
-from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
+from .font import draw_centered, draw_right, draw_text, fit_name, fit_scale, text_width
 from .logos import logo
 from .slides import paste as paste_art, team_color, team_colors
 
@@ -43,9 +43,8 @@ def big(img, y, text, color, max_scale=3):
 
 
 def small(img, y, text, color):
-    while text and text_width(text) > HI - LO + 1:
-        text = text[:-1]
-    draw_centered(img, y, text, color)
+    """One centred line of the small font. Too wide, it's fitted like a name (to do 28): the last name, else cut."""
+    draw_centered(img, y, fit_name(text or '', HI - LO + 1, (1,), 1)[0][0], color)
 
 
 def band(img, y, h, color, text='', text_color=WHITE, max_scale=2):
@@ -1409,6 +1408,7 @@ def card(alert, red, second=False):
     to face us, yellow or red; a second yellow shows the yellow, then the red follows in his other hand."""
     c, _ = colors(alert)
     first = YELLOW if second or not red else RED
+    words = not _ACTION_ONLY[0]  # the label and name, left out when the end card follows (to do 30)
 
     def scene(img, t):
         d = ImageDraw.Draw(img)
@@ -1431,7 +1431,7 @@ def card(alert, red, second=False):
             if second and t > 0.78:  # the red follows in his other hand
                 d.line([(rx + 5, ry + 13), (rx + 2, ry - 2)], fill=REF_KIT, width=2)
                 d.rectangle([rx - 2, ry - 12, rx + 4, ry - 3], fill=RED, outline=INK)
-        if t > 0.6:
+        if words and t > 0.6:
             label = '2ND YELLOW' if second else 'RED CARD' if red else 'YELLOW CARD'
             small(img, 4, label, RED if (second and t > 0.78) or (red and not second) else YELLOW)
             small(img, 55, alert.get('player', ''), WHITE)
@@ -2228,7 +2228,7 @@ def _end(parts):
 
 CARD_AFTER = {'td_rush', 'td_return', 'td_defense', 'fg_good', 'extra_point', 'fg_miss', 'blocked', 'safety',
               'goal_hockey', 'empty_net', 'penalty', 'ps_goal', 'ps_save', 'goal_soccer', 'pk_goal', 'pk_save',
-              'pk_miss', 'own_goal', 'home_run', 'run_scored', 'walk_off', 'dunk'}  # plus turnovers (big_play TURNOVER)
+              'pk_miss', 'own_goal', 'home_run', 'run_scored', 'walk_off', 'dunk', 'yellow_card', 'red_card'}  # plus turnovers (big_play TURNOVER)
 LABELS = {'fg_good': 'GOOD!', 'extra_point': 'GOOD!', 'fg_miss': 'NO GOOD', 'blocked': 'BLOCKED!', 'goal_hockey': 'GOAL!',
           'empty_net': 'GOAL!', 'ps_goal': 'GOAL!', 'ps_save': 'SAVED!', 'goal_soccer': 'GOAL!', 'pk_goal': 'GOAL!',
           'pk_save': 'SAVED!', 'pk_miss': 'MISSED', 'own_goal': 'OWN GOAL', 'td_defense': 'TOUCHDOWN',
@@ -2251,6 +2251,8 @@ def card_alert(alert):
         a.update(label=alert.get('sub') or 'TURNOVER', sub='')
     elif k == 'walk_off':
         a.update(sub='WIN!')
+    elif k == 'red_card':
+        a.update(label='SECOND YELLOW' if alert.get('second_yellow') else 'RED CARD', sub='SENT OFF')
     return a
 
 
@@ -2260,38 +2262,43 @@ OLD_HOLD_MS = 2000  # alerts not redesigned yet: their last frame held this long
 
 
 def alert_card(alert, variant):
-    """The card that ends every new alert: the label on a band in the team colour (flashing), who did it, the
-    detail, and the score with the scorer's in yellow; a teal MINE when it's Matt's fantasy player."""
-    c, _ = colors(alert)
+    """The card that ends every new alert (to do 29): the label on a 14 px band in the team colour (flashing), who
+    did it (fitted, to do 28) and the detail line centred under it, then a tile per team, a dark tint of its colour
+    with a bright top edge: its name, and its score in the big digits, the scorer's in yellow. A teal MINE on the
+    detail line when it's Matt's fantasy player. Every text keeps a clear row or column from any edge."""
+    c, oc = colors(alert)
+    who = fit_name(alert.get('player') or alert['team']['abbr'], HI - LO - 1)
+    sub = alert.get('sub', '')
+    if alert.get('fantasy') == 'mine':
+        sub = f'MINE {sub}' if sub and text_width(f'MINE {sub}') <= HI - LO - 1 else 'MINE'
+    scorer = 'left' if alert['team']['abbr'] == alert['left']['abbr'] else 'right'
 
     def draw(img, t):
         d = ImageDraw.Draw(img)
         d.rectangle([LO, LO, HI, HI], fill=(0, 0, 0))
         if variant % 2:  # solid band, the label cut out of it
-            d.rectangle([LO, LO, HI, 17], fill=c)
-            draw_centered(img, LO + 4, alert['label'], INK, fit_scale(alert['label'], HI - LO - 1, 2))
+            d.rectangle([LO, LO, HI, LO + 13], fill=c)
+            s = fit_scale(alert['label'], HI - LO - 1, 2)
+            draw_centered(img, LO + (14 - 5 * s + 1) // 2, alert['label'], INK, s)
         else:
-            band(img, LO, 16, c, alert['label'], WHITE)
-        who = alert.get('player') or alert['team']['abbr']
-        draw_centered(img, 21, who, c, fit_scale(who, HI - LO + 1, 2))
-        small(img, 33, alert.get('sub', ''), WHITE)
-        scorer = 'left' if alert['team']['abbr'] == alert['left']['abbr'] else 'right'
-        for side in ('left', 'right'):
-            team, color = alert[side], c if side == scorer else colors(alert)[1]
-            score_c = YELLOW if side == scorer else WHITE
-            if side == 'left':
-                draw_text(img, (LO, 43), team['abbr'], color)
-                draw_text(img, (LO, 50), str(team['score']), score_c, 2)
-            else:
-                draw_right(img, HI, 43, team['abbr'], color)
-                draw_right(img, HI, 50, str(team['score']), score_c, 2)
-        if alert.get('fantasy') == 'mine':
-            draw_centered(img, 46, 'MINE', TEAL)
-        for k, (x, y) in enumerate(((8, 40), (55, 40), (20, 58), (44, 58), (31, 41))):  # sparkles, twinkling
-            if (k + variant) % 3 == 0:
-                d.point((x, y), YELLOW)
-                d.point((x - 1, y), WHITE if variant % 2 else YELLOW)
-                d.point((x + 1, y), WHITE if variant % 2 else YELLOW)
+            band(img, LO, 14, c, alert['label'], WHITE)
+        lines = [(text, s, c) for text, s in who] + ([(sub, 1, TEAL if sub.startswith('MINE') else WHITE)] if sub else [])
+        gaps = [1] * (len(who) - 1) + [2] * (len(lines) > len(who))
+        height = sum(5 * s for _, s, _ in lines) + sum(gaps)
+        y = 17 + (19 - height) // 2  # rows 17 to 35: a clear row under the band and over the tiles
+        for (text, s, color), gap in zip(lines, gaps + [0]):
+            draw_centered(img, y, text, color, s)
+            y += 5 * s + gap
+        for side, x0 in (('left', LO), ('right', HI - 28)):  # two 29 px tiles, a 2 px gap between
+            team, color = alert[side], c if side == scorer else oc
+            d.rectangle([x0, 37, x0 + 28, HI], fill=tuple(v // 4 for v in color))
+            d.line([(x0, 37), (x0 + 28, 37)], fill=color)
+            abbr = fit_name(team['abbr'], 27, (1,), 1)[0][0]
+            draw_text(img, (x0 + (29 - text_width(abbr)) // 2, 39), abbr, color)
+            score = str(team['score'])
+            s = fit_scale(score, 27, 3)
+            draw_text(img, (x0 + (29 - text_width(score, s)) // 2, 45 + (15 - 5 * s) // 2), score,
+                      YELLOW if side == scorer else WHITE, s)
     return draw
 
 

@@ -3,6 +3,7 @@ Every alert is something the data confirms; when a detail is missing the alert f
 (a missed field goal with no reason listed is just "NO GOOD")."""
 import re
 import time
+import unicodedata
 from datetime import datetime
 
 
@@ -16,7 +17,20 @@ def _side(game, team_id):
     return game['left'], game['right']
 
 
+def short_name(name):
+    """How names show on the board (to do 30): 'Nectarios Triantis' -> 'N.TRIANTIS', 'S. Barkley' -> 'S.BARKLEY',
+    accents off ('Tomás' drew as 'TOM S': the small font has no accented letters)."""
+    name = ''.join(c for c in unicodedata.normalize('NFKD', name or '') if not unicodedata.combining(c))
+    name = re.sub(r'\b([A-Z])\.\s+', r'\1.', name.upper().strip())
+    if '.' not in name and ' ' in name:
+        first, rest = name.split(' ', 1)
+        name = f'{first[0]}.{rest}'
+    return name
+
+
 def _alert(kind, game, team, label, sub='', **extra):
+    if extra.get('player'):
+        extra['player'] = short_name(extra['player'])
     side, other = _side(game, team) if not isinstance(team, dict) else (team, game['right'] if team is game['left'] else game['left'])
     return {'kind': kind, 'sport': game['sport'], 'label': label, 'sub': sub, 'game_id': game['id'],
             'league': game.get('league', 'team'),
@@ -153,7 +167,8 @@ def soccer(k, game):
     kind, text = k['type']['text'], k.get('text') or ''
     team = (k.get('team') or {}).get('id')
     who = re.match(r'(?:Goal!.*?\.\s*)?([^(]+?)\s*\(', text)
-    player = who[1].strip().upper() if who else ''
+    listed = ((k.get('participants') or [{}])[0].get('athlete') or {}).get('displayName')  # own goals have no '(Team)'
+    player = listed or (who[1].strip() if who else '')
     if kind == 'Own Goal' or k.get('ownGoal') or 'OWN GOAL' in text.upper():
         return [_alert('own_goal', game, team, 'OWN GOAL', player=player, text=text)]
     if kind.startswith('Penalty'):

@@ -10,41 +10,14 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
+- **Review the new end card (to dos 28 to 30):** every alert that ends on a card is re-rendered on the review page (https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY) with the team tiles, fitted names, and yellow and red cards now ending on it. Tick or note each.
 - **The 2026-11-09 batch is decided.** Every item from 20 to 45 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
 
-### 1. Names and the end card (every sport)
-
-_Why here:_ Every alert after this ends on the new card, so it comes before any new alert. 28 before 29 (the card uses `fit_name`), 30 after both (it cleans names at the source and moves soccer cards onto the new card).
-
-28. **Long names fit, everywhere** (Matt, 2026-11-09: a long MNUFC scorer's name was mostly cut off).
-    - Today the card centres the name and only shrinks it to the small font. A name too wide even for that, like `N.TRIANTIS` big or `S.GILGEOUS-ALEXANDER` small, runs off both edges. Animations that write the name (the yellow card's name strip, for one) do the same.
-    - Change: one shared helper, `fit_name(name, width)`, tries in order:
-      1. the full name big (`J.DAVIS`, `K.KAPRIZOV` if it fits);
-      2. the last name big (`TRIANTIS`, `KAPRIZOV`);
-      3. the full name small (`T.CHANCALAY`);
-      4. the last name small;
-      5. a hyphenated last name on two lines (`GILGEOUS-` / `ALEXANDER`);
-      6. the last name cut to fit, as a last resort.
-    - It never scrolls. Every place that draws a player's name in an alert uses it (the card, the yellow and red card strips, any name in an animation). check.py: every sample with the three longest real names fits inside the border.
-    - Mock-up: `exports/plan-2026-11-09/card-options.png`, bottom row (`TRIANTIS`, `GILGEOUS-` / `ALEXANDER`, `T.CHANCALAY`).
-29. **A new end card: bigger name and score, no sparkles** (Matt, 2026-11-09: lots of empty space in the middle, the moving colours don't look like much).
-    - Today (`alert_card`, `anim.py:2262`): the label band, the name, the detail line, then both teams' names and scores small in the bottom corners, with the middle empty. The "moving colours" are five yellow sparkle dashes that blink.
-    - **Picked (Matt, 2026-11-09): B, team tiles.** Mock-up `exports/plan-2026-11-09/card-options.png`, bottom row (top row is today, middle row was A).
-      - The band (14 px, was 16) stays and still flashes. The name uses to do 28's rule. The name and the detail line are centred between the band and the tiles.
-      - Two tiles side by side, each a dark tint of its team's colour with a bright top edge: the team's short name, then its score in the big 15 px digits. The scorer's number is yellow. No sparkles.
-      - The gap rule: at least one empty row between any text and a tile's or band's edge. In the tiles: the edge at y 37, the name at y 39, the score at y 45 to 59, and two rows of tile under it. Three-digit scores (112) keep at least 1 px to the tile's sides.
-    - Applies to every alert that ends on the card (all sports).
-30. **Cards for both teams: already so, plus three soccer fixes found on the way** (Matt, 2026-11-09).
-    - **Confirmed:** yellow and red cards (and goals) fire for both teams in any game we follow. Checked by replaying the real games: LAFC's and San Jose's cards all played. Nothing to change there.
-    - **Fix 1, names:** soccer and hockey names come through in full (`NECTARIOS TRIANTIS`), football's as `S.BARKLEY`. Detection turns every name into the initial and last name (`N.TRIANTIS`), with accents taken off (`TOMÁS` drew as `TOM S`, since the small font has no accented letters). Then to do 28 fits it.
-    - **Fix 2, own goals:** ESPN's own-goal text has no "(Team)" after the name, so the real own goal on Nov 7 played with no name. Read the name from the play's player list instead.
-    - **Fix 3, the cards end like everything else:** yellow and red cards still use the old ending (their last frame held 2 s, no score). They move to the new end card after their action, like goals.
-
-### 2. Alerts on the new card
+### 1. Alerts on the new card
 
 _Why here:_ 27 and 38 are cards themselves (like the 2-point card, `alert_card`), so building them after 29 means one review, not two. The rest are small and independent.
 
@@ -75,7 +48,7 @@ _Why here:_ 27 and 38 are cards themselves (like the 2-point card, `alert_card`)
     - **Picked (Matt, 2026-11-09):** the band reads `FAVORED!` (teal) or `UNDERDOG` (coral), then `ODDS FLIPPED`, the league name, and `51% TO WIN`. The tug-of-war bar before it stays. "LEAD CHANGE" goes everywhere it appears.
     - The console sample becomes "Fantasy odds flip".
 
-### 3. The win screen (every sport)
+### 2. The win screen (every sport)
 
 _Why here:_ Before the shootouts, which need it for a shootout win.
 
@@ -88,7 +61,7 @@ _Why here:_ Before the shootouts, which need it for a shootout win.
       - A soccer shootout win counts (to do 34).
     - Console samples: one "Win" per sport (football, hockey, soccer, baseball, basketball), since the logo and colours differ.
 
-### 4. Soccer animations and recap
+### 3. Soccer animations and recap
 
 _Why here:_ Each needs a contact sheet and Matt's sign-off. 33 first: its walk-off also ends the second yellow (32). 31 before 34, which adds a page to the recap.
 
@@ -119,7 +92,7 @@ _Why here:_ Each needs a contact sheet and Matt's sign-off. 33 first: its walk-o
     - The pages share the slide's 30 seconds, like basketball's. A 5-goal game is 3 goal pages plus 2: 6 seconds each.
     - A penalty shootout adds its result under the score (`MIN WIN 3-2 ON PENS`), see to do 34.
 
-### 5. Penalty shootouts
+### 4. Penalty shootouts
 
 _Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (31).
 
@@ -143,9 +116,9 @@ _Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (3
       - The recap adds a page with the dots.
     - **Testing:** no recording has a shootout. Build a replay from those two real games' final data, revealing one shot at a time, and test it in check.py.
 
-### 6. Console
+### 5. Console
 
-_Why here:_ Independent of the alert work, so these can go ahead while steps 6 and 7 wait on sign-off. 43 comes after the sample changes in 27, 36, 39 and 40; 45 after the This week switch (26).
+_Why here:_ Independent of the alert work, so these can go ahead while steps 3 and 4 wait on sign-off. 43 comes after the sample changes in 27, 36, 39 and 40; 45 after the This week switch (26).
 
 41. **Follow more teams, for the season or just this week** (Matt, 2026-11-09).
     - Today the followed teams are a fixed list in the code (`TEAMS`, `games.py:35`). The Packers are already there beside the Vikings, so two teams in one league works; there's just no way to add one from the console.
@@ -186,7 +159,7 @@ _Why here:_ Independent of the alert work, so these can go ahead while steps 6 a
     - **Repeating events:** a raw calendar file lists a weekly event once with its repeat rule. Use the `recurring-ical-events` package to expand them (and handle time zones), rather than writing that by hand.
     - Checked every 30 minutes.
 
-### 7. Last
+### 6. Last
 
 35. **Penalty box: he faces us, then hangs his head, in a better box** (Matt, 2026-11-09).
     - **Do this one last** (Matt, 2026-11-09: it needs more redesign). Round 1 mock-ups, kept for then:

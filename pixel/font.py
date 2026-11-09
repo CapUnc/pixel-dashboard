@@ -170,3 +170,23 @@ def draw_right(img, right_x, y, text, color, scale=1):
 
 def fit_scale(text, max_width, max_scale=7):
     return max((s for s in range(1, max_scale + 1) if text_width(text, s) <= max_width), default=1)
+
+
+def fit_name(name, width, scales=(2, 1), lines=2):
+    """A player's name as [(text, scale)] lines that fit `width`, never scrolled (to do 28). In order: the full name
+    big, the last name big, the full name small, the last name small, a hyphenated last name on two lines, and last
+    the last name cut to fit. Only `scales` are tried; lines=1 skips the two-line split."""
+    import re
+    last = re.sub(r'^([A-Z]\.)+', '', name).strip() or name  # 'N.TRIANTIS' -> 'TRIANTIS'; 'EXTRA POINT' stays
+    for s in scales:
+        for text in (name, last):
+            if text_width(text, s) <= width:
+                return [(text, s)]
+    s = min(scales)
+    if lines > 1 and '-' in last:
+        a, b = last.split('-', 1)
+        if text_width(a + '-', s) <= width and text_width(b, s) <= width:
+            return [(a + '-', s), (b, s)]
+    while last and text_width(last, s) > width:
+        last = last[:-1]
+    return [(last, s)]
