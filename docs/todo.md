@@ -63,7 +63,8 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
     - Mock-ups, `exports/plan-2026-11-09/card-options.png`. Top row is today. Middle row is option A. Bottom row is option B.
       - **A, the scoreboard (recommended):** the band stays and still flashes. The name uses to do 28's rule, and the name and detail are centred in the space under the band. The score is two centred columns, each team's short name over its score in the big 15 px digits, with a dash between. The scorer's number is yellow. No sparkles.
       - **B, team tiles:** the same, but each score sits on a tile in its team's colour.
-    - Three-digit basketball scores fit at the big size in A, but the gap is tight; they move 1 px apart.
+    - Spacing (round 2, Matt 2026-11-09: no gap under the detail line): the band is 14 px tall (was 16). The name and detail are centred between the band and the score, with at least 2 dark rows between each line and 3 above the score.
+    - Three-digit basketball scores fit at the big size in A, but the gap is tight; the two columns are centred 1 px further apart.
     - Applies to every alert that ends on the card (all sports).
     - Asks: A or B.
 
@@ -77,7 +78,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 31. **Soccer recap, like basketball's** (Matt, 2026-11-09).
     - Today soccer uses the same final screen as basketball (`summary_card`, `slides.py:932`), but ESPN's soccer leaders are `TOTAL SHOTS`, `ACCURATE PASSES` and `DEFENSIVE INTERVENTIONS`. Those names don't fit beside `FINAL`, so they scroll.
     - Change, mock-up `exports/plan-2026-11-09/soccer-recap.png` (top row today, bottom row new, from the real SJ game):
-      - The same layout as basketball: logos, the big score, `FINAL` on the left with a short stat name on the right, then two rows.
+      - The same layout as basketball and football: the two logos, the big score under them, `FINAL` on the left with a short stat name on the right, then two rows. (The first mock-up showed "MIN" and "SJ" as text with the score floating: the mock-up code asked for the wrong league's logos. On the board the logos are there, as in the football final, `exports/plan-2026-11-09/football-final-now.png`.)
       - **GOALS** first: every goal in order, scorer's last name in his team's colour and the minute on the right (`CHANCALAY 57`, `TRIANTIS 90+4`). An own goal reads `GUNN OG`, in the colour of the team it counted for. Two goals a page; more goals get more pages. No goals: this page is skipped.
       - Then **SHOTS** (each team's top shooter) and **SAVES** (each keeper). Accurate passes and defensive interventions are dropped.
       - Source: the scoreboard's `details` list, which has every goal with its minute, scorer and team. It's already in every recording.
