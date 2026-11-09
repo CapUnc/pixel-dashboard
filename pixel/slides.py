@@ -7,7 +7,6 @@ import time
 import unicodedata
 from datetime import date, datetime, timedelta
 from functools import lru_cache
-from pathlib import Path
 
 from PIL import Image, ImageDraw
 
@@ -24,7 +23,6 @@ WHITE, GRAY, DIM = (255, 255, 255), (160, 160, 160), (110, 110, 110)
 TEAL, CORAL, BLUE = (47, 211, 176), (255, 122, 89), (90, 160, 255)
 YELLOW, GREEN, RED = (255, 210, 74), (61, 190, 106), (255, 50, 50)
 ORANGE = (255, 140, 30)
-ASSETS = Path(__file__).resolve().parent.parent / 'assets' / 'approved'
 
 
 def new(height=FULL_H):
@@ -42,13 +40,6 @@ def place(inner):
     frame = blank()
     frame.paste(inner, (MARGIN, MARGIN))
     return frame
-
-
-@lru_cache(maxsize=None)
-def asset(name):
-    """Approved art from the asset factory, or None until it exists."""
-    path = ASSETS / f'{name}.png'
-    return Image.open(path).convert('RGB') if path.exists() else None
 
 
 def paste(img, art, xy):
@@ -1669,17 +1660,11 @@ def _message(ctx, slot):
     img = new()
     y = 1
     if m.get('picture') and m['picture'] != 'none':
-        art = asset(m['picture']) if m['picture'] not in ('heart', 'cake', 'star', 'cart', 'bin') else None
-        if art:
-            art.thumbnail((W, 28))
-            paste(img, art, ((W - art.width) // 2, 0))
-            y = art.height + 2
-        else:
-            big_icon = Image.new('RGB', (7, 8))
-            icon(big_icon, m['picture'], 0, 0)
-            big_icon = big_icon.resize((21, 24), Image.NEAREST)
-            img.paste(big_icon, ((W - 21) // 2, 0))
-            y = 27
+        big_icon = Image.new('RGB', (7, 8))
+        icon(big_icon, m['picture'], 0, 0)
+        big_icon = big_icon.resize((21, 24), Image.NEAREST)
+        img.paste(big_icon, ((W - 21) // 2, 0))
+        y = 27
     lines = wrap(m['text'])
     scale = 2 if all(text_width(l, 2) <= W for l in wrap(m['text'], W // 2)) and len(wrap(m['text'], W // 2)) * 12 <= FULL_H - y else 1
     for line in (wrap(m['text'], W // 2) if scale == 2 else lines):
@@ -1938,21 +1923,6 @@ def mn_history(ctx):
     return img
 
 
-def daily_scene(ctx):
-    """The day's Gemini scene (off by default), with snow or rain animated over it and the date on top."""
-    data = ctx.feeds['scene'].data if 'scene' in ctx.feeds else None
-    if not data or not ctx.settings.get('daily_scene') or data['date'] != ctx.now.date().isoformat():
-        return None
-    img = data['image'].copy()
-    weather = (ctx.feeds['weather'].data or {}) if 'weather' in ctx.feeds else {}
-    if weather.get('cond'):
-        weather_motion(ImageDraw.Draw(img), weather['cond'], time.monotonic())
-    draw_text(img, (0, 1), ctx.now.strftime('%a %b %-d').upper(), WHITE)
-    if 'temp' in weather:
-        draw_right(img, W - 1, 1, f"{weather['temp']}F", WHITE)
-    return img
-
-
 SLIDES = {
     'clock': (big_clock, ()),
     'clock_disc': (disc_clock, ()),
@@ -1981,7 +1951,6 @@ SLIDES = {
     'stocks_month': (stocks(True), ('stocks',)),
     'news': (news, ('news',)),
     'mn_history': (mn_history, ('history',)),
-    'scene': (daily_scene, ('scene',)),
 }
 for _i in range(1, MESSAGE_SLOTS):
     SLIDES[f'message{_i}'] = (message(_i), ())

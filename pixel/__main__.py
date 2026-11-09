@@ -7,7 +7,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import devtest, extras, fantasy, feeds, games, household, spotify, web
+from . import extras, fantasy, feeds, games, household, spotify, web
 from .engine import DATA, Engine, Output, Settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,7 +36,7 @@ def main():
     store = household.Store()
     all_feeds = {**feeds.all_feeds(), **games.game_feeds(), **games.info_feeds(), **household.feeds(store),
                  'fantasy': fantasy.fantasy_feed(settings), 'hoops': fantasy.hoops_feed(settings)}
-    all_feeds.update(extras.feeds(all_feeds, settings))
+    all_feeds.update(extras.feeds())
     all_feeds['fantasy_games'] = games.FantasyGames(all_feeds['fantasy'])
     all_feeds['spotify'] = spotify.spotify_feed()
     for f in all_feeds.values():
@@ -47,12 +47,6 @@ def main():
     engine.output = out  # the console shows whether the Pixoo is answering
     out.port = int(os.environ.get('CONSOLE_PORT', 8064))
     while True:
-        if engine.device_test:  # a Phase 0 test from the console: it has the Pixoo to itself while it runs
-            port = int(os.environ.get('CONSOLE_PORT', 8064))
-            entries = devtest.run_all(out, port, engine.device_test) if engine.device_test in devtest.BATCHES else \
-                [devtest.run(engine.device_test, out, port)]
-            engine.device_results.update((e['test'], e) for e in entries)
-            engine.device_test = None
         view = engine.tick()
         if engine.animation:
             start = out.play(*engine.animation, (engine.overlay or {}).get('alert', {}).get('kind', ''))
@@ -60,7 +54,6 @@ def main():
                 engine.overlay['start'] = start  # line the console up with the Pixoo
             engine.animation = None
         out.show(view, engine.screen_on, engine.settings['brightness'], engine.motion, engine.intro)
-        devtest.GIF_TEST.check(engine.now())
         time.sleep(0.05 if engine.overlay else 0.25)  # alerts play at 75 ms a frame
 
 

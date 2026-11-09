@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, devtest, extras, gif, factory, fantasy, household, recorder, slides, spotify
+from . import alerts, anim, extras, gif, fantasy, household, recorder, slides, spotify
 from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
 from .font import text_width
 from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
@@ -32,7 +32,7 @@ DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 80, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
-    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'daily_scene': False, 'spotify': True,  # features
+    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'spotify': True,  # features
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
 }
@@ -312,20 +312,17 @@ class Output:
             raw = view.tobytes()
             if self.simulated:  # push every tick so the Tk window stays responsive
                 self._push(view if screen_on else blank())
-            elif intro and intro[0] != self.intro_key and not devtest.GIF_TEST.on \
-                    and time.monotonic() >= self.still_until:
+            elif intro and intro[0] != self.intro_key and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
                     self._push_intro(*intro)
             elif time.monotonic() < self.intro_until:
                 pass  # the intro is playing: its last frame is the still
-            elif motion and not devtest.GIF_TEST.on and time.monotonic() >= self.still_until:
+            elif motion and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
                     self._push_motion(*motion)
             elif raw != self.last_bytes and time.monotonic() - (self.last_push or 0) >= 0.25:
                 self.motion_key = None
-                if devtest.GIF_TEST.on:  # the overnight test: the picture goes as a GIF it fetches, logged
-                    devtest.GIF_TEST.push(self, view, self.port)
-                elif time.monotonic() >= self.still_until and self._push_gif(view):
+                if time.monotonic() >= self.still_until and self._push_gif(view):
                     pass  # every picture as a GIF the Pixoo fetches: it never leaves GIF mode, so no HOT flash
                 else:
                     self._sync_id()
@@ -482,16 +479,6 @@ class Engine:
         self.intro = None  # (key, frames, ms a frame) a slide plays once when it comes up (a clock face's motion)
         self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
-        self.device_test = None  # a Phase 0 test the main loop should run next (the display pauses for it)
-        devtest.RESULTS = DATA / 'device_tests.jsonl'
-        self.device_results = {}  # test -> its latest result, for the console
-        try:
-            for line in devtest.RESULTS.read_text().splitlines():
-                entry = json.loads(line)
-                self.device_results[entry['test']] = entry
-        except (OSError, ValueError):
-            pass
-
     def now(self):
         return datetime.now(TZ) + self.time_offset
 
@@ -502,7 +489,7 @@ class Engine:
                                   household=self.store, muted=self.muted, intro=None)
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
             nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
-            if self.quiet and not devtest.GIF_TEST.on:  # the GIF-mode test keeps sending, screen off
+            if self.quiet:
                 self.slide, img = None, blank()
             elif nye:  # New Year's Eve takes the whole screen from 11:50 PM
                 self.slide, img = 'nye', place(nye)
@@ -513,7 +500,7 @@ class Engine:
             self.fantasy_flips()
             self.severe_overlay()
             img = self.play_alert(img)
-            scrolls = [] if self.quiet and not devtest.GIF_TEST.on else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
+            scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
             view = img.copy()
             draw_scrolls(view, scrolls, ctx.elapsed)
             self.motion = (img, scrolls, ctx.elapsed) if scrolls and not self.overlay else None
@@ -668,31 +655,12 @@ class Engine:
             self.snooze_until > self.now() else None,
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
                       for f in self.feeds.values()],
-            'device_tests': [{'name': k, 'title': t, 'how': how, 'last': self.device_results.get(k)}
-                             for k, (t, how, _) in devtest.TESTS.items()],
-            'device_test_running': self.device_test,
-            'gif_test': devtest.GIF_TEST.summary(),
             'pixoo': {'down_since': getattr(getattr(self, 'output', None), 'down_since', None),
                       'error': getattr(getattr(self, 'output', None), 'error', '')},
         }
 
     def action(self, body):
         do, s = body.get('do'), self.scheduler
-        if do == 'device_test':
-            if body.get('name') not in devtest.TESTS and body.get('name') not in devtest.BATCHES:
-                raise ValueError('no such device test')
-            if getattr(getattr(self, 'output', None), 'simulated', True):
-                raise ValueError('device tests need the real Pixoo (PIXOO_IP)')
-            self.device_test = body['name']
-            return
-        if do == 'gif_test':  # todo 5a: every slide picture as a GIF the Pixoo fetches, overnight
-            if getattr(getattr(self, 'output', None), 'simulated', True):
-                raise ValueError('the GIF-mode test needs the real Pixoo (PIXOO_IP)')
-            if body.get('on'):
-                devtest.GIF_TEST.start(DATA / 'gif_test.jsonl')
-            else:
-                devtest.GIF_TEST.stop('stopped from the console')
-            return
         if do == 'restart':  # the console's Restart: answer first, then start over
             threading.Timer(0.5, restart_process).start()
             return
@@ -767,29 +735,6 @@ class Engine:
                     names.pop(roster, None)  # blank goes back to the automatic nickname
                 self.settings.save_fantasy(fs)
                 self.feeds['fantasy'].refresh()
-            elif do == 'asset_generate':
-                if factory.ready():
-                    raise ValueError('the factory needs ' + ' and '.join(factory.ready()))
-                if body.get('id') not in {a.id for a in factory.ASSET_LIST}:
-                    raise ValueError('no such asset')
-                factory.generate_in_background(body['id'], str(body.get('note', ''))[:300])
-            elif do == 'asset_options':
-                if factory.ready():
-                    raise ValueError('the factory needs ' + ' and '.join(factory.ready()))
-                if body.get('id') not in {a.id for a in factory.ASSET_LIST}:
-                    raise ValueError('no such asset')
-                factory.options_in_background(body['id'], 3, bool(body.get('both_sizes')), str(body.get('note', ''))[:300])
-            elif do == 'asset_choose':
-                options = factory.manifest().get(body.get('id'), {}).get('options') or []
-                if not isinstance(body.get('index'), int) or not 0 <= body['index'] < len(options):
-                    raise ValueError('no such option')
-                factory.choose(body['id'], body['index'])
-                slides.asset.cache_clear()
-            elif do == 'asset_approve':
-                if factory.manifest().get(body.get('id'), {}).get('status') != 'review':
-                    raise ValueError('nothing to approve yet')
-                factory.approve(body['id'])
-                slides.asset.cache_clear()  # slides pick up the new art right away
             elif do == 'mute_severe':
                 self.muted |= {a['id'] for a in self.feeds['nws_alerts'].data or [] if household.is_major(a)}
             elif do == 'unmute_severe':
@@ -800,7 +745,7 @@ class Engine:
                 picture = str(body.get('picture') or 'none')
                 if not text or not 0 < hours <= 24 * 60:
                     raise ValueError('a message needs text and how long to keep it')
-                if picture not in ('none', 'heart', 'cake', 'star', 'cart') and picture not in factory.manifest():
+                if picture not in ('none', 'heart', 'cake', 'star', 'cart'):
                     raise ValueError('no such picture')
                 self.store['messages'].append({'id': f'{time.time():.0f}', 'text': text, 'picture': picture,
                                                'expires': (self.now() + timedelta(hours=hours)).isoformat()})

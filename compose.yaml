@@ -22,5 +22,4 @@ services:
     volumes:
       - ./data:/app/data                    # settings, recordings, logs, caches (back this up)
       - ./assets/approved:/app/assets/approved  # approved art (back this up)
-      - ./assets/manifest.json:/app/assets/manifest.json
       - /volume1/photo/PixelDisplay:/pictures:ro  # the photos folder; change to yours

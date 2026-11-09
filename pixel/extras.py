@@ -1,4 +1,4 @@
-"""Phase 6 extras: photos, stocks, news, this day in MN history, and the daily scene."""
+"""Phase 6 extras: photos, stocks, news and this day in MN history."""
 import hashlib
 import html
 import json
@@ -7,7 +7,6 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
-from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
@@ -328,82 +327,14 @@ def fetch_history(today=None):
     return {'date': time.strftime('%Y-%m-%d'), 'pick': pick}
 
 
-# ---------- Daily scene (off by default) ----------
-
-SCENES = ROOT / 'data' / 'daily_scene'
-SCENE_PROMPT = """Make one 64x64 pixel scene following the rules above, except
-the background can be a full scene. Today in Minnesota:
-{weather}. Main event: {event}. Show at most two characters and
-one or two props: {characters}. Bold
-silhouettes. Keep the top 9 rows dark for text. No falling snow
-or rain; that's animated separately. Do not draw any text, letters
-or numbers. Use a dark background (dusk or night tones) so the
-characters glow on the LEDs; never a white or pale sky."""
-
-
-def scene_inputs(feeds, now):
-    """(weather, event, characters) for today's scene: the weather, and the first game today of a followed
-    team; characters come from team nicknames (a wolf for the Timberwolves), never logos or real mascots."""
-    from .games import TEAMS
-    w = feeds['weather'].data or {}
-    weather = w.get('cond', 'clear').replace('_', ' ').replace(' night', '') + (' and cold' if (w.get('temp') or 50) < 32 else '')
-    for t in TEAMS:
-        info = feeds[f'info_{t.key}'].data or {}
-        for u in info.get('upcoming', [])[:1]:
-            when = datetime.fromisoformat(u['date'].replace('Z', '+00:00')).astimezone(now.tzinfo)
-            if when.date() == now.date():
-                event = f"Minnesota {t.name} {'vs' if u['home'] else 'at'} {u['opp']} ({t.league.split('/')[-1].upper()}) tonight"
-                chars = (f'two characters drawn from what the team nicknames mean, not athletes: one for the Minnesota '
-                         f'{t.name} and one for the {u["opp"]} team in the {t.league.split("/")[-1].upper()} (for example '
-                         f'a wolf for the Timberwolves, a wizard for the Magic). No logos, real mascots, uniforms or jerseys')
-                return weather, event, chars
-    return weather, 'a quiet day at home in Minnesota', 'a person and a dog enjoying the weather'
-
-
-def make_scene(feeds, now):
-    """Draw today's scene with Gemini through the asset factory's request; shrink it to 60x60 LED art."""
-    from . import factory
-    weather, event, chars = scene_inputs(feeds, now)
-    prompt = factory.MASTER_PROMPT + '\n\n' + SCENE_PROMPT.format(weather=weather, event=event, characters=chars)
-    refs, _ = factory.references(factory.ASSET_LIST[0])
-    raw = factory.gemini_image(factory.pick_model(), prompt, refs, 60, 60).convert('RGB')
-    art = raw.resize((SIZE, SIZE), Image.BOX)
-    art = art.quantize(colors=24, method=Image.Quantize.MEDIANCUT).convert('RGB')
-    px = art.load()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            if max(px[x, y]) < 40 or y < 9:
-                px[x, y] = (0, 0, 0)  # near-black is an LED off; the top rows stay dark for the text
-    SCENES.mkdir(parents=True, exist_ok=True)
-    art.save(SCENES / f'{now.date()}.png')
-    return {'date': str(now.date()), 'event': event}
-
-
-def scene_feed(feeds, settings):
-    """Once each morning between 6 and 8 AM, only when the daily scene is switched on (it's off by default)."""
-    from .feeds import CENTRAL
-
-    def fetch():
-        now = datetime.now(CENTRAL)
-        path = SCENES / f'{now.date()}.png'
-        if path.exists():
-            return {'date': str(now.date()), 'image': Image.open(path).convert('RGB')}
-        if settings['daily_scene'] and 6 <= now.hour < 8:
-            make_scene(feeds, now)
-            return {'date': str(now.date()), 'image': Image.open(path).convert('RGB')}
-        return None
-    return Feed('Daily scene (Gemini)', fetch, 900, stale_after=6 * 3600)
-
-
-def feeds(all_feeds, settings):
+def feeds():
     return {'photos': Feed('Photos', scan_photos, 600, stale_after=7200),
             'stocks': Feed('Stocks (Yahoo)', fetch_stocks, lambda d: 300 if d and any(s['open'] for s in d) else 1800,
                            stale_after=7200),
             'news': Feed('News', fetch_news, 3600, stale_after=4 * 3600),
             'history': Feed('MN history (MNopedia)', fetch_history,
                             lambda d: 3600 if not d or d['date'] != time.strftime('%Y-%m-%d') else 3 * 3600,
-                            stale_after=26 * 3600),
-            'scene': scene_feed(all_feeds, settings)}
+                            stale_after=26 * 3600)}
 
 
 # ---------- Test mode ----------

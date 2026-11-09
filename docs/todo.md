@@ -10,24 +10,13 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
-- **The 2026-11-09 batch is decided.** Every item from 20 to 46 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
+- **The 2026-11-09 batch is decided.** Every item from 20 to 45 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
 
-### 1. Clear out first
-
-_Why here:_ Removes code the later steps would otherwise have to work around (and the stray change to `assets/manifest.json`).
-
-46. **Remove the Art and Device tests sections** (Matt, 2026-11-09: still needed?).
-    - **Device tests:** not needed. They were the Phase 0 filmed tests and the overnight GIF test. Both are finished, and their results are written up in `docs/device-notes.md`, which stays.
-      - Remove `pixel/devtest.py`, its console section, the `/live.gif` and `/devtest.gif` routes, its hooks in `engine.py` and `__main__.py`, and its block in check.py.
-    - **Art (the asset factory):** not needed. Nothing on the board came through it; the approved art in `assets/approved` is loaded directly. Its list is 8 abandoned attempts.
-      - Remove the Assets tab, its routes and four actions, `assets/manifest.json` and `assets/candidates/`.
-    - **The daily scene goes too (Matt, 2026-11-09).** It borrowed the factory's Gemini code and has been off. Remove the slide, its Settings switch (`daily_scene`), `make_scene` and its feed in `extras.py`, then `pixel/factory.py` whole, `assets/style-refs/`, the factory asserts in check.py, and the factory and daily scene mentions in CLAUDE.md. Gemini stays for the news and MN history text.
-
-### 2. Quick fixes (no art, each a small change)
+### 1. Quick fixes (no art, each a small change)
 
 _Why here:_ No order between them; none depends on another.
 
@@ -61,7 +50,7 @@ _Why here:_ No order between them; none depends on another.
     - The "This week" slide (`agenda`, `slides.py:1800`) has no switch today; it hides only when it has nothing to show.
     - Change: a new `agenda` setting (off) on the console's Features list beside Photos and Stocks, read with `_on(ctx, 'agenda')`.
 
-### 3. Names and the end card (every sport)
+### 2. Names and the end card (every sport)
 
 _Why here:_ Every alert after this ends on the new card, so it comes before any new alert. 28 before 29 (the card uses `fit_name`), 30 after both (it cleans names at the source and moves soccer cards onto the new card).
 
@@ -89,7 +78,7 @@ _Why here:_ Every alert after this ends on the new card, so it comes before any 
     - **Fix 2, own goals:** ESPN's own-goal text has no "(Team)" after the name, so the real own goal on Nov 7 played with no name. Read the name from the play's player list instead.
     - **Fix 3, the cards end like everything else:** yellow and red cards still use the old ending (their last frame held 2 s, no score). They move to the new end card after their action, like goals.
 
-### 4. Alerts on the new card
+### 3. Alerts on the new card
 
 _Why here:_ 27 and 38 are cards themselves (like the 2-point card, `alert_card`), so building them after 29 means one review, not two. The rest are small and independent.
 
@@ -120,7 +109,7 @@ _Why here:_ 27 and 38 are cards themselves (like the 2-point card, `alert_card`)
     - **Picked (Matt, 2026-11-09):** the band reads `FAVORED!` (teal) or `UNDERDOG` (coral), then `ODDS FLIPPED`, the league name, and `51% TO WIN`. The tug-of-war bar before it stays. "LEAD CHANGE" goes everywhere it appears.
     - The console sample becomes "Fantasy odds flip".
 
-### 5. The win screen (every sport)
+### 4. The win screen (every sport)
 
 _Why here:_ Before the shootouts, which need it for a shootout win.
 
@@ -133,7 +122,7 @@ _Why here:_ Before the shootouts, which need it for a shootout win.
       - A soccer shootout win counts (to do 34).
     - Console samples: one "Win" per sport (football, hockey, soccer, baseball, basketball), since the logo and colours differ.
 
-### 6. Soccer animations and recap
+### 5. Soccer animations and recap
 
 _Why here:_ Each needs a contact sheet and Matt's sign-off. 33 first: its walk-off also ends the second yellow (32). 31 before 34, which adds a page to the recap.
 
@@ -164,7 +153,7 @@ _Why here:_ Each needs a contact sheet and Matt's sign-off. 33 first: its walk-o
     - The pages share the slide's 30 seconds, like basketball's. A 5-goal game is 3 goal pages plus 2: 6 seconds each.
     - A penalty shootout adds its result under the score (`MIN WIN 3-2 ON PENS`), see to do 34.
 
-### 7. Penalty shootouts
+### 6. Penalty shootouts
 
 _Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (31).
 
@@ -188,7 +177,7 @@ _Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (3
       - The recap adds a page with the dots.
     - **Testing:** no recording has a shootout. Build a replay from those two real games' final data, revealing one shot at a time, and test it in check.py.
 
-### 8. Console
+### 7. Console
 
 _Why here:_ Independent of the alert work, so these can go ahead while steps 6 and 7 wait on sign-off. 43 comes after the sample changes in 27, 36, 39 and 40; 45 after the This week switch (26).
 
@@ -231,7 +220,7 @@ _Why here:_ Independent of the alert work, so these can go ahead while steps 6 a
     - **Repeating events:** a raw calendar file lists a weekly event once with its repeat rule. Use the `recurring-ical-events` package to expand them (and handle time zones), rather than writing that by hand.
     - Checked every 30 minutes.
 
-### 9. Last
+### 8. Last
 
 35. **Penalty box: he faces us, then hangs his head, in a better box** (Matt, 2026-11-09).
     - **Do this one last** (Matt, 2026-11-09: it needs more redesign). Round 1 mock-ups, kept for then:

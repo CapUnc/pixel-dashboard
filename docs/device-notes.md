@@ -1,7 +1,7 @@
 # Pixoo device notes (Phase 0 of the alert design)
 
-Measured on Matt's Pixoo-64. The tests are in `pixel/devtest.py`, run from Console → Settings → Device tests.
-Every result is also in `data/device_tests.jsonl`.
+Measured on Matt's Pixoo-64. The tests (`pixel/devtest.py`, now removed: see git history before to do 46) ran from the console;
+their raw results are in `data/device_tests.jsonl`.
 
 ## How to film a test (Matt)
 

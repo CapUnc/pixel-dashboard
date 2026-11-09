@@ -10,7 +10,7 @@ from pathlib import Path
 
 from urllib.parse import parse_qs, unquote
 
-from . import devtest, extras, factory, gif, spotify
+from . import extras, gif, spotify
 
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
@@ -41,12 +41,6 @@ def serve(engine, port):
                 n = parse_qs(self.path.partition('?')[2]).get('n', ['0'])[0]
                 data = gif.STORE.get(int(n)) if n.isdigit() else None
                 self._send(200, data, 'image/gif') if data else self._send(404, {'error': 'no such GIF'})
-            elif path == '/live.gif':  # the GIF-mode test: the Pixoo fetching picture n
-                n = parse_qs(self.path.partition('?')[2]).get('n', ['0'])[0]
-                data = devtest.GIF_TEST.fetched_gif(int(n)) if n.isdigit() else None  # not `gif`: that's the module
-                self._send(200, data, 'image/gif') if data else self._send(404, {'error': 'no such picture'})
-            elif path == '/devtest.gif':  # device test E5: the Pixoo fetches this GIF itself
-                self._send(200, devtest.gif_bytes(parse_qs(self.path.partition('?')[2]).get('name', ['E5'])[0]), 'image/gif')
             elif path == '/api/state':
                 self._send(200, engine.state())
             elif path == '/api/recordings':
@@ -75,14 +69,6 @@ def serve(engine, port):
                 try:
                     self._send(200, extras.photo_thumb(unquote(path[len('/photos/'):])), 'image/jpeg')
                 except (ValueError, OSError):
-                    self._send(404, {'error': 'not found'})
-            elif path == '/api/assets':
-                self._send(200, {'assets': factory.status(), 'ready': factory.ready()})
-            elif path.startswith('/assets/') and path.endswith('.png'):
-                file = (factory.ROOT / path.lstrip('/')).resolve()
-                if file.is_relative_to(factory.ASSETS.resolve()) and file.is_file():
-                    self._send(200, file.read_bytes(), 'image/png')
-                else:
                     self._send(404, {'error': 'not found'})
             else:
                 self._send(404, {'error': 'not found'})

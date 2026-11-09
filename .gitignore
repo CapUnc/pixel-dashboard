@@ -4,7 +4,5 @@ data/
 __pycache__/
 *.pyc
 .DS_Store
-assets/candidates/
 pictures/
-assets/style-refs-tecmo/
 exports/

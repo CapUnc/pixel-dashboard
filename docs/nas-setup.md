@@ -13,8 +13,8 @@ NAS it talks to the real Pixoo.
 ## Install
 
 1. Copy the project folder to the NAS, e.g. `/volume1/docker/pixel-display`. Leave out `.venv`, `pictures` and
-   `.env` (they aren't needed there). Copy `data/settings.json`, `data/household.json`, `assets/approved` and
-   `assets/manifest.json` if you want your current settings and art.
+   `.env` (they aren't needed there). Copy `data/settings.json`, `data/household.json`, and `assets/approved`
+   if you want your current settings and art.
 2. Make a photos folder on the NAS, e.g. `/volume1/photo/PixelDisplay`, and put photos in it. Close-ups work
    best. If you use a different folder, change the last line of `compose.yaml`.
 3. In the project folder, create a file named `.env` with your values (never paste these in chat):

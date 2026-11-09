@@ -58,7 +58,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - games and team info (`pixel/games.py`, ESPN);
 - Sleeper fantasy (`pixel/fantasy.py`);
 - household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, trash night, groceries, messages, countdowns);
-- extras (`pixel/extras.py`: photos, stocks, news, MN history, the daily scene);
+- extras (`pixel/extras.py`: photos, stocks, news, MN history);
 - Spotify (`pixel/spotify.py`).
 
 **Quiet hours** (settings `quiet_on`/`quiet_off`) blank the screen. Severe weather and a live "live-tier" game keep it on.
@@ -134,7 +134,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 **Basketball close-ups:**
 - The ball is `closeup_ball()`, cut from the passer's lob drawing, so a flying ball matches the one in a player's hands. Rotate it only in quarter turns; other angles scramble its pixels.
 - The rim is `assets/approved/basketball/dunk/rim*.png` (75% size, Matt's pick), drawn at `RIM_AT`, with `hoop_layers()` splitting off the front layer the ball passes behind.
-- Gemini can't draw usable 16×16 icons. Draw small art by hand in the `art()` style. Icons are in `pixel/icons.py`; the `pixel/factory.py` asset factory handles larger art.
+- Gemini can't draw usable 16×16 icons. Draw small art by hand in the `art()` style. Icons are in `pixel/icons.py`.
 
 **Tools** (run from the repo root):
 - `uv run python tools/sheet.py "<sample name>" out.png [first] [last]` makes a contact sheet of an alert's frames. Look at it before anything goes to Matt.

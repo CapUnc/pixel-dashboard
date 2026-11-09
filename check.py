@@ -320,28 +320,6 @@ assert shows_live(st({}), 'wild', blowout)  # the Wild are Live now
 assert shows_live(st({}), 'champ_mlb', blowout)
 assert close_late(dict(SAMPLE_GAMES['mnufc'], period=2, clock="78'")) and not close_late(SAMPLE_GAMES['mnufc'] | {'clock': "67'"})
 
-# Asset factory: a sprite blown up, blurred, noised and resized like Gemini output snaps back exactly; checks catch problems
-import random
-from PIL import ImageFilter
-from pixel.factory import ASSET_LIST, PALETTE, check, snap_grid, snap_palette, upscale
-returner = next(a for a in ASSET_LIST if a.id == '11')
-art = Image.new('RGB', returner.grid)
-random.seed(1)
-for y in range(3, 26):
-    for x in range(4, 16):
-        art.putpixel((x, y), PALETTE[5] if y > 8 else PALETTE[25])  # magenta jersey, skin head
-messy = upscale(art).filter(ImageFilter.GaussianBlur(3)).resize((1000, 1400))
-messy = Image.eval(messy, lambda v: max(0, min(255, v + random.randint(-12, 12))))
-clean = snap_palette(snap_grid(messy, *returner.grid))
-assert list(clean.getdata()) == list(art.getdata()), 'grid snap did not recover the art'
-assert check([clean, clean], returner) == []
-holed = clean.copy(); holed.putpixel((8, 12), (0, 0, 0)); holed.putpixel((9, 12), (0, 0, 0)); holed.putpixel((8, 13), (0, 0, 0))
-assert any('inside the art' in p for p in check([holed], returner))
-plain = Image.new('RGB', returner.grid); plain.paste(PALETTE[20], (4, 3, 16, 26))
-assert any('placeholder' in p for p in check([plain], returner))  # team art must use magenta/cyan
-shifted = Image.new('RGB', returner.grid); shifted.paste(clean.crop((0, 0, 20, 25)), (0, 3))
-assert any("line up" in p for p in check([clean, shifted], returner))
-
 # Logos: the crisp method never leaves holes where the smooth one has color (black outlines can't punch gaps)
 from pixel.logos import shrink
 logo_src = Image.new('RGBA', (100, 100))
@@ -561,24 +539,6 @@ _hw = SimpleNamespace(feeds={'hoops': SimpleNamespace(data={'leagues': [{'name':
     _row('SHARPE', starter=False),  # on IR (or the bench): doesn't matter
     _row('CURRY')]}]})})  # a starter, out, nothing counted yet: this one costs points
 assert hoops_warnings(_hw)[0]['warnings'] == ['CURRY OUT'], hoops_warnings(_hw)
-
-# GIF-mode test (todo 5a): a picture overtaken by a newer fetched one is a skip; one never fetched is a miss
-import tempfile
-from pixel import devtest as _dt
-_post, _lan = _dt.requests.post, _dt.lan_ip
-_dt.requests.post = lambda *a, **k: SimpleNamespace(json=lambda: {'error_code': 0})
-_dt.lan_ip = lambda ip: '127.0.0.1'
-_gt = _dt.GifTest()
-_gt.start(Path(tempfile.mkdtemp()) / 'g.jsonl')
-_fo = SimpleNamespace(pixoo=SimpleNamespace(ip_address='x'), last_bytes=1)
-for _ in range(3):
-    _gt.push(_fo, new(), 8064)
-assert _gt.fetched_gif(2) and _gt.skips == 1 and _gt.fetched == 1  # 1 passed over for 2
-_gt.pending[3] -= 10  # 3 never fetched, nothing newer was: a miss
-_gt.check(datetime(2026, 11, 2, 23, 0, tzinfo=TZ))
-assert _gt.misses == [3] and _gt.on
-_gt.stop('test')
-_dt.requests.post, _dt.lan_ip = _post, _lan
 
 # New alerts (group 5): every sample turns into one GIF; redesigned ones stay in budget (D4) and hand back
 # before the GIF ends, so the Pixoo's loop never shows the start again
