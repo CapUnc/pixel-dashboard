@@ -10,11 +10,26 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
-- **The 2026-11-09 batch is decided.** Every item from 20 to 46 can be built as written, except the penalty box (35), which is held for last and needs another design round.
+- **The 2026-11-09 batch is decided.** Every item from 20 to 46 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
 
-### Quick fixes (no art, each a small change)
+Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
+
+### 1. Clear out first
+
+_Why here:_ Removes code the later steps would otherwise have to work around (and the stray change to `assets/manifest.json`).
+
+46. **Remove the Art and Device tests sections** (Matt, 2026-11-09: still needed?).
+    - **Device tests:** not needed. They were the Phase 0 filmed tests and the overnight GIF test. Both are finished, and their results are written up in `docs/device-notes.md`, which stays.
+      - Remove `pixel/devtest.py`, its console section, the `/live.gif` and `/devtest.gif` routes, its hooks in `engine.py` and `__main__.py`, and its block in check.py.
+    - **Art (the asset factory):** not needed. Nothing on the board came through it; the approved art in `assets/approved` is loaded directly. Its list is 8 abandoned attempts.
+      - Remove the Assets tab, its routes and four actions, `assets/manifest.json` and `assets/candidates/`.
+    - **The daily scene goes too (Matt, 2026-11-09).** It borrowed the factory's Gemini code and has been off. Remove the slide, its Settings switch (`daily_scene`), `make_scene` and its feed in `extras.py`, then `pixel/factory.py` whole, `assets/style-refs/`, the factory asserts in check.py, and the factory and daily scene mentions in CLAUDE.md. Gemini stays for the news and MN history text.
+
+### 2. Quick fixes (no art, each a small change)
+
+_Why here:_ No order between them; none depends on another.
 
 20. **Team page says PLAYING NOW during a live game** (Matt, 2026-11-09).
     - Today `team_page` (`slides.py:818`) always shows the next game's start time, because a game in progress isn't "completed" in ESPN's schedule. The team info only refreshes every 3 hours, so a finished game can also linger as "next game".
@@ -42,16 +57,13 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - **NFL:** stays on ESPN. Its leaders are season totals, so qualifying doesn't come into it.
       - NBA.com sometimes refuses requests. If it does, the team page shows no leader lines that time rather than ESPN's unqualified ones.
     - check.py: a saved copy of each list, and our team's flags taken from it.
-
 26. **Weekly schedule slide: a switch, off for now** (Matt, 2026-11-09).
     - The "This week" slide (`agenda`, `slides.py:1800`) has no switch today; it hides only when it has nothing to show.
     - Change: a new `agenda` setting (off) on the console's Features list beside Photos and Stocks, read with `_on(ctx, 'agenda')`.
-27. **Interception labelled right, and a plain card for other turnovers** (Matt, 2026-11-09).
-    - The console sample called "Turnover" is the interception animation. It's renamed "Interception" (the "Fumble" sample stays).
-    - Today any turnover that isn't an interception plays the fumble animation, including a turnover on downs or a muffed punt.
-    - Change: the fumble animation plays only when ESPN says fumble. Anything else gets a text card that drops in, like the 2-point card: `TURNOVER` with `ON DOWNS`, `MUFFED PUNT`, or nothing, plus the score. A new "Turnover" sample for it.
 
-### Names and the end card (every sport)
+### 3. Names and the end card (every sport)
+
+_Why here:_ Every alert after this ends on the new card, so it comes before any new alert. 28 before 29 (the card uses `fit_name`), 30 after both (it cleans names at the source and moves soccer cards onto the new card).
 
 28. **Long names fit, everywhere** (Matt, 2026-11-09: a long MNUFC scorer's name was mostly cut off).
     - Today the card centres the name and only shrinks it to the small font. A name too wide even for that, like `N.TRIANTIS` big or `S.GILGEOUS-ALEXANDER` small, runs off both edges. Animations that write the name (the yellow card's name strip, for one) do the same.
@@ -71,23 +83,68 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - Two tiles side by side, each a dark tint of its team's colour with a bright top edge: the team's short name, then its score in the big 15 px digits. The scorer's number is yellow. No sparkles.
       - The gap rule: at least one empty row between any text and a tile's or band's edge. In the tiles: the edge at y 37, the name at y 39, the score at y 45 to 59, and two rows of tile under it. Three-digit scores (112) keep at least 1 px to the tile's sides.
     - Applies to every alert that ends on the card (all sports).
-
-### Soccer
-
 30. **Cards for both teams: already so, plus three soccer fixes found on the way** (Matt, 2026-11-09).
     - **Confirmed:** yellow and red cards (and goals) fire for both teams in any game we follow. Checked by replaying the real games: LAFC's and San Jose's cards all played. Nothing to change there.
     - **Fix 1, names:** soccer and hockey names come through in full (`NECTARIOS TRIANTIS`), football's as `S.BARKLEY`. Detection turns every name into the initial and last name (`N.TRIANTIS`), with accents taken off (`TOMÁS` drew as `TOM S`, since the small font has no accented letters). Then to do 28 fits it.
     - **Fix 2, own goals:** ESPN's own-goal text has no "(Team)" after the name, so the real own goal on Nov 7 played with no name. Read the name from the play's player list instead.
     - **Fix 3, the cards end like everything else:** yellow and red cards still use the old ending (their last frame held 2 s, no score). They move to the new end card after their action, like goals.
-31. **Soccer recap, like basketball's** (Matt, 2026-11-09).
-    - Today soccer uses the same final screen as basketball (`summary_card`, `slides.py:932`), but ESPN's soccer leaders are `TOTAL SHOTS`, `ACCURATE PASSES` and `DEFENSIVE INTERVENTIONS`. Those names don't fit beside `FINAL`, so they scroll.
-    - Change, mock-up `exports/plan-2026-11-09/soccer-recap.png` (top row today, bottom row new, from the real SJ game):
-      - The same layout as basketball and football: the two logos, the big score under them, `FINAL` on the left with a short stat name on the right, then two rows. (The first mock-up showed "MIN" and "SJ" as text with the score floating: the mock-up code asked for the wrong league's logos. On the board the logos are there, as in the football final, `exports/plan-2026-11-09/football-final-now.png`.)
-      - **GOALS** first: every goal in order, scorer's last name in his team's colour and the minute on the right (`CHANCALAY 57`, `TRIANTIS 90+4`). An own goal reads `GUNN OG`, in the colour of the team it counted for. Two goals a page; more goals get more pages. No goals: this page is skipped.
-      - Then **SHOTS** (each team's top shooter) and **SAVES** (each keeper). Accurate passes and defensive interventions are dropped.
-      - Source: the scoreboard's `details` list, which has every goal with its minute, scorer and team. It's already in every recording.
-    - The pages share the slide's 30 seconds, like basketball's. A 5-goal game is 3 goal pages plus 2: 6 seconds each.
-    - A penalty shootout adds its result under the score (`MIN WIN 3-2 ON PENS`), see to do 34.
+
+### 4. Alerts on the new card
+
+_Why here:_ 27 and 38 are cards themselves (like the 2-point card, `alert_card`), so building them after 29 means one review, not two. The rest are small and independent.
+
+27. **Interception labelled right, and a plain card for other turnovers** (Matt, 2026-11-09).
+    - The console sample called "Turnover" is the interception animation. It's renamed "Interception" (the "Fumble" sample stays).
+    - Today any turnover that isn't an interception plays the fumble animation, including a turnover on downs or a muffed punt.
+    - Change: the fumble animation plays only when ESPN says fumble. Anything else gets a text card that drops in, like the 2-point card: `TURNOVER` with `ON DOWNS`, `MUFFED PUNT`, or nothing, plus the score. A new "Turnover" sample for it.
+38. **Failed 2-point try** (Matt, 2026-11-09).
+    - Today a failed try plays nothing. The recordings have real ones ("...ATTEMPT FAILS", Detroit and the Giants).
+    - Change: a new kind, `two_point_fail`, found the same way as the good one (`point_after`, `alerts.py:58`): `TWO-POINT` with `FAILS`, `FAILED` or `NO GOOD`.
+      - Like the good one, it's a card that drops in: `NO GOOD` band in the trying team's colour, the team, `2-PT TRY FAILS`, and the score.
+      - A new console sample, and a check.py test replaying the Detroit game.
+36. **Hockey overtime goal: the same as a regular goal, and small hockey fixes** (Matt, 2026-11-09).
+    - It already is the same animation: an overtime goal is a normal goal with an `OVERTIME` tag that no longer shows anywhere. The "Overtime goal" sample goes from the console, and the win alert follows as now.
+    - **Found while checking:**
+      - A misconduct penalty (`MISCONDUCT 5`) played a penalty alert, though the code means to skip misconducts. Skip it.
+      - A penalty ESPN never renamed from its placeholder ("Penalty Shot Infraction", Boldy's in overtime on Nov 7) never alerted at all. If the placeholder still stands after 2 minutes, play it as a plain `PENALTY`.
+
+37. **Field goals: an end zone in front of the posts** (Matt, 2026-11-09).
+    - Today the field-goal view (`uprights()`, `anim.py:529`) is grass right up to the posts.
+    - Change, mock-up `exports/plan-2026-11-09/fg-endzone.png` (top row today; middle row a plain end zone; bottom row with the team name in it):
+      - The end zone runs from the horizon (y 36) to a white goal line at y 46, in the home team's colour, which is how real stadiums paint it. Grass with yard lines runs from there down.
+      - The posts stand at the back of the end zone, as they do in a real stadium.
+    - Used by every field goal and extra point, and the blocked kick.
+    - **Picked (Matt, 2026-11-09): with the team name.** The home team's name (`VIKINGS`) across the end zone in a light tint of its colour, as in the bottom row, partly behind the post's base. Every NFL name fits in the small font (the longest, `COMMANDERS` and `BUCCANEERS`, are 40 px); college teams use their short name.
+40. **Fantasy: better wording than "lead change"** (Matt, 2026-11-09: it's the win chance crossing 50%, not a real lead change).
+    - Today: the tug-of-war bar, then a band reading `AHEAD!` or `BEHIND`, then `LEAD CHANGE`, the league name, and `51% TO WIN`. It fires when Matt's win chance crosses 51% or 49%.
+    - **Picked (Matt, 2026-11-09):** the band reads `FAVORED!` (teal) or `UNDERDOG` (coral), then `ODDS FLIPPED`, the league name, and `51% TO WIN`. The tug-of-war bar before it stays. "LEAD CHANGE" goes everywhere it appears.
+    - The console sample becomes "Fantasy odds flip".
+
+### 5. The win screen (every sport)
+
+_Why here:_ Before the shootouts, which need it for a shootout win.
+
+39. **One win screen for every sport, up for a minute** (Matt, 2026-11-09: like football's).
+    - Today every sport's win is football's screen: confetti, the team logo bobbing, `WIN!` and the score, about 5 s. Basketball plays a jump shot through the net first (9.35 s).
+    - Change:
+      - Basketball drops the shot and uses the same screen.
+      - The screen stays up for 60 s: the confetti and the bobbing logo loop (the GIF loops on its own, so this is one short GIF held for a minute), then back to the rotation.
+      - The engine sends it with a 60 s hand-back. An alert from another game in that minute plays straight away and ends the win screen early.
+      - A soccer shootout win counts (to do 34).
+    - Console samples: one "Win" per sport (football, hockey, soccer, baseball, basketball), since the logo and colours differ.
+
+### 6. Soccer animations and recap
+
+_Why here:_ Each needs a contact sheet and Matt's sign-off. 33 first: its walk-off also ends the second yellow (32). 31 before 34, which adds a page to the recap.
+
+33. **Red card: the player walks off** (Matt, 2026-11-09).
+    - Today the player stands still the whole time, facing us.
+    - Plan, added after the card turns red (about 2 s more, so about 8 s plus the end card):
+      1. He turns side-on to face left (a new side pose, 2 frames to turn).
+      2. He walks off the left edge, head down, in a 2-pose walk, 24 frames at 75 ms. The ref holds the card up until he's gone.
+      3. A short beat on the empty pitch, then the end card (to do 30).
+    - Also played at the end of the second yellow (to do 32).
+    - New `art()` sprites: a side-on standing pose and two walking poses, in the same style as the standing player. Contact sheet first.
 32. **Second yellow: redraw the referee** (Matt, 2026-11-09: three arms, one bare).
     - Why: for the second yellow, the code draws an extra raised arm (a plain grey line, no sleeve) holding the red card, but the ref's hanging left arm is never taken away (`card()`, `anim.py:1431`).
     - Plan (the beats, about 7 s, the same length as today):
@@ -97,14 +154,20 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       4. Left arm up with the red card: a new mirror of the raise pose, sleeve and all, with the right arm hanging. Never two arms up at once.
       5. Then the new end card (to do 30): `SECOND YELLOW` band, the name, `SENT OFF`, the score.
     - Two new `art()` poses (pocket, raise left). Contact sheet to Matt first, then the review page.
-33. **Red card: the player walks off** (Matt, 2026-11-09).
-    - Today the player stands still the whole time, facing us.
-    - Plan, added after the card turns red (about 2 s more, so about 8 s plus the end card):
-      1. He turns side-on to face left (a new side pose, 2 frames to turn).
-      2. He walks off the left edge, head down, in a 2-pose walk, 24 frames at 75 ms. The ref holds the card up until he's gone.
-      3. A short beat on the empty pitch, then the end card (to do 30).
-    - Also played at the end of the second yellow (to do 32).
-    - New `art()` sprites: a side-on standing pose and two walking poses, in the same style as the standing player. Contact sheet first.
+31. **Soccer recap, like basketball's** (Matt, 2026-11-09).
+    - Today soccer uses the same final screen as basketball (`summary_card`, `slides.py:932`), but ESPN's soccer leaders are `TOTAL SHOTS`, `ACCURATE PASSES` and `DEFENSIVE INTERVENTIONS`. Those names don't fit beside `FINAL`, so they scroll.
+    - Change, mock-up `exports/plan-2026-11-09/soccer-recap.png` (top row today, bottom row new, from the real SJ game):
+      - The same layout as basketball and football: the two logos, the big score under them, `FINAL` on the left with a short stat name on the right, then two rows. (The first mock-up showed "MIN" and "SJ" as text with the score floating: the mock-up code asked for the wrong league's logos. On the board the logos are there, as in the football final, `exports/plan-2026-11-09/football-final-now.png`.)
+      - **GOALS** first: every goal in order, scorer's last name in his team's colour and the minute on the right (`CHANCALAY 57`, `TRIANTIS 90+4`). An own goal reads `GUNN OG`, in the colour of the team it counted for. Two goals a page; more goals get more pages. No goals: this page is skipped.
+      - Then **SHOTS** (each team's top shooter) and **SAVES** (each keeper). Accurate passes and defensive interventions are dropped.
+      - Source: the scoreboard's `details` list, which has every goal with its minute, scorer and team. It's already in every recording.
+    - The pages share the slide's 30 seconds, like basketball's. A 5-goal game is 3 goal pages plus 2: 6 seconds each.
+    - A penalty shootout adds its result under the score (`MIN WIN 3-2 ON PENS`), see to do 34.
+
+### 7. Penalty shootouts
+
+_Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (31).
+
 34. **Penalty shootouts, soccer and hockey** (Matt, 2026-11-09).
     - **Today nothing handles them.** Checked with real past games (MNUFC beat Seattle on penalties on 2025-10-28; Florida beat Dallas in an NHL shootout on 2025-11-01):
       - Hockey: each shootout goal would play as a full overtime goal, and misses and saves play nothing.
@@ -125,45 +188,9 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - The recap adds a page with the dots.
     - **Testing:** no recording has a shootout. Build a replay from those two real games' final data, revealing one shot at a time, and test it in check.py.
 
-### Hockey
+### 8. Console
 
-36. **Hockey overtime goal: the same as a regular goal, and small hockey fixes** (Matt, 2026-11-09).
-    - It already is the same animation: an overtime goal is a normal goal with an `OVERTIME` tag that no longer shows anywhere. The "Overtime goal" sample goes from the console, and the win alert follows as now.
-    - **Found while checking:**
-      - A misconduct penalty (`MISCONDUCT 5`) played a penalty alert, though the code means to skip misconducts. Skip it.
-      - A penalty ESPN never renamed from its placeholder ("Penalty Shot Infraction", Boldy's in overtime on Nov 7) never alerted at all. If the placeholder still stands after 2 minutes, play it as a plain `PENALTY`.
-
-### Football
-
-37. **Field goals: an end zone in front of the posts** (Matt, 2026-11-09).
-    - Today the field-goal view (`uprights()`, `anim.py:529`) is grass right up to the posts.
-    - Change, mock-up `exports/plan-2026-11-09/fg-endzone.png` (top row today; middle row a plain end zone; bottom row with the team name in it):
-      - The end zone runs from the horizon (y 36) to a white goal line at y 46, in the home team's colour, which is how real stadiums paint it. Grass with yard lines runs from there down.
-      - The posts stand at the back of the end zone, as they do in a real stadium.
-    - Used by every field goal and extra point, and the blocked kick.
-    - **Picked (Matt, 2026-11-09): with the team name.** The home team's name (`VIKINGS`) across the end zone in a light tint of its colour, as in the bottom row, partly behind the post's base. Every NFL name fits in the small font (the longest, `COMMANDERS` and `BUCCANEERS`, are 40 px); college teams use their short name.
-38. **Failed 2-point try** (Matt, 2026-11-09).
-    - Today a failed try plays nothing. The recordings have real ones ("...ATTEMPT FAILS", Detroit and the Giants).
-    - Change: a new kind, `two_point_fail`, found the same way as the good one (`point_after`, `alerts.py:58`): `TWO-POINT` with `FAILS`, `FAILED` or `NO GOOD`.
-      - Like the good one, it's a card that drops in: `NO GOOD` band in the trying team's colour, the team, `2-PT TRY FAILS`, and the score.
-      - A new console sample, and a check.py test replaying the Detroit game.
-
-### Every sport: the win, and the fantasy wording
-
-39. **One win screen for every sport, up for a minute** (Matt, 2026-11-09: like football's).
-    - Today every sport's win is football's screen: confetti, the team logo bobbing, `WIN!` and the score, about 5 s. Basketball plays a jump shot through the net first (9.35 s).
-    - Change:
-      - Basketball drops the shot and uses the same screen.
-      - The screen stays up for 60 s: the confetti and the bobbing logo loop (the GIF loops on its own, so this is one short GIF held for a minute), then back to the rotation.
-      - The engine sends it with a 60 s hand-back. An alert from another game in that minute plays straight away and ends the win screen early.
-      - A soccer shootout win counts (to do 34).
-    - Console samples: one "Win" per sport (football, hockey, soccer, baseball, basketball), since the logo and colours differ.
-40. **Fantasy: better wording than "lead change"** (Matt, 2026-11-09: it's the win chance crossing 50%, not a real lead change).
-    - Today: the tug-of-war bar, then a band reading `AHEAD!` or `BEHIND`, then `LEAD CHANGE`, the league name, and `51% TO WIN`. It fires when Matt's win chance crosses 51% or 49%.
-    - **Picked (Matt, 2026-11-09):** the band reads `FAVORED!` (teal) or `UNDERDOG` (coral), then `ODDS FLIPPED`, the league name, and `51% TO WIN`. The tug-of-war bar before it stays. "LEAD CHANGE" goes everywhere it appears.
-    - The console sample becomes "Fantasy odds flip".
-
-### Console
+_Why here:_ Independent of the alert work, so these can go ahead while steps 6 and 7 wait on sign-off. 43 comes after the sample changes in 27, 36, 39 and 40; 45 after the This week switch (26).
 
 41. **Follow more teams, for the season or just this week** (Matt, 2026-11-09).
     - Today the followed teams are a fixed list in the code (`TEAMS`, `games.py:35`). The Packers are already there beside the Vikings, so two teams in one league works; there's just no way to add one from the console.
@@ -203,14 +230,8 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
       - Its events show on the This week slide (to do 26), next 7 days.
     - **Repeating events:** a raw calendar file lists a weekly event once with its repeat rule. Use the `recurring-ical-events` package to expand them (and handle time zones), rather than writing that by hand.
     - Checked every 30 minutes.
-46. **Remove the Art and Device tests sections** (Matt, 2026-11-09: still needed?).
-    - **Device tests:** not needed. They were the Phase 0 filmed tests and the overnight GIF test. Both are finished, and their results are written up in `docs/device-notes.md`, which stays.
-      - Remove `pixel/devtest.py`, its console section, the `/live.gif` and `/devtest.gif` routes, its hooks in `engine.py` and `__main__.py`, and its block in check.py.
-    - **Art (the asset factory):** not needed. Nothing on the board came through it; the approved art in `assets/approved` is loaded directly. Its list is 8 abandoned attempts.
-      - Remove the Assets tab, its routes and four actions, `assets/manifest.json` and `assets/candidates/`.
-    - **The daily scene goes too (Matt, 2026-11-09).** It borrowed the factory's Gemini code and has been off. Remove the slide, its Settings switch (`daily_scene`), `make_scene` and its feed in `extras.py`, then `pixel/factory.py` whole, `assets/style-refs/`, the factory asserts in check.py, and the factory and daily scene mentions in CLAUDE.md. Gemini stays for the news and MN history text.
 
-### Last
+### 9. Last
 
 35. **Penalty box: he faces us, then hangs his head, in a better box** (Matt, 2026-11-09).
     - **Do this one last** (Matt, 2026-11-09: it needs more redesign). Round 1 mock-ups, kept for then:
