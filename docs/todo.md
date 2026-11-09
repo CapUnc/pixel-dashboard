@@ -121,19 +121,6 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
 ### Hockey
 
-35. **Penalty box: he faces us, then hangs his head, in a better box** (Matt, 2026-11-09).
-    - Today: the skater is drawn side-on facing right the whole time, and the inside of the box is a flat dark navy. The card doesn't say how long the penalty is.
-    - Plan (beats, at 75 ms a frame, about 9 s as now):
-      1. The door opens and he skates in from the left, side-on, as now (about 18 frames).
-      2. **He steps up into the box and turns to face us** (a new front-facing skater, sitting; 4 frames to turn).
-      3. The door shuts (about 8 frames).
-      4. **Head down:** after a short beat, his head drops, helmet tipped forward, shoulders slumped (a new pose; 3 frames to drop, then held). The penalty clock on the glass starts counting down from 2:00.
-      5. Then the end card. Its detail line gains the minutes: `TRIPPING 2 MIN`.
-    - **The background:** a real penalty box in place of the dark navy. Asks: pick one.
-      - **A, the crowd behind the glass:** fans in rows behind and above the box, in both teams' colours, with arena lights.
-      - **B, inside the box:** a back wall with the team's colour stripe, a bench, a stick rack, water bottles, and the timekeeper's window with the clock.
-      - **C, both:** the box's back wall is low glass, so the crowd shows above the bench.
-    - New `art()` poses: front-facing sitting skater, and the same with head down. Contact sheet first, then the review page.
 36. **Hockey overtime goal: the same as a regular goal, and small hockey fixes** (Matt, 2026-11-09).
     - It already is the same animation: an overtime goal is a normal goal with an `OVERTIME` tag that no longer shows anywhere. The "Overtime goal" sample goes from the console, and the win alert follows as now.
     - **Found while checking:**
@@ -216,6 +203,27 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
     - **Art (the asset factory):** not needed. Nothing on the board came through it; the approved art in `assets/approved` is loaded directly. Its list is 8 abandoned attempts.
       - Remove the Assets tab, its routes and four actions, `assets/manifest.json` and `assets/candidates/`.
     - **One catch, the daily scene:** the daily scene slide (off in Settings) borrows the factory's Gemini code. Asks: drop the daily scene too (then `factory.py` goes whole), or keep it (then its few Gemini helpers move into `extras.py`)?
+
+### Last
+
+35. **Penalty box: he faces us, then hangs his head, in a better box** (Matt, 2026-11-09).
+    - **Do this one last** (Matt, 2026-11-09: it needs more redesign). Round 1 mock-ups, kept for then:
+      - `exports/plan-2026-11-09/penalty-box.png`: today's wide shot. Rows from the top: today, A crowd, B inside the box, C both. Columns: side-on as now, facing us, head down.
+      - `exports/plan-2026-11-09/penalty-box-close.png`: a close-up after the door shuts, him at double size. Columns: today, A, B, C. Top row facing us, bottom row head down.
+      - What they showed: in the wide shot the box is a small window and only the top of his head shows, so a background barely registers. The close-up reads much better. The player drawings there are rough stand-ins.
+      - The mock-up code is in `exports/mockup-code/pbox.py`.
+    - Today: the skater is drawn side-on facing right the whole time, and the inside of the box is a flat dark navy. The card doesn't say how long the penalty is.
+    - Plan (beats, at 75 ms a frame, about 9 s as now):
+      1. The door opens and he skates in from the left, side-on, as now (about 18 frames).
+      2. **He steps up into the box and turns to face us** (a new front-facing skater, sitting; 4 frames to turn).
+      3. The door shuts (about 8 frames).
+      4. **Head down:** after a short beat, his head drops, helmet tipped forward, shoulders slumped (a new pose; 3 frames to drop, then held). The penalty clock on the glass starts counting down from 2:00.
+      5. Then the end card. Its detail line gains the minutes: `TRIPPING 2 MIN`.
+    - **The background:** a real penalty box in place of the dark navy. Options so far:
+      - **A, the crowd behind the glass:** fans in rows behind and above the box, in both teams' colours, with arena lights.
+      - **B, inside the box:** a back wall with the team's colour stripe, a bench, a stick rack, water bottles, and the timekeeper's window with the clock.
+      - **C, both:** the box's back wall is low glass, so the crowd shows above the bench.
+    - New `art()` poses: front-facing sitting skater, and the same with head down. Contact sheet first, then the review page.
 
 ### Later
 
