@@ -10,7 +10,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
-- **Questions on the 2026-11-09 batch:** listed under each item as "Asks". The items with none can be built as written.
+- **The 2026-11-09 batch is decided.** Every item from 20 to 46 can be built as written, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
 
@@ -34,9 +34,15 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
     - Change: Yahoo's `regularMarketTime` (the last trade) is kept with the data. If it isn't today (Central time), the TODAY slide returns `None` and only the 1 MONTH slide shows. That handles weekends and every market holiday with no holiday list. Side effect: on a weekday before 8:30 AM only the month shows too, which seems right.
 25. **League leaders: only players who qualify** (Matt, 2026-11-09).
     - Today `top5_flags` (`games.py:717`) takes ESPN's leader lists as they are, with no minimum. Checked live: Anthony Edwards is 3rd in 3-pointers a game (4.5) after 4 of Minnesota's games. The same lists have a 100% free-throw shooter and a 74.9 efficiency rating.
-    - Change: use ESPN's player stats list (`statistics/byathlete`, which has each player's games played) and rank only players who qualify, by the NBA's own rule: at least 70% of their team's games so far for per-game stats. For the percentages, the NBA's minimums for makes, scaled to the games played so far (FG 300, 3P 82, FT 125 over 82 games). Drop efficiency rating (PER) and the double-double count, which the NBA doesn't rank. With this, Edwards drops off until he's played enough.
-    - The WNBA uses the same rule. The NHL list's save % and goals-against need a goalie minimum too (the NHL uses 25 games, scaled the same way). NFL leaders are season totals, so they stay as they are.
-    - Asks: none, unless you'd like the percentages dropped altogether instead.
+    - **Change (Matt, 2026-11-09: use an official source, not our own sums):** take the leaders from the leagues themselves, which already leave out players who don't qualify.
+      - **NBA and WNBA:** NBA.com's own leader list (`stats.nba.com/stats/leagueLeaders`, `LeagueID` 00 or 10), the one NBA.com's leaders page uses. Checked live: it ranks only the 299 qualified players, and Edwards (4 games) isn't on it. One call per stat (points, rebounds, assists, steals, blocks, threes made), and our team's players in the top 5 get their line, as now.
+      - **The percentages (FG%, FT%, 3P%), Matt: qualify them too.** NBA.com refused its percentage lists when tried today. So they're ranked from the same official list of qualified players, keeping only those with the NBA's minimum makes for the games so far (FG 300, 3P 82, FT 125 over 82 games). It's one filter, not a separate calculation. If NBA.com starts serving those lists, use them directly instead.
+      - Efficiency rating (PER) and the double-double count go: the NBA doesn't rank them.
+      - **NHL:** the NHL's own API (`api-web.nhle.com/v1/skater-stats-leaders/current` and `goalie-stats-leaders/current`). Checked live: the goalie lists already apply the league's minimum games.
+      - **NFL:** stays on ESPN. Its leaders are season totals, so qualifying doesn't come into it.
+      - NBA.com sometimes refuses requests. If it does, the team page shows no leader lines that time rather than ESPN's unqualified ones.
+    - check.py: a saved copy of each list, and our team's flags taken from it.
+
 26. **Weekly schedule slide: a switch, off for now** (Matt, 2026-11-09).
     - The "This week" slide (`agenda`, `slides.py:1800`) has no switch today; it hides only when it has nothing to show.
     - Change: a new `agenda` setting (off) on the console's Features list beside Photos and Stocks, read with `_on(ctx, 'agenda')`.
