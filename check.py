@@ -587,6 +587,9 @@ _sc2 = lambda d: SimpleNamespace(now=d, settings={'stocks': True}, feeds={'stock
 assert _SL['stocks'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is None  # Sunday
 assert _SL['stocks_month'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is not None
 assert _SL['stocks'][0](_sc2(datetime(2026, 11, 6, 16, 0, tzinfo=TZ))) is not None  # Friday after the close
+# This week (to do 26): its own switch, off by default
+from pixel.engine import DEFAULTS
+assert DEFAULTS['agenda'] is False and _SL['agenda'][0](SimpleNamespace(settings={'agenda': False}, feeds={})) is None
 print('ok')
 
 # Basketball lineup warnings: only a starter ruled out who has nothing counted yet this week
@@ -738,4 +741,7 @@ _sc2 = lambda d: SimpleNamespace(now=d, settings={'stocks': True}, feeds={'stock
 assert _SL['stocks'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is None  # Sunday
 assert _SL['stocks_month'][0](_sc2(datetime(2026, 11, 8, 12, 0, tzinfo=TZ))) is not None
 assert _SL['stocks'][0](_sc2(datetime(2026, 11, 6, 16, 0, tzinfo=TZ))) is not None  # Friday after the close
+# This week (to do 26): its own switch, off by default
+from pixel.engine import DEFAULTS
+assert DEFAULTS['agenda'] is False and _SL['agenda'][0](SimpleNamespace(settings={'agenda': False}, feeds={})) is None
 print('ok')

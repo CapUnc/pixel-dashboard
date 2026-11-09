@@ -1803,7 +1803,9 @@ EARLY = 0.3  # seconds: frames are timed this far ahead to cover the trip to the
 
 
 def agenda(ctx):
-    """This week, one row each: iCloud calendar events, trash day, countdowns."""
+    """This week, one row each: iCloud calendar events, trash day, countdowns. Has its own switch, off for now."""
+    if not _on(ctx, 'agenda'):
+        return None
     store = _store(ctx)
     today = ctx.now.date()
     rows = []

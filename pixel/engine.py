@@ -32,7 +32,7 @@ DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 80, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
-    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'spotify': True,  # features
+    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'spotify': True, 'agenda': False,  # features
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
 }
