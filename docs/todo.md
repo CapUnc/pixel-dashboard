@@ -11,74 +11,21 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 - **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
+- **The penalty box, round 2 (to do 35):** look at `exports/plan-2026-11-09/penalty-box-round2.png` and say what to change in the wide shot. It's the only thing left to build in this batch.
+- **Review on the review page:** Red card (the walk-off, 33), Second yellow (32), and the four shootout kicks (34). A shootout replay can be played from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN` and `nhl · 2025-11-01-DAL-at-FLA`.
+- **Pushing to GitHub:** the repo has no remote yet. Make an empty private repository and send its address, and everything gets pushed.
 - **Review the win screens on the review page (to do 39):** five tiles, one per sport. On the page each is a 6-second loop; on the board it stays up for a minute.
 - **Try the new console pieces (to dos 41 to 45):**
   - Teams: follow a team for a week, and watch it drop off by itself after its final.
   - Messages, Calendars: `+ Subscribe` with your Google calendar's "Secret address in iCal format", then switch on This week in Settings to see it.
   - Photos: `Add photos` from your phone.
   - On the NAS move, the photos folder is now mounted writable, so uploads work there too.
-- **The 2026-11-09 batch is decided.** Every item from 20 to 45 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
 
-### 3. Soccer animations and recap
-
-_Why here:_ Each needs a contact sheet and Matt's sign-off. 33 first: its walk-off also ends the second yellow (32). 31 before 34, which adds a page to the recap.
-
-33. **Red card: the player walks off** (Matt, 2026-11-09).
-    - Today the player stands still the whole time, facing us.
-    - Plan, added after the card turns red (about 2 s more, so about 8 s plus the end card):
-      1. He turns side-on to face left (a new side pose, 2 frames to turn).
-      2. He walks off the left edge, head down, in a 2-pose walk, 24 frames at 75 ms. The ref holds the card up until he's gone.
-      3. A short beat on the empty pitch, then the end card (to do 30).
-    - Also played at the end of the second yellow (to do 32).
-    - New `art()` sprites: a side-on standing pose and two walking poses, in the same style as the standing player. Contact sheet first.
-32. **Second yellow: redraw the referee** (Matt, 2026-11-09: three arms, one bare).
-    - Why: for the second yellow, the code draws an extra raised arm (a plain grey line, no sleeve) holding the red card, but the ref's hanging left arm is never taken away (`card()`, `anim.py:1431`).
-    - Plan (the beats, about 7 s, the same length as today):
-      1. The ref walks in, as now.
-      2. Right arm up with the yellow card (the existing raise pose), held about 1 s.
-      3. Arm down; the left hand goes to his back pocket (a new pose: left arm bent back, right arm hanging).
-      4. Left arm up with the red card: a new mirror of the raise pose, sleeve and all, with the right arm hanging. Never two arms up at once.
-      5. Then the new end card (to do 30): `SECOND YELLOW` band, the name, `SENT OFF`, the score.
-    - Two new `art()` poses (pocket, raise left). Contact sheet to Matt first, then the review page.
-31. **Soccer recap, like basketball's** (Matt, 2026-11-09).
-    - Today soccer uses the same final screen as basketball (`summary_card`, `slides.py:932`), but ESPN's soccer leaders are `TOTAL SHOTS`, `ACCURATE PASSES` and `DEFENSIVE INTERVENTIONS`. Those names don't fit beside `FINAL`, so they scroll.
-    - Change, mock-up `exports/plan-2026-11-09/soccer-recap.png` (top row today, bottom row new, from the real SJ game):
-      - The same layout as basketball and football: the two logos, the big score under them, `FINAL` on the left with a short stat name on the right, then two rows. (The first mock-up showed "MIN" and "SJ" as text with the score floating: the mock-up code asked for the wrong league's logos. On the board the logos are there, as in the football final, `exports/plan-2026-11-09/football-final-now.png`.)
-      - **GOALS** first: every goal in order, scorer's last name in his team's colour and the minute on the right (`CHANCALAY 57`, `TRIANTIS 90+4`). An own goal reads `GUNN OG`, in the colour of the team it counted for. Two goals a page; more goals get more pages. No goals: this page is skipped.
-      - Then **SHOTS** (each team's top shooter) and **SAVES** (each keeper). Accurate passes and defensive interventions are dropped.
-      - Source: the scoreboard's `details` list, which has every goal with its minute, scorer and team. It's already in every recording.
-    - The pages share the slide's 30 seconds, like basketball's. A 5-goal game is 3 goal pages plus 2: 6 seconds each.
-    - A penalty shootout adds its result under the score (`MIN WIN 3-2 ON PENS`), see to do 34.
-
-### 4. Penalty shootouts
-
-_Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (31).
-
-34. **Penalty shootouts, soccer and hockey** (Matt, 2026-11-09).
-    - **Today nothing handles them.** Checked with real past games (MNUFC beat Seattle on penalties on 2025-10-28; Florida beat Dallas in an NHL shootout on 2025-11-01):
-      - Hockey: each shootout goal would play as a full overtime goal, and misses and saves play nothing.
-      - Soccer: each kick might play as a normal penalty alert, and a shootout win plays no win alert at all, because the score is still level.
-    - **Where the data is:** soccer, the summary's `shootout` list (each kicker, in order, scored or not). Hockey, the period 5 plays (`shootingPlay`, with `scoringPlay` true on a goal). The recorder must keep soccer's `shootout` list (`recorder.trim_summary`).
-    - **Alerts:** two new kinds, `so_goal` and `so_miss`, for both teams' kicks or shots.
-      - They reuse the penalty-kick (soccer) and penalty-shot (hockey) animations, cut short: the shot and the result, about 3 s.
-      - Then a short card: the shooter, `SCORES` or `SAVED`/`MISSED`, and the shootout dots below (the tally, not the game score).
-      - A shot that comes in while one is playing waits its turn, as now. Shots are about 45 s apart, well inside the 180 s limit.
-    - **The shootout slide** (mock-up `exports/plan-2026-11-09/shootout.png`):
-      - Each team's shots as dots: green for a goal, a red X for a miss, an empty ring for one still to come (5 in soccer, 3 in the NHL). The running count is on the right, and the bottom line says who's next.
-      - In sudden death it shows the last 5 rounds.
-      - At the end, the bottom line reads `MIN WINS 5-4`.
-      - It takes the game's live turns while the shootout is on.
-    - **After:**
-      - The win alert fires for a shootout win (to do 39).
-      - The final screen says `FINAL PENS` (soccer) or `FINAL SO` (hockey), with the shootout score under the game score.
-      - The recap adds a page with the dots.
-    - **Testing:** no recording has a shootout. Build a replay from those two real games' final data, revealing one shot at a time, and test it in check.py.
-
-### 6. Last
+### Last
 
 35. **Penalty box: he faces us, then hangs his head, in a better box** (Matt, 2026-11-09).
     - **Do this one last** (Matt, 2026-11-09: it needs more redesign). Round 1 mock-ups, kept for then:
@@ -97,7 +44,8 @@ _Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (3
       3. **Cut to the close-up:** him at double size, facing us, the crowd above, the team stripe, the bench, bottles and stick rack behind him, the penalty clock on the glass counting down from 2:00.
       4. **Head down:** after a short beat, his head drops, helmet tipped forward, shoulders slumped (3 frames to drop, then held).
       5. Then the end card. Its detail line gains the minutes: `TRIPPING 2 MIN`.
-    - **Next step:** a round 2 mock-up of the wide shot (the crowd all around, the new boards), then a contact sheet of the whole thing, then the review page.
+    - **Round 2 mock-up, ready for Matt (2026-11-09):** `exports/plan-2026-11-09/penalty-box-round2.png` (code `exports/mockup-code/pbox2.py`). Panels: today, the empty rink, him skating in through the open door, him in the box with the door shut. The crowd fills the whole width above the boards, glass with thin posts all along, the box a darker opening behind its own glass with the door in the boards, light grey boards with a blue stripe on top and the yellow along the bottom, two made-up ads (QUIX with a leaf, ZOOP with a check mark).
+    - **Next step:** Matt's notes on round 2. Then the close-up's drawings done properly, a contact sheet of the whole thing, and the review page.
     - New `art()` drawings: the front-facing sitting skater and the same with his head down (done properly, not the round 1 stand-ins), and the made-up ads.
 
 ### Later
