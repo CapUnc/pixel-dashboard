@@ -1141,75 +1141,152 @@ HK_GLOVE = [  # the goalie's catching glove, palm out: brown leather, the cuff i
     '.OJJJO.',
     '..OOO..',
 ]
-PB_BOARD, PB_RAIL, PB_BOX, PB_GLASS = (196, 200, 210), (95, 100, 115), (18, 24, 38), (120, 170, 205)
-PB_ADS = [(4, 10, (200, 40, 40)), (18, 9, (40, 90, 200)), (51, 9, (230, 170, 30))]  # x, width, colour
+PB_BOX = (18, 24, 38)
+PB_BOARD, PB_BLUE, PB_POST = (205, 208, 214), (30, 80, 190), (150, 175, 195)  # the boards and the glass (to do 35)
+PB_GLASS_TOP, PB_TOP, PB_BOT, PB_ICE = 13, 33, 44, 45  # the wide shot: glass top, boards top and bottom, ice
+PB_OPENING, PB_DOOR = (23, 40), (25, 31)  # the box's opening behind the glass, and its door in the boards
+PB_LEAF, PB_SWOOSH = ['..#', '.##', '##.', '#..'], ['#...#', '.#.#.', '..#..']
+PB_ADS = [(3, 'QUIX', PB_LEAF, (40, 150, 60)), (37, 'ZOOP', PB_SWOOSH, (210, 50, 50))]  # made up: no real companies
+PB_SKIN = [(240, 185, 140), (200, 140, 100), (150, 95, 60)]
+PB_FRONT = [  # sitting in the box, facing us, at twice size in the close-up
+    '....OOOOOO....',
+    '...OJJJJJJO...',
+    '..OJJLLJJJJO..',
+    '..OJJJJJJJJO..',
+    '..OwwwwwwwwO..',
+    '..OFOFFFFOFO..',
+    '..OFFFffFFFO..',
+    '...OFFFFFFO...',
+    '....OOFFOO....',
+    '.OOOOJJJJOOOO.',
+    'OLLJJJJJJJJLLO',
+    'OLJJWWWWWWJJLO',
+    'OJJJJJJJJJJJJO',
+    'OJjJJJJJJJJjJO',
+    'OJjJJJJJJJJjJO',
+    'OJjJJJJJJJJjJO',
+]
+PB_SAD = [  # head dropped, helmet tipped forward, shoulders slumped
+    '..............',
+    '..............',
+    '..............',
+    '....OOOOOO....',
+    '...OJJJJJJO...',
+    '..OJJLLJJJJO..',
+    '..OJJJJJJJJO..',
+    '..OJJJJJJJJO..',
+    '..OwwwwwwwwO..',
+    '.OOOFffffFOOO.',
+    'OLJJOOOOOOJJLO',
+    'OJJJWWWWWWJJJO',
+    'OJJJJJJJJJJJJO',
+    'OJjJJJJJJJJjJO',
+    'OJjJJJJJJJJjJO',
+    'OJjJJJJJJJJjJO',
+]
+PB_MID = ['..............'] + PB_FRONT[:8] + PB_FRONT[9:]  # on the way down
+
+
+def pb_crowd(d, y0, y1, c, other, big=False):
+    """Fans behind the glass: a head and a shirt each, mostly in the home colour."""
+    rnd = random.Random(5 if big else 7)
+    d.rectangle([LO, y0, HI, y1], fill=(22, 22, 34))
+    step = 4 if big else 3
+    for y in range(y0 + 1, y1 - (2 if big else 1), step):
+        d.line([(LO, y + step - 1), (HI, y + step - 1)], fill=(40, 40, 55))  # each row of seats
+        for x in range(LO + (y // step % 2) * (2 if big else 1), HI + 1, step if big else 2):
+            if rnd.random() < 0.8:
+                shirt = rnd.choice([c, c, c, other, (230, 230, 230), (200, 60, 60)])
+                w = 1 if big else 0
+                d.rectangle([x, y, x + w, y], fill=rnd.choice(PB_SKIN))
+                d.rectangle([x, y + 1, x + w, y + 1 + w], fill=shirt)
+
+
+def pb_boards(img, y0, y1, door=None):
+    """Light grey boards, a blue stripe along the top, the yellow kick plate along the bottom, made-up ads."""
+    d = ImageDraw.Draw(img)
+    d.rectangle([LO, y0, HI, y1], fill=PB_BOARD)
+    d.rectangle([LO, y0, HI, y0 + 1], fill=PB_BLUE)
+    d.line([(LO, y1), (HI, y1)], fill=YELLOW)
+    for x, name, mark, c in PB_ADS:
+        for r, row in enumerate(mark):
+            for k, ch in enumerate(row):
+                if ch == '#':
+                    d.point((x + k, y0 + 4 + r), c)
+        draw_text(img, (x + len(mark[0]) + 2, y0 + 4), name, c)
+    if door is not None:  # 0 shut .. 1 open
+        x0, x1 = PB_DOOR
+        if door > 0:
+            d.rectangle([x0, y0, x1, y1], fill=PB_BOX)  # the doorway, and the door swung back against the boards
+            d.rectangle([x1 + 1, y0, x1 + 1 + round(2 * door), y1], fill=(150, 150, 160))
+        else:
+            d.rectangle([x0, y0 + 2, x1, y1 - 1], outline=(150, 150, 160))
+
+
+def pb_clock(img, x, y, secs):
+    ImageDraw.Draw(img).rectangle([x, y, x + 14, y + 6], fill=(0, 0, 0))
+    draw_text(img, (x + 1, y + 1), f'{secs // 60}:{secs % 60:02d}', RED)
 
 
 def penalty(alert):
-    """The penalty box from the ice: the door swings open, he skates over and steps up in, sits, the door shuts and the
-    clock starts."""
-    c, _ = colors(alert)
+    """The penalty box (to do 35). The wide shot, straight on: fans fill the picture above the boards, glass with
+    thin posts all along, the box a darker opening behind its own glass; the door in the boards opens, he skates in
+    from the left, steps up and sits, the door shuts. Cut to the close-up: him facing us at twice size, the crowd above,
+    the team stripe, the bench, bottles and stick rack, the clock counting down; then his head drops."""
+    c, other = colors(alert)
     minutes = alert.get('minutes') or 2
+    x0, x1 = PB_OPENING
 
-    top, bottom, ice = 29, 40, 42  # the boards (white, yellow kick plate), then the ice
-    dl, dr = 34, 47  # the door: a panel of the boards, hinged on its left edge, swinging out onto the ice
-
-    def boards(d, x0, x1):
-        d.rectangle([x0, top, x1, bottom], fill=PB_BOARD)
-        for ax, aw, ac in PB_ADS:  # ads on the boards, like a real rink: they also set the boards apart from the ice
-            if x0 <= ax and ax + aw <= x1:
-                d.rectangle([ax, top + 3, ax + aw, bottom - 3], fill=ac)
-        d.line([(x0, top), (x1, top)], fill=PB_RAIL)  # the top rail
-        d.line([(x0, bottom + 1), (x1, bottom + 1)], fill=YELLOW)  # kick plate
-
-    def skate(img, t):
-        """From the ice, like a broadcast: the boards with the glass above, the box behind them. The attendant
-        swings the door open, he skates over and steps up through it, sits behind the boards, the door shuts and
-        the clock on the glass starts."""
+    def wide(img, t):
         d = ImageDraw.Draw(img)
-        rink_back(d, ice, 10)
-        d.rectangle([LO, ice, HI, HI], fill=RINK_ICE)
-        d.rectangle([28, 8, HI, top - 1], fill=PB_BOX)  # inside the box, seen through the glass
-        for x in range(28, HI + 1, 11):  # glass panes and their frames
-            d.line([(x, 8), (x, top - 1)], fill=PB_GLASS)
-        d.line([(28, 8), (HI, 8)], fill=PB_GLASS)
-        door = min(1.0, t / 0.15) if t < 0.72 else max(0.0, 1 - (t - 0.72) / 0.12)  # how far open (0..1)
-        sx = LO - 14 + (dl - 2 - LO + 14) * ease(min(1, t / 0.45))  # skates over to the door
-        up = min(1.0, max(0.0, (t - 0.45) / 0.2))  # steps up and in: further away, so higher on the screen
-        sit = min(1.0, max(0.0, (t - 0.65) / 0.1))
-        sy = 40 - 20 * up + 1 * sit  # seated: head and shoulders show above the boards
-        legs = HK_STRIDE[int(t * 12) % 2 if t < 0.45 else 1]
-        inside = up > 0.5
-        # back to front: the doorway (dark while open), him once he's inside, the boards either side of the
-        # doorway, then the door itself, so through the open doorway you see all of him until it shuts
-        if door > 0:
-            d.rectangle([dl, top, dr, bottom + 1], fill=PB_BOX)
-        if inside:
-            art(d, sx, sy, HK_SKATER + legs, c)
-            d.rectangle([LO, ice, HI, HI], fill=RINK_ICE)  # his skates stop at the threshold
-        if door == 0:
-            boards(d, dl, dr)
-        boards(d, LO, dl - 1)
-        boards(d, dr + 1, HI)
-        if door > 0:  # the door, swung toward us on its hinge
-            w = round((dr - dl) * math.cos(door * math.pi * 0.42))
-            out = round(4 * math.sin(door * math.pi * 0.42))  # nearer to us, so it reaches lower
-            d.polygon([(dl, top), (dl + w, top + out // 2), (dl + w, bottom + 1 + out), (dl, bottom + 1)],
-                      fill=PB_BOARD, outline=PB_RAIL)
-        if not inside:
-            art(d, sx, sy, HK_SKATER + legs, c)
-        if t > 0.84:  # door shut, the clock on the glass running
-            secs = minutes * 60 - int((t - 0.84) * 20)
-            d.rectangle([47, 10, 61, 17], fill=(0, 0, 0))
-            draw_text(img, (48, 11), f'{secs // 60}:{secs % 60:02d}', RED)
+        pb_crowd(d, LO, PB_TOP - 1, c, other)
+        d.line([(LO, PB_GLASS_TOP), (HI, PB_GLASS_TOP)], fill=PB_POST)
+        for x in range(LO + 5, HI, 12):  # glass panes, thin posts the whole length
+            d.line([(x, PB_GLASS_TOP), (x, PB_TOP - 1)], fill=PB_POST)
+        d.rectangle([x0, PB_GLASS_TOP + 4, x1, PB_TOP - 1], fill=PB_BOX)  # the box, behind its own glass
+        d.rectangle([x0, PB_GLASS_TOP + 4, x1, PB_GLASS_TOP + 5], fill=(60, 66, 80))
+        d.rectangle([x0 + 1, PB_TOP - 5, x1 - 1, PB_TOP - 4], fill=(70, 50, 30))  # the bench
+        for x in (x0, x1):
+            d.line([(x, PB_GLASS_TOP + 4), (x, PB_TOP - 1)], fill=PB_POST)
+        door = min(1.0, t / 0.15) if t < 0.75 else max(0.0, 1 - (t - 0.75) / 0.1)
+        sx = -16 + (19 + 16) * ease(min(1.0, t / 0.55))  # skates over to the door
+        up = min(1.0, max(0.0, (t - 0.55) / 0.2))  # steps up and in: further away, so higher on the screen
+        legs = HK_STRIDE[int(t * 12) % 2 if t < 0.55 else 1]
+        rows = HK_SKATER + legs
+        sy = (HI - 2 - len(rows)) - (HI - 2 - len(rows) - (PB_TOP - 11)) * up
+        if up > 0.5:  # inside: the boards hide his legs (through the open doorway you still see him)
+            art(d, sx, sy, rows, c)
+        pb_boards(img, PB_TOP, PB_BOT, door)
+        d.rectangle([LO, PB_ICE, HI, HI], fill=RINK_ICE)
+        if up <= 0.5:
+            art(d, sx, sy, rows, c)
+        if door == 0 and t > 0.85:  # the door shut: the clock on the glass starts
+            pb_clock(img, 43, PB_GLASS_TOP + 4, minutes * 60)
 
-    def show(img, t):
-        band(img, 6, 16, c, 'PENALTY', max_scale=1)
-        small(img, 25, alert.get('player', ''), c)
-        small(img, 32, alert.get('sub', ''), WHITE)
-        small(img, 41, f'{minutes}:00', YELLOW)
-        small(img, 50, alert.get('sub2', ''), YELLOW)
-    return seg(skate, 40) + beat(skate) + _end(seg(show))
+    def close(rows, n0):  # n0: frames since the cut
+        def draw(img, t):
+            d = ImageDraw.Draw(img)
+            pb_crowd(d, LO, 21, c, other, big=True)
+            d.rectangle([LO, 22, HI, 43], fill=(30, 34, 44))  # the back wall of the box
+            d.rectangle([LO, 25, HI, 26], fill=c)  # the team stripe
+            d.line([(LO, 27), (HI, 27)], fill=tuple(v // 2 for v in c))
+            for x in (50, 53, 56, 59):  # the stick rack
+                d.line([(x, 29), (x - 1, 36)], fill=(210, 180, 120))
+                d.line([(x - 1, 36), (x - 3, 37)], fill=(210, 180, 120))
+            for x, bc in ((5, (230, 230, 230)), (9, (60, 160, 90))):  # water bottles on the bench
+                d.rectangle([x, 32, x + 2, 37], fill=bc)
+                d.rectangle([x, 31, x + 1, 31], fill=(120, 120, 130))
+            d.rectangle([LO, 38, HI, 40], fill=(150, 95, 50))  # the bench behind him
+            d.line([(LO, 41), (HI, 41)], fill=(90, 55, 30))
+            art(d, 18, 12, rows, c, scale=2)
+            pb_boards(img, 44, HI)  # the box's front wall: the same boards, his legs behind it
+            for x in (LO, HI):  # the glass frame, nearest us
+                d.line([(x, LO), (x, 43)], fill=PB_POST)
+            pb_clock(img, 45, 4, minutes * 60 - int(n0 * FRAME_MS / 1000))  # real time: n0 is frames since the cut
+        return draw
+
+    return (seg(wide, 30) + [(close(PB_FRONT, k), 0) for k in range(14)] +  # a beat facing us, then 3 frames down
+            [(close(PB_MID, k), 0) for k in (14, 15)] + [(close(PB_SAD, k), 0) for k in range(16, 32)])
 
 
 def penalty_shot(alert, scored):
@@ -2377,6 +2454,9 @@ def card_alert(alert):
         a.update(sub='WIN!')
     elif k == 'red_card':
         a.update(label='SECOND YELLOW' if alert.get('second_yellow') else 'RED CARD', sub='SENT OFF')
+    elif k == 'penalty' and alert.get('minutes'):  # TRIPPING 2 MIN, or just the penalty if that won't fit
+        full = f"{alert.get('sub', '')} {alert['minutes']} MIN".strip()
+        a.update(sub=full if text_width(full) <= HI - LO - 1 else alert.get('sub', ''))
     return a
 
 
