@@ -404,7 +404,7 @@ for name, sample in SAMPLES.items():
     runs = [1]
     for _, t in steps[1:]:
         runs.append(1 if t == 0 else runs[-1] + 1)  # each segment starts again at t = 0
-    assert max(runs) <= anim.SEG, name
+    assert max(runs) <= (anim.WIN_FRAMES if sample['kind'] == 'win' else anim.SEG), name  # the win screen is one 80-frame loop
     for img in anim.frames(sample, blank())[::7]:
         assert all(img.getpixel((x, y)) == (0, 0, 0) for x in range(64) for y in range(64)
                    if min(x, y, 63 - x, 63 - y) < 2), name
@@ -660,7 +660,7 @@ def _local_tables(d):
 
 for _n, _a in SAMPLES.items():
     _fr, _ms, _hb = anim.steps(_a, blank())
-    assert len(_fr) == len(_ms) and _hb < sum(_ms), _n
+    assert len(_fr) == len(_ms) and (_hb < sum(_ms) or _a['kind'] == 'win'), _n  # the win screen loops past its hand-back on purpose
     _data = _gif.make(_fr, _ms)
     assert len(_local_tables(_data)) > 1 and not any(_local_tables(_data)), _n  # every alert: one palette
     if anim.recipe(_a):
@@ -905,3 +905,14 @@ _got = _H.ics_between(_ics, datetime(2026, 11, 9, tzinfo=TZ), datetime(2026, 11,
 assert [(e['title'], e['start'], e['all_day']) for e in sorted(_got, key=lambda e: e['start'])] == [
     ('Soccer practice', '2026-11-09T17:00:00-06:00', False), ('Day off', '2026-11-11T00:00:00-06:00', True),
     ('Soccer practice', '2026-11-16T17:00:00-06:00', False)], _got
+
+# One win screen for every sport (to do 39): a seamless loop held a minute, a sample per sport
+for _sp in ('Football', 'Hockey', 'Soccer', 'Baseball', 'Basketball'):
+    _a = SAMPLES[f'{_sp} win']
+    _fr, _ms, _hb = anim.steps(_a, blank())
+    assert len(_fr) == anim.WIN_FRAMES and _hb == 60_000 and set(_ms) == {anim.FRAME_MS}, _sp
+    _fn = anim.win(_a)[0][0]
+    _i0, _i1 = blank().copy(), blank().copy()
+    _fn(_i0, 0.0)
+    _fn(_i1, 1.0)
+    assert _i0.tobytes() == _i1.tobytes(), _sp  # the frame after the last is the first: no jump when it loops

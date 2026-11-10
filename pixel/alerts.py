@@ -393,6 +393,8 @@ def _s(kind, sport, label, sub='', team='left', **extra):
     return dict(_alert(kind, g, g[team]['id'], label, sub, **extra), mn=True)
 
 
+MNUFC_LOGO = 'https://a.espncdn.com/i/teamlogos/soccer/500/17362.png'  # MLS logos go by team id, not abbreviation
+
 SAMPLES = {
     'Rushing TD': _s('td_rush', 'football', 'TOUCHDOWN', '12 YD RUN', player='A.JONES', yards=12),
     'Receiving TD': _s('td_pass', 'football', 'TOUCHDOWN', '41 YD PASS', player='J.JEFFERSON', yards=41),
@@ -435,7 +437,6 @@ SAMPLES = {
     'Home run': _s('home_run', 'baseball', 'HOME RUN', '431 FT', player='B.BUXTON'),
     'Walk-off': _s('walk_off', 'baseball', 'WALK-OFF', 'WIN!'),
     'Run scored': _s('run_scored', 'baseball', 'RUN SCORES', '+1', runs=1),
-    'Basketball win': _s('win', 'basketball', 'WIN', '112-108'),
     'Milestone': _s('milestone', 'basketball', '40 PTS', '', player='A.EDWARDS'),
     '10 rebounds': _s('milestone', 'basketball', '10 REB', '', player='R.GOBERT', stats={'PTS': 8, 'REB': 10}),
     '10 assists': _s('milestone', 'basketball', '10 AST', '', player='M.CONLEY', stats={'PTS': 12, 'AST': 10}),
@@ -446,7 +447,12 @@ SAMPLES = {
     'Slam dunk': _s('dunk', 'basketball', 'SLAM DUNK', '', player='A.EDWARDS'),
     'Alley-oop': _s('dunk', 'basketball', 'ALLEY-OOP', '', player='R.GOBERT', alley=True),
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
-    'Win': _s('win', 'football', 'WIN', '21-17'),
+    'Football win': _s('win', 'football', 'WIN', '21-17'),
+    'Hockey win': _s('win', 'hockey', 'WIN', '3-2'),
+    'Soccer win': (lambda a: dict(a, league='mls', team=dict(a['team'], logo=MNUFC_LOGO),
+                                  left=dict(a['left'], logo=MNUFC_LOGO)))(_s('win', 'soccer', 'WIN', '2-1')),
+    'Baseball win': _s('win', 'baseball', 'WIN', '5-4'),
+    'Basketball win': _s('win', 'basketball', 'WIN', '112-108'),
     'Close game late': _s('close_game', 'football', 'CLOSE GAME', 'Q4 2:14'),
     'Fantasy odds flip': fantasy_flip('EMPIRE LEAGUE', 'MEIGHB', 'MCKINN', 0.45, 0.53),
 }

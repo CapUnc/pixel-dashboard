@@ -11,6 +11,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 - **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
+- **Review the win screens on the review page (to do 39):** five tiles, one per sport. On the page each is a 6-second loop; on the board it stays up for a minute.
 - **Try the new console pieces (to dos 41 to 45):**
   - Teams: follow a team for a week, and watch it drop off by itself after its final.
   - Messages, Calendars: `+ Subscribe` with your Google calendar's "Secret address in iCal format", then switch on This week in Settings to see it.
@@ -21,19 +22,6 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 ## Next
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
-
-### 2. The win screen (every sport)
-
-_Why here:_ Before the shootouts, which need it for a shootout win.
-
-39. **One win screen for every sport, up for a minute** (Matt, 2026-11-09: like football's).
-    - Today every sport's win is football's screen: confetti, the team logo bobbing, `WIN!` and the score, about 5 s. Basketball plays a jump shot through the net first (9.35 s).
-    - Change:
-      - Basketball drops the shot and uses the same screen.
-      - The screen stays up for 60 s: the confetti and the bobbing logo loop (the GIF loops on its own, so this is one short GIF held for a minute), then back to the rotation.
-      - The engine sends it with a 60 s hand-back. An alert from another game in that minute plays straight away and ends the win screen early.
-      - A soccer shootout win counts (to do 34).
-    - Console samples: one "Win" per sport (football, hockey, soccer, baseball, basketball), since the logo and colours differ.
 
 ### 3. Soccer animations and recap
 

@@ -690,6 +690,9 @@ class Engine:
     def play_alert(self, img):
         """Start the next alert over the dimmed slide, or show the current frame of the one playing."""
         snoozed = self.snooze_until and self.now() < self.snooze_until
+        if self.overlay and self.overlay['alert']['kind'] == 'win' and any(  # a new alert ends the win screen early
+                q[2].get('test') or not snoozed for q in self.queue):
+            self.overlay = None
         if not self.overlay and self.queue and not self.quiet:
             pick = next((q for q in self.queue if q[2].get('test') or not snoozed), None)
             if pick:
@@ -702,7 +705,7 @@ class Engine:
             ms = (time.monotonic() - self.overlay['start']) * 1000
             if ms < self.overlay['hand_back']:
                 self.slide = f"alert: {self.overlay['alert']['kind']}"
-                return self.overlay['frames'][bisect.bisect(self.overlay['ends'], ms)]
+                return self.overlay['frames'][bisect.bisect(self.overlay['ends'], ms % self.overlay['ends'][-1])]  # loops, like the Pixoo
             self.overlay = None
         return img
 

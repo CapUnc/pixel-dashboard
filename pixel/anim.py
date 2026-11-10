@@ -76,16 +76,19 @@ def fireworks(img, t, palette, spots=((14, 16), (32, 10), (50, 16))):
                     d.point((x, y), fade if back else WHITE)
 
 
-def confetti(img, t, palette, seed=7):
+def confetti(img, t, palette, seed=7, loop=0):
     """Falling confetti. It moves on every other frame with 30 pieces: frames that repeat cost the GIF almost
-    nothing, so the win alerts start fast (group 12)."""
+    nothing, so the win alerts start fast (group 12). loop: a GIF of this many frames that repeats with no jump
+    (the win screen, to do 39): each piece falls a whole 64 or 128 pixels and sways a whole number of times."""
     d = ImageDraw.Draw(img)
     rnd = random.Random(seed)
-    t = int(t * 20) / 20
+    t = int(t * loop / 2) / (loop / 2) if loop else int(t * 20) / 20
     for _ in range(30):
         x0, speed, c = rnd.uniform(LO, HI), rnd.uniform(25, 60), rnd.choice(palette)
+        if loop:
+            speed = 64 if speed < 42 else 128
         y = LO - 5 + (t * speed + rnd.uniform(0, 60)) % 64
-        x = x0 + 2 * math.sin(t * 9 + x0)
+        x = x0 + 2 * math.sin((2 * math.pi * 3 * t if loop else t * 9) + x0)
         if LO <= y <= HI:
             d.rectangle([x, y, x + 1, y], fill=c)
 
@@ -2102,16 +2105,22 @@ def big_run(alert):
     return swish(alert) + seg(tick, 34)
 
 
+WIN_FRAMES, WIN_SECONDS = 80, 60  # the win screen: a 6 s loop the Pixoo repeats, up for a minute (to do 39)
+
+
 def win(alert):
+    """Every sport's win (to do 39): confetti, the team's logo bobbing, WIN! and the score. One seamless loop of
+    WIN_FRAMES; steps() keeps it up for WIN_SECONDS."""
     c, other = colors(alert)
 
     mark = logo(alert['team'], alert.get('league', 'team'), 30) if alert['team'].get('logo') else None
 
     def show(img, t):
-        t = int(t * 20) / 20  # the logo's bob on the confetti's beat, so every other frame repeats
-        confetti(img, t, [c, team_color(alert['team']['colors'][1:] or alert['team']['colors']), WHITE, YELLOW])
+        t = int(t * WIN_FRAMES / 2) / (WIN_FRAMES / 2)  # the logo's bob on the confetti's beat: every other frame repeats
+        confetti(img, t, [c, team_color(alert['team']['colors'][1:] or alert['team']['colors']), WHITE, YELLOW],
+                 loop=WIN_FRAMES)
         if mark:  # the team's logo, big, with WIN! under it
-            bob = int(abs(math.sin(t * 6)) * 2)
+            bob = int(abs(math.sin(math.pi * 4 * t)) * 2)  # four bobs a loop
             paste_art(img, mark, (17, 2 - bob))
             big(img, 34, 'WIN!', c, 2)
             scoreline(img, 50, alert)
@@ -2119,7 +2128,7 @@ def win(alert):
             band(img, 10, 21, c, 'WIN!', max_scale=3)  # white on a band in the team colour: readable at a glance
             small(img, 36, f"{alert['team']['abbr']} WINS", c)
             scoreline(img, 46, alert)
-    return seg(show)
+    return [(show, i / WIN_FRAMES) for i in range(WIN_FRAMES)]  # i / n, not n - 1: the last frame leads into the first
 
 
 def heartbeat(alert):
@@ -2207,7 +2216,7 @@ def frames_for(alert):
     if k == 'walk_off':
         return walk_off(alert)
     if k == 'win':
-        return (swish(alert) if alert['sport'] == 'basketball' else []) + win(alert)
+        return win(alert)  # the same for every sport (basketball's jump shot is gone)
     if k == 'big_play' and label == 'TURNOVER':
         return turnover(alert)
     if k == 'milestone':
@@ -2351,6 +2360,15 @@ def steps(alert, base):
     play their old timeline at FRAME_MS with the last frame held OLD_HOLD_MS. The GIF runs CUSHION_MS past the
     hand-back on its last frame, so a late hand-back never shows the start again (the Pixoo loops every GIF)."""
     plan = recipe(alert)
+    if alert['kind'] == 'win':  # one loop, repeated by the Pixoo for a minute: no hold, no cushion
+        under = dim(base)
+        out = []
+        for fn, t in frames_for(alert):
+            img = under.copy()
+            fn(img, t)
+            ImageDraw.Draw(img).rectangle([0, 0, 63, 63], outline=(0, 0, 0), width=LO)
+            out.append(img)
+        return out, [FRAME_MS] * len(out), WIN_SECONDS * 1000
     if plan is None:
         plan = [(fn, t, FRAME_MS) for fn, t in frames_for(alert)]
         plan[-1] = (plan[-1][0], plan[-1][1], FRAME_MS + OLD_HOLD_MS)
