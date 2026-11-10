@@ -916,3 +916,17 @@ for _sp in ('Football', 'Hockey', 'Soccer', 'Baseball', 'Basketball'):
     _fn(_i0, 0.0)
     _fn(_i1, 1.0)
     assert _i0.tobytes() == _i1.tobytes(), _sp  # the frame after the last is the first: no jump when it loops
+
+# Soccer recap (to do 31): goals two a page in order, own goals under the team they counted for, then shots and saves
+_ev = {'competitions': [{'competitors': [{'team': {'id': '1', 'abbreviation': 'MIN'}}, {'team': {'id': '2', 'abbreviation': 'SJ'}}],
+       'details': [{'scoringPlay': True, 'clock': {'displayValue': "45'"}, 'team': {'id': '2'}, 'athletesInvolved': [{'displayName': 'Preston Judd'}]},
+                   {'scoringPlay': False, 'yellowCard': True, 'team': {'id': '1'}, 'athletesInvolved': [{'displayName': 'X Y'}]},
+                   {'scoringPlay': True, 'ownGoal': True, 'clock': {'displayValue': "82'"}, 'team': {'id': '1'}, 'athletesInvolved': [{'displayName': 'Angus Gunn'}]},
+                   {'scoringPlay': True, 'clock': {'displayValue': "90'+4'"}, 'team': {'id': '1'}, 'athletesInvolved': [{'displayName': 'Tomás Chancalay'}]}]}]}
+_sum = {'leaders': [{'team': {'abbreviation': a}, 'leaders': [
+    {'name': n, 'displayName': d, 'leaders': [{'displayValue': '3', 'athlete': {'shortName': 'A. B'}}]}
+    for n, d in (('totalShots', 'Total Shots'), ('accuratePasses', 'Accurate Passes'), ('saves', 'Saves'))]} for a in ('MIN', 'SJ')]}
+_pages = _G.soccer_recap(_ev, _sum)
+assert [p['label'] for p in _pages] == ['GOALS', 'GOALS', 'SHOTS', 'SAVES'], _pages
+assert _pages[0]['rows'] == [('JUDD', '45', 'SJ'), ('GUNN OG', '82', 'MIN')] and _pages[1]['rows'] == [('CHANCALAY', '90+4', 'MIN')]
+assert [p['label'] for p in _G.soccer_recap({'competitions': [{'details': []}]}, _sum)] == ['SHOTS', 'SAVES']  # no goals, no goal page

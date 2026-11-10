@@ -969,6 +969,12 @@ def summary_card(ctx, game, status):
         for y, line in ((49, game.get('note')), (55, game.get('series'))):
             if line:
                 marquee(img, ctx, (0, y), W, line, WHITE if y == 49 else GRAY, 'center')
+    elif page and 'rows' in page:  # soccer's goals, two a page: the scorer in his team's colour, the minute right
+        label_x = text_width(status) + 4
+        marquee(img, ctx, (label_x, 43), W - label_x, page['label'], GRAY, 'right')
+        for y, (name, minute, abbr) in zip((49, 55), page['rows']):
+            draw_right(img, W - 1, y, minute, WHITE)
+            marquee(img, ctx, (0, y), W - text_width(minute) - 3, name, lc if abbr == left['abbr'] else rc)
     elif page:  # stat leaders take turns: points, rebounds, assists; passing, rushing, receiving...
         label_x = text_width(status) + 4
         marquee(img, ctx, (label_x, 43), W - label_x, page['label'], GRAY, 'right')

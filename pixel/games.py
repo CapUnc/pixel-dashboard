@@ -362,7 +362,7 @@ LEADER_ORDER = {'basketball': ['points', 'rebounds', 'assists'],
                 'baseball': ['hits', 'RBIs', 'homeRuns']}
 
 
-def top_performers(summary, sport):
+def top_performers(summary, sport, every=False):
     """Up to three stat categories, each {'label': 'POINTS', 'teams': {abbr: (J.NAME, number)}}, in the sport's
     usual order (points, rebounds, assists; passing, rushing, receiving...). Empty when ESPN has no leaders."""
     by_name = {}
@@ -380,7 +380,36 @@ def top_performers(summary, sport):
             entry['teams'][abbr] = (name, number)
     order = LEADER_ORDER.get(sport, [])
     names = [n for n in order if n in by_name] + [n for n in by_name if n not in order]
-    return [by_name[n] for n in names[:3]]
+    return [by_name[n] for n in (names if every else names[:3])]
+
+
+def soccer_recap(event, summary):
+    """Soccer's recap pages (to do 31): every goal in order, two a page ({'label': 'GOALS', 'rows': [(name, minute,
+    abbr)]}), an own goal as 'GUNN OG' under the team it counted for, then each team's top shooter and each keeper's
+    saves. From the scoreboard's goal list and ESPN's leaders; passes and interventions are dropped."""
+    comp = (event or {}).get('competitions', [{}])[0]
+    abbr = {c['team']['id']: c['team']['abbreviation'] for c in comp.get('competitors', [])}
+    goals = []
+    for d in comp.get('details') or []:
+        if not d.get('scoringPlay') or d.get('shootout'):
+            continue
+        who = (d.get('athletesInvolved') or [{}])[0].get('displayName', '')
+        name = alerts.short_name(who).split('.', 1)[-1] or 'GOAL'
+        goals.append((name + (' OG' if d.get('ownGoal') else ''), (d.get('clock') or {}).get('displayValue', '').replace("'", ''),
+                      abbr.get((d.get('team') or {}).get('id'), '')))
+    pages = [{'label': 'GOALS', 'rows': goals[i:i + 2]} for i in range(0, len(goals), 2)]
+    stats = {c['label']: c for c in top_performers(summary, 'soccer', every=True)}
+    for name, short in (('TOTAL SHOTS', 'SHOTS'), ('SAVES', 'SAVES')):
+        if name in stats:
+            pages.append(dict(stats[name], label=short))
+    return pages
+
+
+def leaders(raw, sport):
+    """The stat pages for the break and final summaries."""
+    if sport == 'soccer':
+        return soccer_recap(raw.get('event'), raw.get('summary'))
+    return top_performers(raw.get('summary'), sport)
 
 
 def football_situation(sit, left, right):
@@ -524,13 +553,13 @@ def parse_game(raw, ours, sport):
     game['over'] = game['state'] == 'post'  # ESPN's Final is the word; the summary replaces the live slide then
     if game['over']:
         game['final'] = final_label(sport, game['period'], game['detail'])
-        game['leaders'] = top_performers(raw.get('summary'), sport)
+        game['leaders'] = leaders(raw, sport)
     if game['state'] != 'in':
         return game
     # a break in play (halftime, between quarters or periods): the game steps out of the live share after a summary.
     # Baseball keeps its own between-innings view (who's due up, the line score): those breaks are two minutes.
     game['break'] = sport != 'baseball' and bool(re.match(r'(HALF|HT|END|INT)', game['label']))
-    game['leaders'] = top_performers(raw.get('summary'), sport)  # the break summary, and basketball's live view
+    game['leaders'] = leaders(raw, sport)  # the break summary, and basketball's live view
     sit = comp.get('situation') or {}
     if sport == 'football':
         if game['detail'].upper().startswith(('HALF', 'END')):
