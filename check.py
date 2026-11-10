@@ -930,3 +930,35 @@ _pages = _G.soccer_recap(_ev, _sum)
 assert [p['label'] for p in _pages] == ['GOALS', 'GOALS', 'SHOTS', 'SAVES'], _pages
 assert _pages[0]['rows'] == [('JUDD', '45', 'SJ'), ('GUNN OG', '82', 'MIN')] and _pages[1]['rows'] == [('CHANCALAY', '90+4', 'MIN')]
 assert [p['label'] for p in _G.soccer_recap({'competitions': [{'details': []}]}, _sum)] == ['SHOTS', 'SAVES']  # no goals, no goal page
+
+# Penalty shootouts (to do 34): kicks in order from ESPN's soccer list and hockey's SO plays, each kick its own alert
+# (never a normal goal), the win on a shootout, FINAL PENS / FINAL SO, and the slide's marks
+_L, _R = {'id': '1', 'abbr': 'MIN'}, {'id': '2', 'abbr': 'SEA'}
+_so = _G.shootout({'summary': {'shootout': [
+    {'id': '2', 'shots': [{'id': '10', 'player': 'Albert Rusnák', 'didScore': True}, {'id': '12', 'player': 'A Roldan', 'didScore': False}]},
+    {'id': '1', 'shots': [{'id': '11', 'player': 'Kelvin Yeboah', 'didScore': True}]}]}}, 'soccer', _L, _R)
+assert [(k['side'], k['name'], k['how']) for k in _so['kicks']] == [('right', 'A.RUSNAK', 'SCORES'), ('left', 'K.YEBOAH', 'SCORES'), ('right', 'A.ROLDAN', 'MISSED')]
+assert _so['left'] == [True] and _so['right'] == [True, False] and _so['score'] == (1, 1) and _so['next'] == 'left'
+_hp = lambda i, team, text, goal: {'id': i, 'period': {'number': 5, 'displayValue': 'SO'}, 'shootingPlay': True, 'scoringPlay': goal,
+                                   'text': text, 'team': {'id': team}, 'participants': [{'type': 'shooter', 'athlete': {'displayName': 'Kirill Kaprizov'}}]}
+_so = _G.shootout({'summary': {'plays': [_hp('a', '1', 'Kaprizov Wrist Shot saved by X', False), _hp('b', '2', 'Y Wrist Shot Hit Left Post', False),
+                                         _hp('c', '1', 'Kaprizov Goal', True)]}}, 'hockey', _L, _R)
+assert [k['how'] for k in _so['kicks']] == ['SAVED', 'MISSED', 'SCORES'] and _so['rounds'] == 3
+assert _G.shootout({'summary': {}}, 'hockey', _L, _R) is None and _G.shootout({'summary': {}}, 'soccer', _L, _R, True)['kicks'] == []
+from pixel import slides as _SL
+assert _SL.so_window({'rounds': 5, 'left': [True] * 7, 'right': [True] * 6}) == (2, 7)  # sudden death: the last 5 rounds
+for _f, _lg, _sp, _ours, _final, _kicks in (('usa.1/2025-10-27-SEA-at-MIN.jsonl.gz', 'soccer/usa.1', 'soccer', 'MIN', 'FINAL PENS', 9),
+                                            ('nhl/2025-11-01-DAL-at-FLA.jsonl.gz', 'hockey/nhl', 'hockey', 'FLA', 'FINAL SO', 6)):
+    _rec = Path('data/recordings') / _f  # built by tools/shootout_replay.py from the real games' final data
+    if not _rec.exists():
+        continue
+    _feed = G.GameFeed('t', _lg, _sp, ours=_ours)
+    _gs = [_feed.parse(_p['raw']) for _p in read(_rec)]
+    _kinds = [a['kind'] for a in _feed.alerts]
+    assert _kinds.count('so_goal') + _kinds.count('so_miss') == _kicks and _kinds[-1] == 'win', _kinds
+    assert not {'goal_hockey', 'pk_goal', 'pk_save', 'pk_miss'} & set(_kinds), _kinds
+    assert _gs[-1]['final'] == _final and 'shootout' in _gs[-1]['leaders'][-1]
+    assert _SL.shootout_slide(_gs[3]) is not None
+    for _a in _feed.alerts[:2]:
+        _fr, _ms, _ = anim.steps(_a, blank())
+        assert len(_fr) <= 120 and len(_gif.make(_fr, _ms)) <= 45_000

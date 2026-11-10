@@ -590,6 +590,55 @@ def bases_outs(d, cx, y, game, r=3):
         d.rectangle([x, oy, x + r - 2, oy + r - 2], fill=RED if i < game.get('outs', 0) else DIM)
 
 
+# ---------- Penalty shootouts (to do 34) ----------
+
+SO_MARKS = {  # a goal, a miss, one still to come; 7 px on the slide, 5 px on cards and the recap
+    7: {True: ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..'],
+        False: ['#.....#', '##...##', '.##.##.', '..###..', '.##.##.', '##...##', '#.....#'],
+        None: ['..###..', '.#...#.', '#.....#', '#.....#', '#.....#', '.#...#.', '..###..']},
+    5: {True: ['.###.', '#####', '#####', '#####', '.###.'], False: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
+        None: ['.###.', '#...#', '#...#', '#...#', '.###.']}}
+SO_COLOR = {True: GREEN, False: RED, None: (70, 70, 80)}
+
+
+def so_window(so):
+    """The rounds shown: the first 5 (3 in the NHL), or the last 5 in sudden death. Same for both teams."""
+    shown = max(so['rounds'], len(so['left']), len(so['right']))
+    return max(0, shown - 5), shown
+
+
+def so_marks(img, x, y, results, window, size=7):
+    """One team's kicks as marks, a pixel apart."""
+    d = ImageDraw.Draw(img)
+    for i, r in enumerate(range(*window)):
+        mark = results[r] if r < len(results) else None
+        for dy, row in enumerate(SO_MARKS[size][mark]):
+            for dx, ch in enumerate(row):
+                if ch == '#':
+                    d.point((x + i * (size + 1) + dx, y + dy), SO_COLOR[mark])
+
+
+def shootout_slide(game):
+    """While a shootout is on (the mock-up, 2026-11-09): each team's kicks as marks with its count on the right,
+    and who's next along the bottom; at the end, who won."""
+    so, left, right = game['shootout'], game['left'], game['right']
+    lc, rc = team_colors(left, right)
+    img = new()
+    ImageDraw.Draw(img).rectangle([0, 0, W - 1, 10], fill=(45, 35, 10))
+    draw_centered(img, 3, 'SHOOTOUT', YELLOW)
+    window = so_window(so)
+    for y, side, team, c in ((13, 'left', left, lc), (32, 'right', right, rc)):
+        draw_text(img, (1, y), team['abbr'], c)
+        draw_right(img, W - 2, y, str(sum(so[side])), WHITE, 2)
+        so_marks(img, 1, y + 7, so[side], window)
+    win = 'left' if game.get('over') and so['score'][0] > so['score'][1] else \
+        'right' if game.get('over') and so['score'][1] > so['score'][0] else None
+    line = f"{game[win]['abbr']} WINS {max(so['score'])}-{min(so['score'])}" if win else \
+        f"{game[so['next']]['abbr']} TO SHOOT" if so['next'] else ''
+    draw_centered(img, 53, line, GRAY)
+    return img
+
+
 def live_game(feed_name):
     """Live game: logos in the top corners with the clock between, big scores, sport detail, win chance."""
     def slide(ctx):
@@ -597,6 +646,8 @@ def live_game(feed_name):
         if (not game or game['state'] != 'in' or game.get('over') or game.get('break')
                 or not shows_live(ctx, feed_name, game)):
             return None  # in a break the game steps aside (after its break summary) until play resumes
+        if game.get('shootout'):
+            return shootout_slide(game)  # the shootout takes the game's live turns
         left, right = game['left'], game['right']
         lc, rc = team_colors(left, right)
         size = LOGO_SIZE.get(game['sport'], 16)
@@ -955,11 +1006,15 @@ def summary_card(ctx, game, status):
     lw, rw = (WHITE, GRAY) if left['score'] > right['score'] else (GRAY, WHITE) if right['score'] > left['score'] \
         else (WHITE, WHITE)
     ls, rs = str(left['score']), str(right['score'])
-    scale = 3 if max(len(ls), len(rs)) <= 2 else 2  # three-digit basketball scores drop a size
+    so = (game.get('shootout') or {}) if game.get('over') else {}
+    scale = 3 if max(len(ls), len(rs)) <= 2 and not so.get('kicks') else 2  # three-digit scores drop a size
+    sy = 26 if so.get('kicks') else 27  # with a shootout, its score goes small under the game's
     cx = W // 2  # the score sits in the middle, a dash between: 3 - 2
-    draw_right(img, cx - 4, 27, ls, lw, scale)
-    ImageDraw.Draw(img).rectangle([cx - 2, 27 + 2 * scale, cx + 1, 27 + 2 * scale + 1], fill=GRAY)
-    draw_text(img, (cx + 4, 27), rs, rw, scale)
+    draw_right(img, cx - 4, sy, ls, lw, scale)
+    ImageDraw.Draw(img).rectangle([cx - 2, sy + 2 * scale, cx + 1, sy + 2 * scale + 1], fill=GRAY)
+    draw_text(img, (cx + 4, sy), rs, rw, scale)
+    if so.get('kicks'):
+        draw_centered(img, 37, f"{so['score'][0]}-{so['score'][1]}", YELLOW)
     draw_text(img, (0, 43), status, YELLOW)
     cats = game.get('leaders') or []
     if game.get('note') or game.get('series'):  # first turn: which game it was, and the series after it
@@ -969,6 +1024,15 @@ def summary_card(ctx, game, status):
         for y, line in ((49, game.get('note')), (55, game.get('series'))):
             if line:
                 marquee(img, ctx, (0, y), W, line, WHITE if y == 49 else GRAY, 'center')
+    elif page and 'shootout' in page:  # the shootout's marks, each team's count on the right
+        label_x = text_width(status) + 4
+        marquee(img, ctx, (label_x, 43), W - label_x, page['label'], GRAY, 'right')
+        so = page['shootout']
+        window = so_window(so)
+        for y, side, team, c in ((49, 'left', left, lc), (55, 'right', right, rc)):
+            draw_text(img, (0, y), team['abbr'], c)
+            so_marks(img, 18, y, so[side], window, 5)
+            draw_right(img, W - 1, y, str(sum(so[side])), WHITE)
     elif page and 'rows' in page:  # soccer's goals, two a page: the scorer in his team's colour, the minute right
         label_x = text_width(status) + 4
         marquee(img, ctx, (label_x, 43), W - label_x, page['label'], GRAY, 'right')

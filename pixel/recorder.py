@@ -7,7 +7,8 @@ from pathlib import Path
 RECORDINGS = Path(__file__).resolve().parent.parent / 'data' / 'recordings'
 
 # Summary sections the display can use; the rest (news, videos, odds...) is dropped to keep files small
-SUMMARY_KEYS = ('header', 'boxscore', 'drives', 'plays', 'scoringPlays', 'winprobability', 'leaders', 'keyEvents')
+SUMMARY_KEYS = ('header', 'boxscore', 'drives', 'plays', 'scoringPlays', 'winprobability', 'leaders', 'keyEvents',
+                'shootout')  # soccer's penalty shootout, kick by kick (to do 34)
 
 
 def trim_summary(summary):

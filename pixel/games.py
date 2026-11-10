@@ -191,6 +191,52 @@ def final_label(sport, period, detail):
     return 'FINAL OT' if period == reg + 1 else f'FINAL {period - reg}OT'
 
 
+# ---------- Penalty shootouts (to do 34) ----------
+
+SO_ROUNDS = {'soccer': 5, 'hockey': 3}
+
+
+def shootout(raw, sport, left, right, started=False):
+    """A shootout kick by kick: {'kicks': [{'id', 'side', 'name', 'scored', 'how'}], 'left': [True, False..],
+    'right': [...], 'rounds': 5 or 3, 'score': (2, 1), 'next': 'left', 'right' or None}. Soccer from the summary's
+    shootout list (in kick order by id); hockey from the SO period's shots ('saved by', 'Missed', 'Goal'). None when
+    there's no shootout. ponytail: ESPN's soccer list only says scored or not, so a soccer miss reads MISSED."""
+    s = (raw or {}).get('summary') or {}
+    side = {str(left['id']): 'left', str(right['id']): 'right'}
+    kicks = []
+    if sport == 'soccer':
+        shots = [(int(sh['id']) if str(sh.get('id', '')).isdigit() else 0, str(team.get('id')), sh)
+                 for team in s.get('shootout') or [] for sh in team.get('shots') or []]
+        for _, tid, sh in sorted(shots, key=lambda x: x[0]):
+            kicks.append({'id': str(sh.get('id')), 'side': side.get(tid), 'name': alerts.short_name(sh.get('player')),
+                          'scored': bool(sh.get('didScore')), 'how': 'SCORES' if sh.get('didScore') else 'MISSED'})
+    elif sport == 'hockey':
+        for p in s.get('plays') or []:
+            if (p.get('period') or {}).get('displayValue') != 'SO' or not p.get('shootingPlay'):
+                continue
+            who = next((x['athlete'].get('displayName') for x in p.get('participants') or []
+                        if x.get('type') == 'shooter'), None) or \
+                ((p.get('participants') or [{}])[0].get('athlete') or {}).get('displayName', '')
+            text = (p.get('text') or '').lower()
+            kicks.append({'id': str(p.get('id')), 'side': side.get(str((p.get('team') or {}).get('id'))),
+                          'name': alerts.short_name(who), 'scored': bool(p.get('scoringPlay')),
+                          'how': 'SCORES' if p.get('scoringPlay') else 'SAVED' if 'saved by' in text else 'MISSED'})
+    kicks = [k for k in kicks if k['side']]
+    if not kicks and not started:
+        return None
+    tally = {sd: [k['scored'] for k in kicks if k['side'] == sd] for sd in ('left', 'right')}
+    return {'kicks': kicks, **tally, 'rounds': SO_ROUNDS[sport], 'score': (sum(tally['left']), sum(tally['right'])),
+            'next': ('right' if kicks[-1]['side'] == 'left' else 'left') if kicks else None}
+
+
+def so_winner(game):
+    """'left' or 'right': who won a game that went to a shootout (the scores are level in soccer)."""
+    so = game.get('shootout')
+    if not so or not game.get('over') or so['score'][0] == so['score'][1]:
+        return None
+    return 'left' if so['score'][0] > so['score'][1] else 'right'
+
+
 # ---------- Win probability (basketball; football reads its own from the play) ----------
 
 def latest_win_prob(summary):
@@ -551,9 +597,17 @@ def parse_game(raw, ours, sport):
             'in_season': in_season(raw.get('season'), today)}
     game['label'] = clock_label(sport, game['period'], game['clock'], game['detail'])
     game['over'] = game['state'] == 'post'  # ESPN's Final is the word; the summary replaces the live slide then
+    if sport in SO_ROUNDS:  # a penalty shootout (to do 34): soccer's period 5, hockey's SO
+        so = shootout(raw, sport, left, right, game['state'] == 'in' and (
+            game['period'] >= 5 if sport == 'soccer' else game['label'] == 'SO'))
+        if so:
+            game['shootout'] = so
     if game['over']:
         game['final'] = final_label(sport, game['period'], game['detail'])
         game['leaders'] = leaders(raw, sport)
+        if game.get('shootout', {}).get('kicks'):
+            game['final'] = 'FINAL PENS' if sport == 'soccer' else 'FINAL SO'
+            game['leaders'] = (game['leaders'] or []) + [{'label': '', 'shootout': game['shootout']}]  # FINAL PENS says it
     if game['state'] != 'in':
         return game
     # a break in play (halftime, between quarters or periods): the game steps out of the live share after a summary.

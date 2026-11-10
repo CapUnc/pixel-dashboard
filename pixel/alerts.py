@@ -307,6 +307,7 @@ def detect(prev, game, raw, state):
             state['dunks'] = {p.get('id') for p in plays if 'Dunk' in ((p.get('type') or {}).get('text') or '')}
         state['close'] = close_late(game) if game['state'] == 'in' else True
         state['label'] = game.get('label')
+        state['so_seen'] = {k['id'] for k in (game.get('shootout') or {}).get('kicks', [])}
         return []
     last = state.get('score') or (None, None)
     for p in new:
@@ -324,9 +325,11 @@ def detect(prev, game, raw, state):
                 state.setdefault('pat', {})[p['id']] = found[0]['team']['abbr']  # watch for the try in later polls
             out += found
         elif sport == 'hockey':
-            out += hockey(p, game, state)
+            if (p.get('period') or {}).get('displayValue') != 'SO':  # shootout shots are handled below
+                out += hockey(p, game, state)
         elif sport == 'soccer':
-            out += soccer(p, game)
+            if not p.get('shootout') and ((p.get('period') or {}).get('number') or 0) < 5:  # nor shootout kicks
+                out += soccer(p, game)
         elif sport == 'baseball':
             out += baseball(p, game)
         elif sport == 'basketball' and p.get('scoringPlay'):
@@ -345,6 +348,15 @@ def detect(prev, game, raw, state):
         if p.get('id') in state['pat'] and 'POINT' in (p.get('text') or '').upper():
             abbr = state['pat'].pop(p['id'])
             out += point_after(p, game, game['left']['id'] if game['left']['abbr'] == abbr else game['right']['id'])
+    so = game.get('shootout')
+    for i, k in enumerate((so or {}).get('kicks', [])):  # each shootout kick, both teams' (to do 34)
+        if k['id'] in state.setdefault('so_seen', set()):
+            continue
+        state['so_seen'].add(k['id'])
+        done = so['kicks'][:i + 1]
+        tally = {sd: [x['scored'] for x in done if x['side'] == sd] for sd in ('left', 'right')}
+        out.append(_alert('so_goal' if k['scored'] else 'so_miss', game, game[k['side']], k['how'], 'SHOOTOUT',
+                          player=k['name'], so=dict(tally, rounds=so['rounds'])))
     if sport == 'basketball':
         for p in plays:  # every play, every poll: ESPN often relabels a layup or tip as a dunk a few minutes later
             out += dunk(p, raw, game, state)
@@ -364,7 +376,8 @@ def detect(prev, game, raw, state):
         if sport == 'baseball' and home['score'] > away['score'] and (prev or {}).get('period', 0) >= 9 \
                 and str((prev or {}).get('detail', '')).upper().startswith('BOT'):
             out.append(_alert('walk_off', game, home, 'WALK-OFF', 'WIN!'))
-        if state.get('ours') and left['score'] > right['score']:
+        from .games import so_winner
+        if state.get('ours') and (left['score'] > right['score'] or so_winner(game) == 'left'):  # a shootout win counts
             out.append(_alert('win', game, left, 'WIN', f"{left['score']}-{right['score']}"))
     return out
 
@@ -447,6 +460,14 @@ SAMPLES = {
     'Slam dunk': _s('dunk', 'basketball', 'SLAM DUNK', '', player='A.EDWARDS'),
     'Alley-oop': _s('dunk', 'basketball', 'ALLEY-OOP', '', player='R.GOBERT', alley=True),
     'Big run': _s('big_run', 'basketball', '12-0 RUN', 'MIN ON A RUN'),
+    'Shootout goal (soccer)': _s('so_goal', 'soccer', 'SCORES', 'SHOOTOUT', player='K.YEBOAH',
+                                 so={'left': [True, True, False, True], 'right': [True, False, True], 'rounds': 5}),
+    'Shootout miss (soccer)': _s('so_miss', 'soccer', 'MISSED', 'SHOOTOUT', team='right', player='C.ROLDAN',
+                                 so={'left': [True, True, True], 'right': [True, False, True, False], 'rounds': 5}),
+    'Shootout goal (hockey)': _s('so_goal', 'hockey', 'SCORES', 'SHOOTOUT', player='K.KAPRIZOV',
+                                 so={'left': [False, True], 'right': [False], 'rounds': 3}),
+    'Shootout save (hockey)': _s('so_miss', 'hockey', 'SAVED', 'SHOOTOUT', team='right', player='J.ROBERTSON',
+                                 so={'left': [False, True], 'right': [False, False], 'rounds': 3}),
     'Football win': _s('win', 'football', 'WIN', '21-17'),
     'Hockey win': _s('win', 'hockey', 'WIN', '3-2'),
     'Soccer win': (lambda a: dict(a, league='mls', team=dict(a['team'], logo=MNUFC_LOGO),

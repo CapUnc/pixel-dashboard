@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
 from .font import draw_centered, draw_right, draw_text, fit_name, fit_scale, text_width
 from .logos import logo
-from .slides import paste as paste_art, team_color, team_colors
+from .slides import paste as paste_art, so_marks, so_window, team_color, team_colors
 
 FRAME_MS = 75
 SEG = 40
@@ -2316,6 +2316,10 @@ def frames_for(alert):
         return home_run(alert)
     if k == 'run_scored':
         return run_scored(alert)
+    if k in ('so_goal', 'so_miss'):  # a shootout kick: the penalty animation, cut to the shot and the result (~3 s)
+        if alert['sport'] == 'hockey':
+            return penalty_shot(alert, k == 'so_goal')[:40]
+        return soccer_goal(alert, 'pk_goal' if k == 'so_goal' else 'pk_save' if alert['label'] == 'SAVED' else 'pk_miss')[:40]
     if k == 'walk_off':
         return walk_off(alert)
     if k == 'win':
@@ -2422,9 +2426,44 @@ def alert_card(alert, variant):
     return draw
 
 
+SO_CARD_SECONDS = 3.0  # the shootout card is shorter: a kick comes every 45 s or so
+
+
+def shootout_card(alert, variant):
+    """A shootout kick's card (to do 34): SCORES, SAVED or MISSED on a band in the shooter's team colour (flashing),
+    his name, then each team's marks and count: the shootout so far, not the game score."""
+    c, oc = colors(alert)
+    so = alert['so']
+    window = so_window(so)
+    who = fit_name(alert.get('player') or alert['team']['abbr'], HI - LO - 1, (2, 1))[:1]
+
+    def draw(img, t):
+        d = ImageDraw.Draw(img)
+        d.rectangle([LO, LO, HI, HI], fill=(0, 0, 0))
+        if variant % 2:
+            d.rectangle([LO, LO, HI, LO + 13], fill=c)
+            draw_centered(img, LO + 2, alert['label'], INK, 2)
+        else:
+            band(img, LO, 14, c, alert['label'], WHITE)
+        text, sc = who[0]
+        draw_centered(img, 17 + (10 - 5 * sc) // 2 + (1 if sc == 1 else 0), text, c, sc)
+        shooter = 'left' if alert['team']['abbr'] == alert['left']['abbr'] else 'right'
+        for y, side in ((33, 'left'), (45, 'right')):
+            color = c if side == shooter else oc
+            draw_text(img, (LO + 1, y), alert[side]['abbr'], color)
+            so_marks(img, LO + 1, y + 6, so[side], window, 5)
+            draw_right(img, HI - 1, y + 2, str(sum(so[side])), YELLOW if side == shooter else WHITE, 2)
+    return draw
+
+
 def recipe(alert):
     """[(draw, t, ms)] for alerts that have been redesigned: the action at its own pace, a beat on the key moment,
     then the card cycling for CARD_SECONDS. None for the rest (they keep their old timeline for now)."""
+    if alert['kind'] in ('so_goal', 'so_miss'):  # the shot and its result, a beat, then the shootout card
+        action = frames_for(alert)
+        steps = [(fn, t, FRAME_MS) for fn, t in action] + [(action[-1][0], action[-1][1], 800)]
+        variants = [shootout_card(alert, v) for v in range(4)]
+        return steps + [(variants[k % 4], 0, CARD_MS) for k in range(int(SO_CARD_SECONDS * 1000 / CARD_MS))]
     if alert['kind'] in CARD_ONLY:  # no play to show (a 2-pt try could be a run or a pass): the card drops in
         alert = dict(alert, sub=alert.get('sub') or CARD_ONLY[alert['kind']])
         first = alert_card(alert, 0)
