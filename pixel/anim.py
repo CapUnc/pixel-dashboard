@@ -1413,40 +1413,143 @@ REF_RAISE = REF[:6] + REF[5:13] + REF[12:15] + REF[14:]  # arm up; one more row 
 REF_KIT = (85, 85, 95)  # grey: black would vanish into the night
 
 
+# The player sent off (to do 33): side-on facing left, head down, in a two-pose walk. Same style as STANDING.
+SIDE_TOP = [
+    '.....OOOOO....',
+    '....OhhhhhO...',
+    '...OhhhhhhhO..',
+    '...OhhhhhhhO..',
+    '...OFFhhhhhO..',
+    '..OFOFFhhhhO..',
+    '...OFFFFFFO...',
+    '....OOFFOO....',
+    '....OOOOOO....',
+    '...OJJJJJJO...',
+    '...OJLLJJJjO..',
+    '...OJOOJJJjO..',
+    '...OJOLOJJjO..',
+    '...OJOJOJJjO..',
+    '...OjOFOJjjO..',
+    '...OjOFOjjjO..',
+    '...OjOFOjjjO..',
+    '...OOOFOOOO...',
+    '....OjOOjjO...',
+    '....OjjjjjO...',
+]
+SIDE_LEGS = [
+    '....OFFFFO....',
+    '....OFFFFO....',
+    '....OJJJJO....',
+    '....OJJJJO....',
+    '....OWJJJO....',
+    '..OKKKKKO.....',
+    '..OOOOOOO.....',
+]
+SIDE_STRIDE = [
+    '...OFFOOFFO...',
+    '..OFFO..OFFO..',
+    '..OJJO...OJJO.',
+    '.OJJO....OJJO.',
+    '.OWJO.....OWO.',
+    'OKKKO....OKKKO',
+    'OOOO.....OOOO.',
+]
+SIDE = SIDE_TOP + SIDE_LEGS
+SIDE_WALK = [SIDE_TOP + SIDE_STRIDE, SIDE]
+STANDING_SAD = KEEPER_SAD[:8] + STANDING[8:]  # facing us, head dropped: the moment before he turns away
+POCKET = STANDING[:12] + [  # the referee reaching round to his back pocket: that arm bent behind him (to do 32)
+    '.OFFOJJJJJJJJOFFO...',
+    '..OFFJJJJJJJJOFFO...',
+    '...OOJJJJJJJJOFFFO..',
+    '....OOjJJJJJjOFFFFO.',
+    '.....OjjjjjjjOFFFfO.',
+    '....OjjjjjjjjjOOOO..',
+] + STANDING[18:]
+
+
 def card(alert, red, second=False):
     """Every card starts the same, so nobody knows which it is: the player stands there in his team's colours, the
     referee walks up, reaches into his pocket and brings the card out edge-on, raises it, and only then does it turn
-    to face us, yellow or red; a second yellow shows the yellow, then the red follows in his other hand."""
+    to face us, yellow or red. A second yellow (to do 32): the yellow held up, then that arm down, his other hand to
+    his back pocket, and that arm up with the red, never two arms up at once. A red (to do 33): the player turns
+    side-on and walks off the left edge, head down, while the referee holds the card up."""
     c, _ = colors(alert)
     first = YELLOW if second or not red else RED
     words = not _ACTION_ONLY[0]  # the label and name, left out when the end card follows (to do 30)
+    rx, ry = 30, 24  # where the referee stops
+
+    def label(img, t, color):
+        if words and t > 0.6:
+            small(img, 4, '2ND YELLOW' if second else 'RED CARD' if red else 'YELLOW CARD', color)
+            small(img, 55, alert.get('player', ''), WHITE)
 
     def scene(img, t):
         d = ImageDraw.Draw(img)
         ballpark(d, 50, 20)
         art(d, 6, 24, STANDING, c)  # the player, waiting
         walk = ease(min(1.0, t / 0.35))
-        rx, ry = HI + 2 - (HI + 2 - 30) * walk, 24 - (abs(math.sin(t * 22)) if t < 0.35 else 0)
+        x, y = HI + 2 - (HI + 2 - rx) * walk, ry - (abs(math.sin(t * 22)) if t < 0.35 else 0)
         if t < 0.5:
-            art(d, rx, ry, STANDING, REF_KIT)
+            art(d, x, y, STANDING, REF_KIT)
             if t > 0.38:  # into the back pocket: the card comes out edge-on, a dark sliver, so you can't see which
                 u = (t - 0.38) / 0.12
-                d.rectangle([rx + 16, ry + 15 - 8 * u, rx + 17, ry + 21 - 8 * u], fill=(40, 40, 45))
+                d.rectangle([x + 16, y + 15 - 8 * u, x + 17, y + 21 - 8 * u], fill=(40, 40, 45))
         else:
-            art(d, rx, ry - 3, REF_RAISE, REF_KIT)  # the same height as walking, feet on the same line
-            cx, cy = rx + 14, ry - 13  # in his raised hand
+            art(d, x, y - 3, REF_RAISE, REF_KIT)  # the same height as walking, feet on the same line
+            cx, cy = x + 14, y - 13  # in his raised hand
             if t < 0.58:
                 d.rectangle([cx + 2, cy, cx + 3, cy + 9], fill=(40, 40, 45))  # still edge-on
             else:  # turned to face us
                 d.rectangle([cx, cy, cx + 6, cy + 9], fill=first, outline=INK)
-            if second and t > 0.78:  # the red follows in his other hand
-                d.line([(rx + 5, ry + 13), (rx + 2, ry - 2)], fill=REF_KIT, width=2)
-                d.rectangle([rx - 2, ry - 12, rx + 4, ry - 3], fill=RED, outline=INK)
-        if words and t > 0.6:
-            label = '2ND YELLOW' if second else 'RED CARD' if red else 'YELLOW CARD'
-            small(img, 4, label, RED if (second and t > 0.78) or (red and not second) else YELLOW)
-            small(img, 55, alert.get('player', ''), WHITE)
-    return seg(scene, 40) + beat(scene, 16)
+        label(img, t, YELLOW if first == YELLOW else RED)
+
+    def red_up(d, phase=1.0):
+        """The referee with the red up: in his right hand (a straight red), or his left (a second yellow), the arm
+        mirrored, sleeve and all. phase < 1: still edge-on."""
+        if second:
+            art(d, rx - 1, ry - 3, REF_RAISE, REF_KIT, flip=True)
+            if phase < 1:
+                d.rectangle([rx + 1, ry - 13, rx + 2, ry - 4], fill=(40, 40, 45))
+            else:
+                d.rectangle([rx - 2, ry - 13, rx + 4, ry - 4], fill=RED, outline=INK)
+        else:
+            art(d, rx, ry - 3, REF_RAISE, REF_KIT)
+            d.rectangle([rx + 14, ry - 13, rx + 20, ry - 4], fill=RED, outline=INK)
+
+    def pocket(img, t):  # the yellow arm down, his other hand to his back pocket
+        d = ImageDraw.Draw(img)
+        ballpark(d, 50, 20)
+        art(d, 6, 24, STANDING, c)
+        art(d, rx, ry, POCKET, REF_KIT)
+        label(img, 1, YELLOW)
+
+    def raise_red(img, t):  # that arm comes up, the red edge-on, then turned to face us
+        d = ImageDraw.Draw(img)
+        ballpark(d, 50, 20)
+        art(d, 6, 24, STANDING, c)
+        red_up(d, 0 if t < 0.3 else 1)
+        label(img, 1, RED)
+
+    def leave(img, t):  # he drops his head, turns side-on and walks off the left edge; the ref holds the red up
+        d = ImageDraw.Draw(img)
+        ballpark(d, 50, 20)
+        red_up(d)
+        k = round(t * 25)
+        if k == 0:
+            art(d, 6, 24, STANDING_SAD, c)
+        elif k == 1:
+            art(d, 8, 24, SIDE, c)
+        else:
+            step = k - 2
+            art(d, 8 - (step + 1), 24 + (step // 3) % 2, SIDE_WALK[(step // 3) % 2], c)  # a pixel a frame, a bob a step
+        label(img, 1, RED)
+
+    if not red:
+        return seg(scene, 40) + beat(scene, 16)
+    if second:
+        opening = [(scene, i / 39) for i in range(40)]  # the yellow up: held about 1.3 s once it faces us
+        return opening + seg(pocket, 8) + seg(raise_red, 10) + beat(raise_red, 8) + seg(leave, 26)
+    return seg(scene, 40) + beat(scene, 10) + seg(leave, 26)
 
 
 # ---------- Baseball, basketball ----------
