@@ -10,7 +10,7 @@ from pathlib import Path
 
 from urllib.parse import parse_qs, unquote
 
-from . import extras, gif, spotify
+from . import extras, games, gif, spotify
 
 log = logging.getLogger(__name__)
 CONSOLE = Path(__file__).resolve().parent.parent / 'console' / 'index.html'
@@ -43,6 +43,13 @@ def serve(engine, port):
                 self._send(200, data, 'image/gif') if data else self._send(404, {'error': 'no such GIF'})
             elif path == '/api/state':
                 self._send(200, engine.state())
+            elif path == '/api/league_teams':  # every team in a league, for Follow a team
+                try:
+                    self._send(200, games.league_teams(parse_qs(self.path.partition('?')[2]).get('league', [''])[0]))
+                except ValueError as e:
+                    self._send(400, {'error': str(e)})
+                except Exception as e:
+                    self._send(502, {'error': f'could not get the teams: {e}'})
             elif path == '/api/recordings':
                 self._send(200, engine.recordings())
             elif path == '/spotify/login':  # one-time sign-in, from a browser on the machine running the display
@@ -74,6 +81,18 @@ def serve(engine, port):
                 self._send(404, {'error': 'not found'})
 
         def do_POST(self):
+            if self.path.startswith('/api/photo_upload'):  # one picture, sent as it is (not JSON)
+                try:
+                    size = int(self.headers.get('Content-Length', 0))
+                    if size > extras.UPLOAD_MAX:
+                        raise ValueError('photos can be up to 25 MB')
+                    name = parse_qs(self.path.partition('?')[2]).get('name', [''])[0]
+                    saved = extras.save_upload(name, self.rfile.read(size))
+                    if 'photos' in engine.feeds:
+                        engine.feeds['photos'].refresh()
+                    return self._send(200, {'ok': True, 'name': saved})
+                except ValueError as e:
+                    return self._send(400, {'error': str(e)})
             try:
                 body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536)))
                 if not isinstance(body, dict):

@@ -47,6 +47,7 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;b
 nav a{flex:1;max-width:120px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;text-decoration:none;color:var(--muted)}
 nav a[aria-current=page]{color:var(--teal)}
 [data-tab]{display:none}[data-tab].shown{display:flex}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -69,6 +70,14 @@ nav a[aria-current=page]{color:var(--teal)}
         <button type="button" class="btn restart">Restart</button>
         <button type="button" class="btn" id="full">Full screen</button>
       </div>
+    </section>
+    <section>
+      <h2>Current mix</h2>
+      <p class="muted" id="mixLine" style="color:var(--text)"></p>
+      <div id="mixBar" style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--ctl)"></div>
+      <div id="mixTable"></div>
+      <p class="muted" style="margin-top:4px">Up next</p>
+      <div id="mixNext" style="display:flex;flex-wrap:wrap;gap:6px"></div>
     </section>
     <section>
       <div class="row" style="min-height:0"><label for="brightness"><h2>Brightness</h2></label><span class="muted" id="brightnessVal"></span></div>
@@ -104,10 +113,10 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <div id="leagues" style="display:flex;flex-direction:column;gap:16px"></div>
     <section>
-      <h2>Minnesota teams</h2>
-      <p class="muted">Live: scores, game slides and alerts. Digest: standings and results every other rotation, live only in the playoffs or a close game late. Off: hidden.</p>
-      <div id="tiers"></div>
+      <h2>Teams</h2>
+      <p class="muted">Live: scores, game slides and alerts. Digest: standings and results every other rotation, live only in the playoffs or a close game late. Off: hidden. Added teams get alerts only on Live. Adding or removing a team restarts the display (about 5 seconds).</p>
     </section>
+    <div id="tiers" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
 
   <!-- Messages -->
@@ -151,6 +160,14 @@ nav a[aria-current=page]{color:var(--teal)}
       <h2>Calendars</h2>
       <p class="muted" id="calStatus"></p>
       <div id="calList"></div>
+      <div id="subList"></div>
+      <details id="subBox"><summary class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none">+ Subscribe</summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+          <input id="subName" type="text" maxlength="40" placeholder="Name" aria-label="Calendar name">
+          <input id="subUrl" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="webcal:// or https://…ics" aria-label="Calendar link">
+          <p class="muted">For a Google calendar: Google Calendar on the web, the calendar's Settings, "Secret address in iCal format". Events show on the This week slide.</p>
+          <button type="button" class="btn" id="subAdd">Subscribe</button>
+        </div></details>
     </section>
   </div>
 
@@ -158,6 +175,11 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Photos (crop each one) -->
   <div data-tab="photos" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Photos</h1></div>
+    <section>
+      <label class="btn" for="photoAdd" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Add photos</label>
+      <input id="photoAdd" type="file" accept="image/*,.heic" multiple style="display:none">
+      <p class="muted" id="photoAddStatus" style="display:none"></p>
+    </section>
     <p class="muted">Drag the square to move the crop, use the slider to zoom. The small picture is roughly how it looks on the display. Save keeps it; Automatic goes back to cropping around faces.</p>
     <div id="photoList" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
@@ -304,7 +326,10 @@ function render() {
   $('#severeMute').textContent = major.length && major.every(a => a.muted) ? 'Unmute' : 'Mute until it ends';
   $('#snoozeStatus').textContent = s.snooze_until ? 'Snoozed until ' + new Date(s.snooze_until).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : 'On';
   if (!$('#alertList').children.length) {
-    $('#alertList').innerHTML = s.alert_samples.map(n => `<div class="row"><span style="flex:1">${esc(n)}</span><button type="button" class="btn playAlert" data-name="${esc(n)}" style="flex:none;width:90px">Play</button></div>`).join('');
+    const sports = ['football', 'hockey', 'soccer', 'baseball', 'basketball', 'fantasy'];  // collapsible, one per sport
+    $('#alertList').innerHTML = sports.map(sp => { const list = s.alert_samples.filter(a => a.sport === sp); return list.length ? `<details>
+      <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0">${sp[0].toUpperCase() + sp.slice(1)}</h2><span class="muted">${list.length}</span></summary>
+      ${list.map(a => `<div class="row"><span style="flex:1">${esc(a.name)}</span><button type="button" class="btn playAlert" data-name="${esc(a.name)}" style="flex:none;width:90px">Play</button></div>`).join('')}</details>` : ''; }).join('');
     document.querySelectorAll('#alertList .playAlert').forEach(b => b.onclick = async () => {
       // feedback: the Pixoo needs a few seconds to load an animation before it shows anything
       b.disabled = true; b.textContent = 'Sending…';
@@ -313,10 +338,8 @@ function render() {
       setTimeout(() => { b.disabled = false; b.textContent = 'Play'; }, 6000);
     });
   }
-  $('#tiers').innerHTML = s.teams.map(t => `<div class="row"><span style="flex:1">${esc(t.name)}${t.in_season ? '' : ' <span class="muted">· off-season</span>'}</span>
-    <div class="seg" role="group" aria-label="${esc(t.name)} tier">${['live', 'digest', 'off'].map(v =>
-      `<button type="button" data-team="${t.key}" data-tier="${v}" aria-pressed="${t.tier === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>`).join('');
-  document.querySelectorAll('#tiers button').forEach(b => b.onclick = () => act({do: 'set_tier', team: b.dataset.team, tier: b.dataset.tier}));
+  renderTeams(s);
+  renderMix(s);
   $('#testStatus').textContent = (s.time_offset ? `Display clock: ${s.now.replace('T', ' ').slice(0, 16)}` : 'Display clock: real time') + (s.forced ? ` · showing ${nameOf(s.forced)}` : '') + (s.replay ? ` · replaying ${s.replay.file.replace('.jsonl.gz', '')} at ${s.replay.speed}×` : s.samples ? ' · sample game data' : '');
 }
 
@@ -338,6 +361,86 @@ fetch('/api/recordings').then(r => r.json()).then(list => {
 document.querySelectorAll('[data-setting]').forEach(b => b.onclick = () => set({[b.dataset.setting]: !state.settings[b.dataset.setting]}));
 for (const id of ['brightness', 'live_share', 'seconds_per_slide', 'big_beat']) $('#' + id).onchange = e => set({[id]: Number(e.target.value)});
 for (const id of ['quiet_off', 'quiet_on']) $('#' + id).onchange = e => e.target.value && set({[id]: e.target.value});
+
+const MIX_COLORS = ['#2FD3B0', '#FFD24A', '#FF7A59', '#5AA0FF', '#C77DFF', '#FF5DA2'];
+function renderMix(s) {
+  const m = s.mix, color = k => MIX_COLORS[m.games.findIndex(g => g.key === k) % MIX_COLORS.length];
+  const pct = v => Math.round(v) + '%';
+  const lines = [];
+  if (s.quiet) lines.push('Quiet hours: the screen is off.');
+  if (m.forced) lines.push(`Test mode: showing ${nameOf(m.forced)} until Back to rotation (Settings).`);
+  else if (m.pinned) lines.push(`Pinned: ${nameOf(s.slide || '')} stays up until you unpin it.`);
+  for (const b of m.breaks) lines.push(`${b} at the break: its summary showed once; it gives its share back until play resumes.`);
+  const live = m.games.reduce((t, g) => t + g.share, 0);
+  lines.push(!m.games.length ? `Normal rotation: every slide ${m.seconds} s, a photo every ${m.photo_gap[0]} to ${m.photo_gap[1]} slides.`
+    : m.games.length === 1 ? `${m.games[0].label} live: ${pct(live)} of the slots, the rotation gets the rest.`
+    : `${m.games.length} live games: they share ${pct(live)} of the slots, the rotation gets the rest.`);
+  $('#mixLine').innerHTML = lines.map(esc).join('<br>');
+  const parts = [...m.games.map(g => ({label: g.label, share: g.share, c: color(g.key)})), {label: 'Rotation', share: m.rotation, c: '#6B7178'}];
+  $('#mixBar').innerHTML = parts.map(p => `<div title="${esc(p.label)}" style="width:${p.share}%;background:${p.c}"></div>`).join('');
+  $('#mixTable').innerHTML = parts.map(p => `<div class="feed"><span class="dot" style="background:${p.c}"></span><span>${esc(p.label)}</span><span class="muted">${pct(p.share)}</span></div>`).join('');
+  $('#mixNext').innerHTML = m.next.map(n => `<span style="font-size:12px;padding:4px 8px;border-radius:999px;border:1px solid ${n.game ? color(n.game) : 'var(--ctl)'};color:${n.game ? color(n.game) : 'var(--muted)'}">${esc(nameOf(n.name))}</span>`).join('');
+}
+
+let teamsShown = '';
+const leagueTeams = {};  // league -> ESPN's team list, fetched once
+function renderTeams(s) {
+  const key = JSON.stringify([s.teams, s.leagues]);
+  if (key === teamsShown || document.querySelector('#tiers .picker:not([hidden])')) return;  // not under the user's fingers
+  teamsShown = key;
+  const badge = t => t.added ? ` <span style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ctl);color:var(--amber)">${t.week ? 'THIS WEEK' : 'SEASON'}</span>` : '';
+  $('#tiers').innerHTML = s.leagues.map(l => `<section data-league="${esc(l.league)}">
+    <h2>${esc(l.name)}</h2>
+    ${s.teams.filter(t => t.league === l.league).map(t => `<div class="row"><span style="flex:1">${esc(t.name)}${badge(t)}${t.in_season ? '' : ' <span class="muted">· off-season</span>'}</span>
+      <div class="seg" role="group" aria-label="${esc(t.name)} tier">${['live', 'digest', 'off'].map(v =>
+        `<button type="button" class="tier" data-team="${t.key}" data-tier="${v}" aria-pressed="${t.tier === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
+      ${t.added ? `<button type="button" class="btn unfollow" data-team="${t.key}" data-name="${esc(t.name)}" style="flex:none;width:44px" aria-label="Remove ${esc(t.name)}">×</button>` : ''}</div>`).join('')}
+    <button type="button" class="btn follow">+ Follow a team</button>
+    <div class="picker" hidden style="display:flex;flex-direction:column;gap:8px">
+      <input type="text" class="search" placeholder="Search ${esc(l.name)} teams" aria-label="Search ${esc(l.name)} teams" autocomplete="off">
+      <div class="results" style="display:flex;flex-direction:column;max-height:260px;overflow:auto"></div>
+      <div class="choose" hidden><p class="muted chosen"></p>
+        <div class="btns"><button type="button" class="btn season">Whole season</button><button type="button" class="btn week">This week only</button></div>
+        <p class="muted">This week only: just their next game, then their final for as long as a Minnesota team's, then they drop off.</p></div>
+      <button type="button" class="btn cancel">Cancel</button>
+    </div></section>`).join('');
+  document.querySelectorAll('#tiers .tier').forEach(b => b.onclick = () => act({do: 'set_tier', team: b.dataset.team, tier: b.dataset.tier}));
+  document.querySelectorAll('#tiers .unfollow').forEach(b => b.onclick = () =>
+    confirm(`Stop following ${b.dataset.name}? The display restarts.`) && act({do: 'follow_remove', team: b.dataset.team}));
+  document.querySelectorAll('#tiers [data-league]').forEach(card => {
+    const league = card.dataset.league, picker = card.querySelector('.picker'), results = card.querySelector('.results');
+    const choose = card.querySelector('.choose');
+    let picked = null;
+    const show = () => {
+      const q = card.querySelector('.search').value.trim().toLowerCase();
+      const list = (leagueTeams[league] || []).filter(t => !q || t.full.toLowerCase().includes(q) || t.abbr.toLowerCase() === q).slice(0, 40);
+      results.innerHTML = leagueTeams[league] ? list.map(t => `<button type="button" class="btn pickTeam" data-id="${esc(t.id)}" style="flex:none;text-align:left;padding:0 12px;border:none;border-bottom:1px solid var(--line);border-radius:0">${esc(t.full)}</button>`).join('') || '<p class="muted">No team by that name.</p>' : '<p class="muted">Loading teams…</p>';
+      results.querySelectorAll('.pickTeam').forEach(b => b.onclick = () => {
+        picked = leagueTeams[league].find(t => t.id === b.dataset.id);
+        card.querySelector('.chosen').textContent = `Follow ${picked.full}:`;
+        choose.hidden = false; results.innerHTML = '';
+      });
+    };
+    card.querySelector('.follow').onclick = async () => {
+      picker.hidden = false; choose.hidden = true; card.querySelector('.follow').hidden = true;
+      card.querySelector('.search').focus(); show();
+      if (!leagueTeams[league]) {
+        const r = await fetch('/api/league_teams?league=' + encodeURIComponent(league));
+        const j = await r.json();
+        if (!r.ok) { results.innerHTML = `<p class="muted amber">${esc(j.error)}</p>`; return; }
+        leagueTeams[league] = j; show();
+      }
+    };
+    card.querySelector('.search').oninput = () => { choose.hidden = true; show(); };
+    card.querySelector('.cancel').onclick = () => { picker.hidden = true; card.querySelector('.follow').hidden = false; teamsShown = ''; render(); };
+    for (const length of ['season', 'week']) card.querySelector('.' + length).onclick = async () => {
+      choose.querySelectorAll('button').forEach(b => b.disabled = true);
+      card.querySelector('.chosen').textContent = `Adding ${picked.full}… the display restarts, back in a few seconds.`;
+      if (!await act({do: 'follow_add', league, id: picked.id, length})) choose.querySelectorAll('button').forEach(b => b.disabled = false);
+      else setTimeout(() => { picker.hidden = true; teamsShown = ''; }, 6000);
+    };
+  });
+}
 
 let leaguesShown = '';
 function renderLeagues(f) {
@@ -366,14 +469,19 @@ let householdShown = '';
 function renderHousehold(h) {
   $('#trashDelay').setAttribute('aria-pressed', String(!!h.trash_delayed));
   $('#groceryStatus').textContent = h.grocery.items.length ? `${h.grocery.items.length} items, updated ${ago(h.grocery.updated)} ago` : 'Nothing received yet.';
-  $('#calStatus').textContent = h.calendar_configured ? 'Switch on the calendars to show on the display.' : 'Not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display.';
-  const key = JSON.stringify([h.messages, h.countdowns, h.calendars]);
+  $('#calStatus').textContent = h.calendar_configured ? 'Switch on the calendars to show on the display.' : 'iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display. Calendar links below work without it.';
+  const key = JSON.stringify([h.messages, h.countdowns, h.calendars, h.subscriptions]);
   if (key === householdShown) return;
   householdShown = key;
   const day = iso => new Date(iso).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
   $('#msgList').innerHTML = h.messages.map(m => `<div class="row"><span style="flex:1">${esc(m.text)}<br><span class="muted">until ${day(m.expires)}</span></span><button type="button" class="btn del" data-do="message_delete" data-id="${esc(m.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   $('#cdList').innerHTML = h.countdowns.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted">${esc(c.type)} · ${esc(c.date)}</span></span><button type="button" class="btn del" data-do="countdown_delete" data-id="${esc(c.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   $('#calList').innerHTML = h.calendars.map(c => `<div class="row"><span>${esc(c.name)}</span><button type="button" class="switch cal" data-name="${esc(c.name)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button></div>`).join('');
+  $('#subList').innerHTML = h.subscriptions.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted${c.error ? ' amber' : ''}">${c.error ? 'Not loading: ' + esc(c.error) : 'Subscribed'}</span></span>
+    <button type="button" class="switch sub" data-id="${esc(c.id)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button>
+    <button type="button" class="btn subDel" data-id="${esc(c.id)}" style="flex:none;width:44px" aria-label="Remove ${esc(c.name)}">×</button></div>`).join('');
+  document.querySelectorAll('.sub').forEach(b => b.onclick = () => act({do: 'cal_sub_toggle', id: b.dataset.id, on: b.getAttribute('aria-pressed') !== 'true'}));
+  document.querySelectorAll('.subDel').forEach(b => b.onclick = () => confirm('Remove this calendar?') && act({do: 'cal_unsubscribe', id: b.dataset.id}));
   document.querySelectorAll('.del').forEach(b => b.onclick = () => act({do: b.dataset.do, id: b.dataset.id}));
   document.querySelectorAll('.cal').forEach(b => b.onclick = () => act({do: 'calendar_toggle', name: b.dataset.name, on: b.getAttribute('aria-pressed') !== 'true'}));
 }
@@ -386,6 +494,11 @@ $('#msgSend').onclick = async () => {
 $('#cdAdd').onclick = async () => {
   await act({do: 'countdown_add', name: $('#cdName').value, type: $('#cdType').value, date: $('#cdDate').value});
   $('#cdName').value = '';
+};
+$('#subAdd').onclick = async () => {
+  if (await act({do: 'cal_subscribe', name: $('#subName').value, url: $('#subUrl').value})) {
+    $('#subName').value = $('#subUrl').value = ''; $('#subBox').open = false;
+  }
 };
 $('#trashDelay').onclick = () => act({do: 'trash_delay'});
 $('#severeMute').onclick = () => act({do: state.severe.filter(a => a.major).every(a => a.muted) ? 'unmute_severe' : 'mute_severe'});
@@ -408,7 +521,7 @@ async function loadPhotos() {
     <div class="row"><label class="muted" for="zoom-${esc(p.name)}">Zoom</label><input id="zoom-${esc(p.name)}" class="zoom" type="range" min="15" max="100" style="flex:1"></div>
     <div class="row">
       <canvas width="60" height="60" style="width:120px;height:120px;image-rendering:pixelated;border-radius:8px;background:#000"></canvas>
-      <div style="display:flex;flex-direction:column;gap:8px;flex:1"><button type="button" class="btn save">Save</button><button type="button" class="btn auto">Automatic</button></div>
+      <div style="display:flex;flex-direction:column;gap:8px;flex:1"><button type="button" class="btn save">Save</button><button type="button" class="btn auto">Automatic</button><button type="button" class="btn remove">Remove</button></div>
     </div>
     <p class="muted status">${p.auto ? 'Automatic crop' : 'Your crop'}</p>
   </section>`).join('');
@@ -446,6 +559,9 @@ async function loadPhotos() {
       status.textContent = 'Saving…';
       status.textContent = await act({do: 'photo_crop', name: p.name, crop: c}) ? 'Saved: the display uses it from the next photo' : 'Failed';
     };
+    card.querySelector('.remove').onclick = async () => {
+      if (confirm(`Remove ${p.name} from the photos folder? This deletes the file.`) && await act({do: 'photo_remove', name: p.name})) loadPhotos();
+    };
     card.querySelector('.auto').onclick = async () => {
       if (await act({do: 'photo_crop', name: p.name, crop: null})) loadPhotos();
     };
@@ -453,6 +569,21 @@ async function loadPhotos() {
   addEventListener('resize', () => list.querySelectorAll('img').forEach(i => i.onload && i.onload()), {once: true});
 }
 
+$('#photoAdd').onchange = async e => {  // each picture goes as it is; the server checks it and saves it
+  const files = [...e.target.files], status = $('#photoAddStatus');
+  status.style.display = '';
+  const failed = [];
+  for (const [i, f] of files.entries()) {
+    status.textContent = `Sending ${i + 1} of ${files.length}…`;
+    try {
+      const r = await fetch('/api/photo_upload?name=' + encodeURIComponent(f.name), {method: 'POST', body: f});
+      if (!r.ok) failed.push(`${f.name}: ${(await r.json()).error}`);
+    } catch (err) { failed.push(`${f.name}: not sent`); }
+  }
+  status.textContent = `Added ${files.length - failed.length} of ${files.length}.` + (failed.length ? ' ' + failed.join('; ') : '');
+  e.target.value = '';
+  loadPhotos();
+};
 
 api('/api/state');
 setInterval(() => api('/api/state'), 2000);

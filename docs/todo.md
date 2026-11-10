@@ -11,6 +11,11 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 - **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
+- **Try the new console pieces (to dos 41 to 45):**
+  - Teams: follow a team for a week, and watch it drop off by itself after its final.
+  - Messages, Calendars: `+ Subscribe` with your Google calendar's "Secret address in iCal format", then switch on This week in Settings to see it.
+  - Photos: `Add photos` from your phone.
+  - On the NAS move, the photos folder is now mounted writable, so uploads work there too.
 - **The 2026-11-09 batch is decided.** Every item from 20 to 45 can be built as written, in the order under Next, except the penalty box (35), which is held for last and needs another design round.
 
 ## Next
@@ -84,49 +89,6 @@ _Why here:_ Needs the new card (29), the win screen (39) and the soccer recap (3
       - The final screen says `FINAL PENS` (soccer) or `FINAL SO` (hockey), with the shootout score under the game score.
       - The recap adds a page with the dots.
     - **Testing:** no recording has a shootout. Build a replay from those two real games' final data, revealing one shot at a time, and test it in check.py.
-
-### 5. Console
-
-_Why here:_ Independent of the alert work, so these can go ahead while steps 3 and 4 wait on sign-off. 43 comes after the sample changes in 27, 36, 39 and 40; 45 after the This week switch (26).
-
-41. **Follow more teams, for the season or just this week** (Matt, 2026-11-09).
-    - Today the followed teams are a fixed list in the code (`TEAMS`, `games.py:35`). The Packers are already there beside the Vikings, so two teams in one league works; there's just no way to add one from the console.
-    - **The console** (Teams tab): under each league's teams, a `+ Follow a team` button opens that league's team list (from ESPN). Tap a team, then choose:
-      - **Whole season:** stays until you remove it.
-      - **This week only (Matt, 2026-11-09): just their next game.** It's followed for that one game, then its final screen stays up as long as a Minnesota team's does (`FINAL_HOURS`, 4 hours today, the same setting for both), then it unfollows itself. So if your teams' final time ever changes, these follow it.
-      - Each added team shows with a `SEASON` or `THIS WEEK` badge, the Live/Digest/Off control like the Minnesota teams, and a remove button.
-      - **Alerts (Matt, 2026-11-09): only when the added team is set to Live.** Live: alerts, live slides and the final. Digest: the live score now and then, and the final. Off: nothing. A "this week" team starts as Live. (`Engine.take_alerts` checks the tier for added teams. The Minnesota teams keep their alerts at every tier, as now.)
-    - **Storage:** a new `follows` list in the settings, each with the league, ESPN id, short name, and an end time (none for the season), changed by its own actions (`follow_add`, `follow_remove`), like `set_tier`.
-    - **Running it:** an added team gets everything a listed team does (game feed, team info, team page, the 3-day schedule, live slides, the final). Feeds and slides are set up at start-up, so a follow change saves and then restarts the service (about 5 s, the board shows the last picture meanwhile). Expiry is checked once a minute (the game's end time plus `FINAL_HOURS`) and restarts the same way.
-    - **Fixes this needs:** `game_feeds` maps each league to only one Minnesota team (`games.py:639`). If the Vikings reached the Super Bowl, the Super Bowl feed would pick the same game and show it twice. It becomes a set of every followed team in the league.
-    - The console look (from the chat mock-up, 2026-11-09): each league's card lists its teams, one row each with the Live / Digest / Off control. Added teams carry a `THIS WEEK` badge and an × to remove. Under them, `+ Follow a team` opens a search box over that league's teams; pick one, then `Whole season` or `This week only`.
-42. **The current mix, under the live view** (Matt, 2026-11-09).
-    - A box under the live view on Home, updated with the rest of the page (every 2 s):
-      - **One line saying what's going on:** "Normal rotation: every slide 30 s, a photo every 3 to 6 slides." Or: "2 live games: they share 50% of the slots, the rotation gets the rest." Or: "Wild at the break: its summary showed once; it gives its share back until play resumes."
-      - **A bar split into the shares:** each live game (and live fantasy) as its own coloured piece, then the rotation, with its percentage.
-      - **Up next:** the next 6 slides in order, live turns included, so you can see the spacing.
-      - **Pinned and test-mode overrides** show here too.
-    - **Behind it:** `Engine.state()` gains a `mix` block, read under the engine lock. The scheduler starts remembering which live games had a slide on their last turn (it doesn't keep that today) and works out the next 6 picks without using them up.
-    - The look (from the chat mock-up, 2026-11-09): a card titled "Current mix" with the one-line summary, the split bar, a small table of each share, then "Up next" as a row of small tags coloured to match the bar.
-43. **Alert samples grouped by sport** (Matt, 2026-11-09).
-    - The console's alert list is one long list today. It becomes collapsible groups: Football, Hockey, Soccer, Baseball, Basketball, Fantasy. Each opens to its Play buttons.
-    - `state()` sends each sample's sport with its name (every sample already has one). "Close game late" goes under Football; "Fantasy odds flip" (to do 40) under Fantasy. The per-sport "Win" samples (to do 39) go in their sports.
-44. **Add photos from the console** (Matt, 2026-11-09).
-    - Today the Photos page only edits crops; there's no upload.
-    - Change:
-      - An `Add photos` button at the top of the Photos page. It takes one or more pictures; on a phone it offers the camera roll.
-      - Each is sent as it is to a new `/api/photo_upload`. The server cleans the name, checks it's a picture Pillow can open (up to 25 MB), saves it in the photos folder and rescans. The new photo appears in the list with its automatic crop, ready to adjust.
-      - A `Remove` button on each photo, too, so mistakes can go.
-    - **iPhone photos:** they're HEIC, which Pillow can't read without one more package (`pillow-heif`). Add it, so HEIC works. Today the folder accepts `.heic` but nothing can actually open one.
-    - **NAS:** the compose file mounts the photos folder read-only. Make it writable, or uploads will fail there.
-45. **Subscribe to calendars, like on the iPhone** (Matt, 2026-11-09: a Google calendar of events).
-    - Today the board reads only iCloud calendars (CalDAV, with the iCloud app password; never tried against the real account).
-    - Change: on the Messages tab's Calendars box, `+ Subscribe`, a name and a link. It takes any calendar link (`webcal://` or `https://...ics`).
-      - For the Google calendar: in Google Calendar on the web, the calendar's Settings, "Secret address in iCal format". The link is kept in `data/household.json`, never in git.
-      - Each subscribed calendar gets the same on/off switch as the iCloud ones, and a remove button.
-      - Its events show on the This week slide (to do 26), next 7 days.
-    - **Repeating events:** a raw calendar file lists a weekly event once with its repeat rule. Use the `recurring-ical-events` package to expand them (and handle time zones), rather than writing that by hand.
-    - Checked every 30 minutes.
 
 ### 6. Last
 

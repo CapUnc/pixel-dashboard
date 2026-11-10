@@ -22,4 +22,4 @@ services:
     volumes:
       - ./data:/app/data                    # settings, recordings, logs, caches (back this up)
       - ./assets/approved:/app/assets/approved  # approved art (back this up)
-      - /volume1/photo/PixelDisplay:/pictures:ro  # the photos folder; change to yours
+      - /volume1/photo/PixelDisplay:/pictures  # the photos folder; change to yours (writable: the console adds photos)

@@ -20,9 +20,9 @@ from zoneinfo import ZoneInfo
 import requests
 
 from . import alerts, anim, extras, gif, fantasy, household, recorder, slides, spotify
-from .games import SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed
+from .games import GAME_HOURS, LEAGUE_SHORT, SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed, league_teams, next_game
 from .font import text_width
-from .slides import DEFAULT_TIER, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
+from .slides import DEFAULT_TIER, FINAL_HOURS, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo('America/Chicago')
@@ -35,6 +35,7 @@ DEFAULTS = {
     'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'spotify': True, 'agenda': False,  # features
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
+    'follows': [],  # teams added from the console (to do 41): {key, league, id, abbr, name, short, until, game}
 }
 RANGES = {'big_beat': (10, 100), 'seconds_per_slide': (30, 120), 'live_share': (50, 95), 'brightness': (0, 100)}
 TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
@@ -52,7 +53,7 @@ class Settings(dict):
         """Apply untrusted changes from the console: known keys, right types, in range."""
         clean = {}
         for k, v in changes.items():
-            if k not in DEFAULTS or k in ('fantasy', 'tiers') or type(v) is not type(DEFAULTS[k]):
+            if k not in DEFAULTS or k in ('fantasy', 'tiers', 'follows') or type(v) is not type(DEFAULTS[k]):
                 raise ValueError(f'bad setting {k}')
             if k in RANGES:
                 v = max(RANGES[k][0], min(RANGES[k][1], v))
@@ -69,6 +70,20 @@ class Settings(dict):
     def _save(self):
         self.path.parent.mkdir(exist_ok=True)
         self.path.write_text(json.dumps(self, indent=2))
+
+
+def follow_expired(f, games, now):
+    """A "this week only" team is done once its game's final has been up as long as a Minnesota team's
+    (FINAL_HOURS after it ended). Until the game is seen over, the end time worked out when it was added counts.
+    games: every game feed's current data. now: seconds since 1970."""
+    if not f.get('until'):
+        return False  # the whole season
+    game = next((g for g in games if g and g.get('id') == f.get('game')), None)
+    if game and game.get('state') == 'in':
+        return False  # running long
+    if game and game.get('over') and game.get('ended_at'):
+        return now > game['ended_at'] + FINAL_HOURS * 3600
+    return now > f['until']
 
 
 def in_quiet_hours(now, settings):
@@ -91,6 +106,14 @@ def together(name):
     return (m.group(1) or 'fantasy' + m.group(2)) if m else name
 
 
+def live_label(key):
+    """A live game's name for the console: Vikings, NFL final, Fantasy league 1."""
+    return slides.DEFAULT_NAME.get(key) or {'hoops': 'Fantasy basketball', 'severe': 'Severe weather',
+                                            'radar': 'Radar'}.get(key) or \
+        re.sub(r'^fantasy(\d)_live$', lambda m: f'Fantasy league {int(m[1]) + 1}',
+               re.sub(r'^champ_(\w+)$', lambda m: m[1].upper() + ' final', key))
+
+
 class Scheduler:
     def __init__(self, slides=SLIDES, live=LIVE):
         self.slides = slides
@@ -105,7 +128,9 @@ class Scheduler:
         for n in self.live:  # one game's slides (scoreboard, pitch tracker, line score, stats, final) share its turn
             key = 'hoops' if n.startswith('hoops') else re.sub(r'_(final_live|pitches|linescore|break)$', '', n)
             games.setdefault(key, []).append(n)  # fantasy basketball's live slides share one turn too
-        self.live_games = list(games.values())
+        self.live_games, self.live_keys = list(games.values()), list(games)
+        self.live_had = {}  # live game -> whether it had a slide on its last turn (for the console's current mix)
+        self.has = {}  # slide -> whether it had something when last drawn (for working out what's next)
         self.live_g, self.live_in, self.live_slot, self.live_name = -1, {}, None, None
         self.breaks_seen = set()  # (break slide, break start): each break's summary gets one slot, then the rotation
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()
@@ -153,6 +178,7 @@ class Scheduler:
         except Exception:
             log.exception('slide %s failed', name)
             return None
+        self.has[name] = img is not None
         if img is None:
             return None
         bottom = MARGIN * 2 + img.height - 1  # stale frame wraps the slide's own area
@@ -186,10 +212,56 @@ class Scheduler:
                 img = self.render(names[i], ctx)
                 if img:
                     self.live_g, self.live_in[g], self.live_name = g, i, names[i]
+                    self.live_had[g] = True
                     if seen:
                         self.breaks_seen.add(seen)
                     return names[i], img
+            self.live_had[g] = False
         return None
+
+    def mix(self, settings, n=6):
+        """What the rotation is doing, for the console (to do 42): each live game's share of the slots and the next
+        n picks, worked out on copies so nothing is used up. A slide counts as having something if it did when last
+        drawn (or was never tried). ponytail: after a photo the next gap is taken as 4, and the order after a full
+        pass as the same again (both are random); good enough for a look ahead."""
+        share = settings['live_share'] / 100
+        k = round(share / (1 - share))
+        active = [g for g in range(len(self.live_games)) if self.live_had.get(g)]
+        live = 100 * k / (k + 1) if active else 0
+        seen = {b for b, _ in self.breaks_seen}
+        slot, i, photo_in, photo_turn = self.slot, self.i, self.photo_in, self.photo_turn
+        live_g, live_in, names, out = self.live_g, dict(self.live_in), self.names, []
+        while names and len(out) < n:
+            slot += 1  # as skip()
+            if not photo_turn and 'photo' in self.slides and (photo_in := photo_in - 1) <= 0:
+                photo_in, photo_turn = sum(PHOTO_GAP) // 2, True
+            else:
+                photo_turn, i = False, (i + 1) % len(names)
+            if active and slot % (k + 1) != k:  # as _live_turn()
+                g = next(g for j in range(1, len(self.live_games) + 1)
+                         if (g := (live_g + j) % len(self.live_games)) in active)
+                game = self.live_games[g]
+                start = live_in.get(g, -1) + 1
+                m = next((m for m in range(len(game)) if self.has.get(game[(start + m) % len(game)])
+                          and game[(start + m) % len(game)] not in seen), 0)
+                live_g, live_in[g] = g, (start + m) % len(game)
+                out.append({'name': game[live_in[g]], 'game': self.live_keys[g]})
+                continue
+            if photo_turn:
+                if self.has.get('photo', True):
+                    out.append({'name': 'photo', 'game': None})
+                    continue
+                photo_turn, i = False, (i + 1) % len(names)
+            for _ in names:
+                if self.has.get(names[i], True):
+                    break
+                i = (i + 1) % len(names)
+            out.append({'name': names[i], 'game': None})
+        return {'games': [{'key': self.live_keys[g], 'label': live_label(self.live_keys[g]), 'share': live / len(active)}
+                          for g in active],
+                'rotation': 100 - live, 'next': out,
+                'seconds': settings['seconds_per_slide'], 'photo_gap': PHOTO_GAP,
+                'pinned': self.pinned, 'forced': self.forced}
 
     def _break_key(self, name, ctx):
         if not name.endswith('_break'):
@@ -497,6 +569,7 @@ class Engine:
                 self.slide, img = self.scheduler.frame(ctx)
                 img = img or blank()
             self.take_alerts()
+            self.expire_follows()
             self.fantasy_flips()
             self.severe_overlay()
             img = self.play_alert(img)
@@ -509,6 +582,23 @@ class Engine:
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.view
+
+    def expire_follows(self):
+        """Once a minute: unfollow a "this week only" team whose game is done, and restart to drop its feeds."""
+        if time.monotonic() - getattr(self, '_follows_checked', -60) < 60:
+            return
+        self._follows_checked = time.monotonic()
+        games = [f.data for f in self.feeds.values() if isinstance(f, GameFeed)]
+        done = [f for f in self.settings['follows'] if follow_expired(f, games, time.time())]
+        if done:
+            log.info('this week only, done: %s', ', '.join(f['name'] for f in done))
+            self.unfollow({f['key'] for f in done})
+
+    def unfollow(self, keys):
+        self.settings['follows'] = [f for f in self.settings['follows'] if f['key'] not in keys]
+        self.settings['tiers'] = {k: v for k, v in self.settings['tiers'].items() if k not in keys}
+        self.settings._save()
+        threading.Timer(0.5, restart_process).start()  # feeds and slides are set up at start-up
 
     def severe_active(self):
         return [a for a in self.feeds['nws_alerts'].data or [] if household.is_major(a) and a['id'] not in self.muted] \
@@ -579,11 +669,14 @@ class Engine:
         2 Matt's fantasy players and Minnesota games (animations); everything else (his opponent's players
         included) is dropped, now there's no ticker."""
         now = time.time()
-        for f in self.feeds.values():
+        for key, f in self.feeds.items():
             if not getattr(f, 'alerts', None):  # the game feeds, and the fantasy feed of other NFL games
                 continue
             found, f.alerts = f.alerts, []
+            added = next((t for t in TEAMS if t.key == key and t.added), None)
             for a in found:
+                if added and self.settings['tiers'].get(key, 'live') != 'live':
+                    a['mn'] = False  # an added team's alerts only while it's set to Live (Matt's fantasy plays still count)
                 a['fantasy'] = self.fantasy_tag(a)
                 if a.get('fantasy_only') and (a['fantasy'] != 'mine' or a['kind'] == 'extra_point'):
                     continue  # from a game watched only for Matt's fantasy players (the kick after his TD isn't his)
@@ -626,7 +719,13 @@ class Engine:
 
     def state(self):
         s = self.scheduler
+        with self.lock:
+            mix = s.mix(self.settings)
+            game = lambda b: (self.feeds[b[:-6]].data or {}) if b[:-6] in self.feeds else {}
+            mix['breaks'] = [live_label(b[:-6]) for b, since in s.breaks_seen  # games in a break whose summary showed
+                             if game(b).get('break') and game(b).get('break_since') == since]
         return {
+            'mix': mix,
             'slide': self.slide, 'pinned': s.pinned, 'forced': s.forced, 'quiet': self.quiet,
             'slides': list(s.slides), 'settings': dict(self.settings),
             'now': self.now().isoformat(timespec='seconds'),
@@ -635,11 +734,15 @@ class Engine:
             'spotify': {'configured': spotify.configured(), 'connected': spotify.connected()},
             'fantasy': self.fantasy_state(),
             'hoops': [{'id': lg['id'], 'name': lg['name']} for lg in (self.feeds['hoops'].data or {}).get('leagues', [])],
-            'teams': [{'key': t.key, 'name': t.name, 'sport': t.sport,
+            'leagues': [{'league': l, 'name': {'ncf': 'College football'}.get(k, k.upper())}
+                        for l, k in LEAGUE_SHORT.items() if any(t.league == l for t in TEAMS)],
+            'teams': [{'key': t.key, 'name': t.name, 'sport': t.sport, 'league': t.league, 'added': t.added,
+                       'week': next((bool(f.get('until')) for f in self.settings['follows'] if f['key'] == t.key), False),
                        'tier': self.settings['tiers'].get(t.key, t.tier),
                        'in_season': (self.feeds[t.key].data or {}).get('in_season', True)} for t in TEAMS],
             'replay': self._replay and {'file': self._replay[1], 'speed': self._replay[2]},
-            'alert_samples': list(alerts.SAMPLES), 'queued_alerts': len(self.queue),
+            'alert_samples': [{'name': n, 'sport': 'fantasy' if a['kind'] == 'fantasy_flip' else a['sport']}
+                              for n, a in alerts.SAMPLES.items()], 'queued_alerts': len(self.queue),
             'severe': [dict(a, muted=a['id'] in self.muted, major=household.is_major(a))
                        for a in (self.feeds['nws_alerts'].data or [])]
             if 'nws_alerts' in self.feeds else [],
@@ -649,6 +752,10 @@ class Engine:
                           'calendars': [{'name': n, 'on': bool(self.store['calendars'].get(n))} for n in
                                         ((self.feeds['calendar'].data or {}).get('calendars') or [])]
                           if 'calendar' in self.feeds else [],
+                          'subscriptions': [{'id': c['id'], 'name': c['name'], 'on': c['on'],  # never the link
+                                             'error': ((self.feeds['subscribed'].data or {}).get('errors') or {}).get(c['id'])
+                                             if 'subscribed' in self.feeds else None}
+                                            for c in self.store['subscriptions']],
                           'calendar_configured': bool((self.feeds['calendar'].data or {}).get('configured'))
                           if 'calendar' in self.feeds else False},
             'snooze_until': self.snooze_until.isoformat(timespec='minutes') if self.snooze_until and
@@ -663,6 +770,31 @@ class Engine:
         do, s = body.get('do'), self.scheduler
         if do == 'restart':  # the console's Restart: answer first, then start over
             threading.Timer(0.5, restart_process).start()
+            return
+        if do == 'follow_add':  # network first, outside the lock
+            league = body.get('league')
+            team = next((t for t in league_teams(league) if t['id'] == str(body.get('id'))), None)
+            if not team:
+                raise ValueError('pick a team')
+            key = f"{LEAGUE_SHORT[league]}_{re.sub(r'[^a-z0-9]', '', team['abbr'].lower())}"
+            if key in DEFAULT_TIER or any(t.league == league and t.espn_id == team['id'] for t in TEAMS):
+                raise ValueError(f"{team['name']} are already followed")
+            f = {'key': key, 'league': league, 'id': team['id'], 'abbr': team['abbr'], 'name': team['name'],
+                 'short': team['name'].upper() if len(team['name']) <= 8 else team['abbr'], 'until': None}
+            if body.get('length') == 'week':  # just the next game: the end time until the game itself says
+                f['game'], start = next_game(league, team['id'])
+                f['until'] = start + (GAME_HOURS.get(league.split('/')[0], 3) + FINAL_HOURS) * 3600
+            with self.lock:
+                self.settings['follows'] = self.settings['follows'] + [f]
+                self.settings['tiers'] = {**self.settings['tiers'], key: 'live'}  # an added team starts as Live
+                self.settings._save()
+            threading.Timer(0.5, restart_process).start()
+            return
+        if do == 'follow_remove':
+            with self.lock:
+                if not any(f['key'] == body.get('team') for f in self.settings['follows']):
+                    raise ValueError('only added teams can be removed')
+                self.unfollow({body['team']})
             return
         if do == 'find_leagues':  # network first, outside the lock, so the display keeps ticking
             username = str(body.get('username', '')).strip()
@@ -773,10 +905,30 @@ class Engine:
                 extras.save_crop(str(body.get('name')), body.get('crop'))
                 if 'photos' in self.feeds:
                     self.feeds['photos'].refresh()
+            elif do == 'photo_remove':
+                extras.remove_photo(str(body.get('name')))
+                if 'photos' in self.feeds:
+                    self.feeds['photos'].refresh()
             elif do == 'calendar_toggle':
                 self.store['calendars'][str(body.get('name'))] = bool(body.get('on'))
                 self.store.save()
                 self.feeds['calendar'].refresh()
+            elif do == 'cal_subscribe':
+                name = str(body.get('name', '')).strip()[:40]
+                if not name:
+                    raise ValueError('give the calendar a name')
+                self.store['subscriptions'].append({'id': f'{time.time():.0f}', 'name': name, 'on': True,
+                                                    'url': household.subscription_url(body.get('url'))})
+                self.store.save()
+                self.feeds['subscribed'].refresh()
+            elif do in ('cal_unsubscribe', 'cal_sub_toggle'):
+                subs = self.store['subscriptions']
+                if do == 'cal_unsubscribe':
+                    self.store['subscriptions'] = [c for c in subs if c['id'] != body.get('id')]
+                else:
+                    next(c for c in subs if c['id'] == body.get('id'))['on'] = bool(body.get('on'))
+                self.store.save()
+                self.feeds['subscribed'].refresh()
             elif do == 'play_alert':
                 if body.get('name') not in alerts.SAMPLES:
                     raise ValueError('no such alert')

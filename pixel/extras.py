@@ -10,6 +10,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
+from pillow_heif import register_heif_opener
+
+register_heif_opener()  # iPhone photos are HEIC
 
 from .feeds import Feed
 
@@ -81,8 +84,48 @@ def save_crop(name, crop):
     CROPS.write_text(json.dumps(crops, indent=1))
 
 
+PHOTO_TYPES = ('.jpg', '.jpeg', '.png', '.heic', '.webp')
+UPLOAD_MAX = 25 * 1024 * 1024
+
+
 def photo_names():
-    return sorted(p.name for p in PHOTOS.glob('*') if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.heic', '.webp'))
+    return sorted(p.name for p in PHOTOS.glob('*') if p.suffix.lower() in PHOTO_TYPES)
+
+
+def clean_photo_name(name):
+    """A safe file name for an upload: no folders, only plain characters, a picture's extension."""
+    stem, ext = os.path.splitext(os.path.basename(str(name).replace('\\', '/')))
+    stem = re.sub(r'[^A-Za-z0-9_-]+', '-', stem).strip('-')[:60] or 'photo'
+    if ext.lower() not in PHOTO_TYPES:
+        raise ValueError('send a JPEG, PNG, HEIC or WebP picture')
+    return stem + ext.lower()
+
+
+def save_upload(name, data):
+    """A photo sent from the console, saved as it is (never over another one). Returns the name it got."""
+    import io
+    if not data or len(data) > UPLOAD_MAX:
+        raise ValueError('photos can be up to 25 MB')
+    name = clean_photo_name(name)
+    try:
+        Image.open(io.BytesIO(data)).verify()
+    except Exception:
+        raise ValueError(f'{name} is not a picture that can be opened')
+    stem, ext = os.path.splitext(name)
+    n = 1
+    while (PHOTOS / name).exists():
+        n += 1
+        name = f'{stem}-{n}{ext}'
+    PHOTOS.mkdir(parents=True, exist_ok=True)
+    (PHOTOS / name).write_bytes(data)
+    return name
+
+
+def remove_photo(name):
+    if name not in photo_names():
+        raise ValueError('no such photo')
+    (PHOTOS / name).unlink()
+    save_crop(name, None) if name in load_crops() else None
 
 
 def open_photo(name):

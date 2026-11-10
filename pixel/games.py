@@ -1,5 +1,6 @@
 """Followed teams, live games and championships from ESPN (power plays from the NHL, pitches from MLB).
 Every poll of a live game is recorded for test-mode replay."""
+import json
 import logging
 import re
 import time
@@ -7,6 +8,7 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import requests
 
@@ -30,6 +32,7 @@ class Team:
     espn_id: str = ''
     query: str = ''  # scoreboard parameters; several separated by | are tried in order
     short: str = ''  # name on the team page, short enough not to scroll
+    added: bool = False  # followed from the console (to do 41): alerts only while set to Live
 
 
 TEAMS = [
@@ -77,6 +80,51 @@ for _t in TEAMS:
             (f'{_t.key}title', _t.league, 'football',
              lambda t=_t: FCS_TITLE if college_division(t.espn_id)[1] else r'College Football Playoff National Championship',
              'groups=80|groups=81')]
+
+# ---------- Teams followed from the console (to do 41) ----------
+
+SETTINGS = Path(__file__).resolve().parent.parent / 'data' / 'settings.json'
+LEAGUE_SHORT = {'football/nfl': 'nfl', 'baseball/mlb': 'mlb', 'basketball/nba': 'nba', 'soccer/usa.1': 'mls',
+                'basketball/wnba': 'wnba', 'hockey/nhl': 'nhl', 'football/college-football': 'ncf'}
+
+
+def follow_team(f):
+    """A followed team from the settings ({key, league, id, abbr, name, short, until}) as a Team."""
+    return Team(f['key'], f['name'], f['league'], f['abbr'], f['league'].split('/')[0], 'live', f['id'],
+                'groups=80|groups=81' if 'college' in f['league'] else '', f['short'], added=True)
+
+
+def load_follows(path=SETTINGS):
+    """Read at start-up: following or unfollowing a team saves and restarts the service."""
+    try:
+        follows = json.loads(path.read_text()).get('follows') or []
+    except (OSError, ValueError):
+        return []
+    have = {(t.league, t.espn_id) for t in TEAMS}
+    return [follow_team(f) for f in follows if f.get('league') in LEAGUE_SHORT and (f['league'], f['id']) not in have]
+
+
+@lru_cache
+def league_teams(league):
+    """Every team in a league, for the console's Follow a team list. ponytail: cached until restart."""
+    if league not in LEAGUE_SHORT:
+        raise ValueError('no such league')
+    teams = _get(f'{ESPN}/{league}/teams?limit=1000')['sports'][0]['leagues'][0]['teams']
+    return sorted(({'id': t['team']['id'], 'abbr': t['team']['abbreviation'],
+                    'name': t['team'].get('shortDisplayName') or t['team']['displayName'],
+                    'full': t['team']['displayName']} for t in teams), key=lambda t: t['full'])
+
+
+def next_game(league, espn_id):
+    """(game id, start) of a team's next game, or the one on now."""
+    events = _get(f'{ESPN}/{league}/teams/{espn_id}/schedule').get('events', [])
+    todo = sorted((e for e in events if not e['competitions'][0]['status']['type']['completed']), key=lambda e: e['date'])
+    if not todo:
+        raise ValueError('that team has no game coming up')
+    return todo[0]['id'], datetime.fromisoformat(todo[0]['date'].replace('Z', '+00:00')).timestamp()
+
+
+TEAMS += load_follows()  # after the championships: an added college team doesn't add its conference's title game
 
 REGULATION = {'football': 4, 'basketball': 4, 'hockey': 3, 'soccer': 2, 'baseball': 9}
 LEAGUES = {'l:28': 'nfl', 'l:46': 'nba', 'l:59': 'wnba', 'l:90': 'nhl', 'l:10': 'mlb', 'l:23': 'ncf', 'l:770': 'mls'}
@@ -619,11 +667,11 @@ class FantasyGames(Feed):
 
 def championship_pick(pattern, exclude):
     """Today's championship game in a league, unless a followed team plays in it (its own feed covers it).
-    pattern: a regex, or a function returning one."""
+    pattern: a regex, or a function returning one. exclude: every followed team's abbreviation in the league."""
     def pick(e):
         rx = re.compile(pattern() if callable(pattern) else pattern)  # college patterns are looked up from ESPN
         return (any(rx.search(n.get('headline', '')) for n in e['competitions'][0].get('notes') or [])
-                and exclude not in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors']))
+                and not set(exclude) & {c['team']['abbreviation'] for c in e['competitions'][0]['competitors']})
     return pick
 
 
@@ -637,11 +685,13 @@ def _plays_first(team):
 def game_feeds():
     feeds = {t.key: GameFeed(f'{t.name} (ESPN)', t.league, t.sport, ours=t.abbr, pick=_plays_first(t), query=t.query)
              for t in TEAMS}
-    ours = {t.league: t.abbr for t in TEAMS}
+    ours = {}  # every followed team in each league: the Vikings and the Packers both keep the Super Bowl feed off their game
+    for t in TEAMS:
+        ours.setdefault(t.league, set()).add(t.abbr)
     for key, league, sport, pattern, query in CHAMPIONSHIPS:
         label = re.sub(r'(CONF|TITLE)$', lambda m: ' conference' if m[1] == 'CONF' else ' title', key.upper())
         feeds[f'champ_{key}'] = GameFeed(f'{label} final (ESPN)', league, sport,
-                                         pick=championship_pick(pattern, ours.get(league)), query=query)
+                                         pick=championship_pick(pattern, ours.get(league, ())), query=query)
     return feeds
 
 

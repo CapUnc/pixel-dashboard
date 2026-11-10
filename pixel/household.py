@@ -26,7 +26,8 @@ DATA = Path(__file__).resolve().parent.parent / 'data'
 class Store(dict):
     """data/household.json: messages, countdowns, grocery list, calendar switches, trash delay."""
     DEFAULTS = {'messages': [], 'countdowns': [], 'grocery': {'items': [], 'updated': None},
-                'calendars': {}, 'trash_delayed': None}
+                'calendars': {}, 'trash_delayed': None,
+                'subscriptions': []}  # calendar links: {id, name, url, on}; the url is a secret, kept here only
 
     def __init__(self, path=DATA / 'household.json'):
         self.path, self.lock = path, threading.Lock()
@@ -331,6 +332,53 @@ def fetch_calendar(store):
     return {'calendars': [n for n, _ in cals], 'events': sorted(events, key=lambda e: e['start']), 'configured': True}
 
 
+# ---------- Subscribed calendars (any .ics link, like a Google calendar's secret address) ----------
+
+def ics_between(text, start, end):
+    """Events in an .ics file from start to end, repeating ones expanded (recurring-ical-events handles the repeat
+    rules and time zones). All-day events start at midnight Central."""
+    import icalendar
+    import recurring_ical_events
+    out = []
+    for ev in recurring_ical_events.of(icalendar.Calendar.from_ical(text)).between(start, end):
+        d = ev.get('DTSTART').dt
+        all_day = not isinstance(d, datetime)
+        d = datetime(d.year, d.month, d.day, tzinfo=CENTRAL) if all_day else \
+            d.astimezone(CENTRAL) if d.tzinfo else d.replace(tzinfo=CENTRAL)
+        out.append({'title': str(ev.get('SUMMARY') or 'EVENT'), 'start': d.isoformat(), 'all_day': all_day})
+    return out
+
+
+def subscription_url(url):
+    """webcal:// is just https:// for calendars. Anything else is refused."""
+    url = str(url or '').strip()
+    url = 'https://' + url[len('webcal://'):] if url.lower().startswith('webcal://') else url
+    if not re.match(r'https://[^\s/]+\.[^\s]+$', url):
+        raise ValueError('paste a calendar link (webcal:// or https://...ics)')
+    return url
+
+
+def fetch_subscriptions(store):
+    """The next 7 days from every subscribed calendar that's switched on. One that fails is skipped, the rest
+    still show; its error is kept for the console."""
+    now = datetime.now(CENTRAL)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    events, errors = [], {}
+    for sub in list(store['subscriptions']):
+        if not sub.get('on'):
+            continue
+        try:
+            r = requests.get(sub['url'], timeout=30)
+            r.raise_for_status()
+            events += [dict(e, calendar=sub['name']) for e in ics_between(r.content, start, start + timedelta(days=8))]
+        except Exception as e:
+            log.warning('calendar %s failed: %s', sub['name'], e)
+            errors[sub['id']] = str(e)[:120]
+    if errors and len(errors) == sum(1 for s in store['subscriptions'] if s.get('on')):
+        raise RuntimeError('; '.join(errors.values()))  # all of them failed: the feed shows as not updating
+    return {'events': sorted(events, key=lambda e: e['start']), 'errors': errors}
+
+
 def feeds(store):
     alerts_feed = Feed('NWS alerts', fetch_nws_alerts, 120, stale_after=900)
 
@@ -338,7 +386,8 @@ def feeds(store):
         return fetch_radar() if any(wants_radar(a) for a in alerts_feed.data or []) else None
     return {'nws_alerts': alerts_feed,
             'radar': Feed('Radar (NOAA)', radar, lambda d: 300 if d else 120, stale_after=1800),
-            'calendar': Feed('iCloud calendars', lambda: fetch_calendar(store), 900, stale_after=7200)}
+            'calendar': Feed('iCloud calendars', lambda: fetch_calendar(store), 900, stale_after=7200),
+            'subscribed': Feed('Subscribed calendars', lambda: fetch_subscriptions(store), 1800, stale_after=4 * 3600)}
 
 
 # ---------- Test mode ----------

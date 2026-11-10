@@ -162,6 +162,6 @@ Matt approves every alert at https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY (
 
 ## Data and deploy
 
-- **`data/`** (git-ignored): `settings.json` (console settings), `household.json` (Matt's messages, countdowns, groceries, trash delays), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
+- **`data/`** (git-ignored): `settings.json` (console settings, and `follows`: teams added from the console, appended to `games.TEAMS` at start-up), `household.json` (Matt's messages, countdowns, groceries, trash delays, calendar links), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
 - **`exports/`** (git-ignored): GIFs, mock-ups and sheets for Matt to look at.
 - **The NAS move is pending:** `Dockerfile` and `compose.yaml` are ready (host networking, so the Pixoo can fetch GIFs); `docs/nas-setup.md` has the steps. Until then the Mac runs it.

@@ -1803,14 +1803,14 @@ EARLY = 0.3  # seconds: frames are timed this far ahead to cover the trip to the
 
 
 def agenda(ctx):
-    """This week, one row each: iCloud calendar events, trash day, countdowns. Has its own switch, off for now."""
+    """This week, one row each: iCloud and subscribed calendar events, trash day, countdowns. Has its own switch, off for now."""
     if not _on(ctx, 'agenda'):
         return None
     store = _store(ctx)
     today = ctx.now.date()
     rows = []
-    cal = ctx.feeds['calendar'].data if 'calendar' in ctx.feeds else None
-    for e in (cal or {}).get('events', []):
+    events = [e for f in ('calendar', 'subscribed') if f in ctx.feeds for e in (ctx.feeds[f].data or {}).get('events', [])]
+    for e in events:
         when = datetime.fromisoformat(e['start'])
         if today <= when.date() < today + timedelta(days=7):
             rows.append((when.date(), '' if e['all_day'] else clock_short(when).replace('NOON', '12PM').replace('M', ''),
@@ -1969,7 +1969,7 @@ SLIDES = {
     'message': (message(0), ()),
     'countdown': (countdown, ()),
     'holiday': (holiday, ()),
-    'agenda': (agenda, ('calendar',)),
+    'agenda': (agenda, ('calendar', 'subscribed')),
     'photo': (photo, ('photos',)),
     'spotify': (now_playing, ('spotify',)),
     'stocks': (stocks(False), ('stocks',)),

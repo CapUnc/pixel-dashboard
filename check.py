@@ -812,3 +812,96 @@ if _rec.exists():
     assert {('own_goal', 'A.GUNN'), ('goal_soccer', 'T.CHANCALAY'), ('goal_soccer', 'N.TRIANTIS'),
             ('yellow_card', 'P.JUDD')} <= _got, _got
     assert all(anim.recipe(a) for a in _feed.alerts if a['kind'] in ('yellow_card', 'red_card'))
+
+# Follow more teams (to do 41): added teams load from the settings, the championship feed skips every followed
+# team's game, and a "this week only" team drops off FINAL_HOURS after its game ends
+import json as _json
+import tempfile as _tf
+from pixel import games as _G
+from pixel.engine import follow_expired
+_f = {'key': 'nfl_chi', 'league': 'football/nfl', 'id': '3', 'abbr': 'CHI', 'name': 'Bears', 'short': 'BEARS', 'until': None}
+_t = _G.follow_team(_f)
+assert (_t.key, _t.sport, _t.espn_id, _t.added, _t.tier) == ('nfl_chi', 'football', '3', True, 'live')
+assert _G.follow_team(dict(_f, league='football/college-football')).query == 'groups=80|groups=81'
+with _tf.TemporaryDirectory() as _d:
+    _p = Path(_d) / 's.json'
+    _p.write_text(_json.dumps({'follows': [_f, dict(_f, key='nfl_min2', id='16'), dict(_f, league='curling/x')]}))
+    assert [t.key for t in _G.load_follows(_p)] == ['nfl_chi']  # the Vikings already followed, unknown league dropped
+    assert _G.load_follows(Path(_d) / 'missing.json') == []
+_ev = lambda *abbrs, note='Super Bowl LXI': {'competitions': [{'notes': [{'headline': note}],
+                                                               'competitors': [{'team': {'abbreviation': a}} for a in abbrs]}]}
+_pick = _G.championship_pick('Super Bowl', {'MIN', 'GB'})
+assert _pick(_ev('KC', 'BUF')) and not _pick(_ev('MIN', 'KC')) and not _pick(_ev('KC', 'GB'))
+_wk = dict(_f, game='g1', until=1000)
+assert not follow_expired(_f, [], 10 ** 12)  # the whole season never expires
+assert not follow_expired(_wk, [], 999) and follow_expired(_wk, [], 1001)
+assert not follow_expired(_wk, [{'id': 'g1', 'state': 'in'}], 10 ** 9)  # running long
+_over = {'id': 'g1', 'state': 'post', 'over': True, 'ended_at': 5000}
+assert not follow_expired(_wk, [_over], 5000 + 4 * 3600 - 1) and follow_expired(_wk, [_over], 5000 + 4 * 3600 + 1)
+
+# The current mix (to do 42): the look ahead follows the live share and uses nothing up
+_on = lambda c: new()
+_sched = Scheduler({'a': (_on, ()), 'b': (_on, ()), 'c': (_on, ()), 'g': (_on, ()), 'g_final_live': (lambda c: None, ())},
+                   live={'g', 'g_final_live'})
+_cfg = {'live_share': 80, 'seconds_per_slide': 30}
+_m = _sched.mix(_cfg)
+assert _m['games'] == [] and _m['rotation'] == 100 and len(_m['next']) == 6 and not any(n['game'] for n in _m['next'])
+_ctx = SimpleNamespace(settings=_cfg, feeds={}, now=None)
+_sched.frame(_ctx)  # the game had a slide on its turn
+_before = (_sched.slot, _sched.i, dict(_sched.live_in))
+_m = _sched.mix(_cfg)
+assert _m['games'][0]['key'] == 'g' and round(_m['games'][0]['share']) == 80 and round(_m['rotation']) == 20
+assert [n['game'] for n in _m['next']].count('g') >= 4 and all(n['name'] != 'g_final_live' for n in _m['next'])
+assert (_sched.slot, _sched.i, dict(_sched.live_in)) == _before
+
+# Alert samples grouped by sport (to do 43): every sample lands in one of the console's groups
+from pixel.alerts import SAMPLES as _S
+assert all(('fantasy' if a['kind'] == 'fantasy_flip' else a['sport']) in
+           ('football', 'hockey', 'soccer', 'baseball', 'basketball', 'fantasy') for a in _S.values())
+
+# Add photos (to do 44): names cleaned, only real pictures saved, never over another; HEIC opens
+import io as _io
+from pixel import extras as _X
+assert _X.clean_photo_name('../../etc/My Photo!.JPG') == 'My-Photo.jpg' and _X.clean_photo_name('IMG_1.HEIC') == 'IMG_1.heic'
+for _bad in ('notes.txt', 'noext'):
+    try:
+        _X.clean_photo_name(_bad)
+        raise AssertionError(_bad)
+    except ValueError:
+        pass
+_keep = _X.PHOTOS
+with _tf.TemporaryDirectory() as _d:
+    _X.PHOTOS = Path(_d)
+    try:
+        _buf = _io.BytesIO()
+        Image.new('RGB', (8, 8), (200, 10, 10)).save(_buf, 'PNG')
+        assert _X.save_upload('a.png', _buf.getvalue()) == 'a.png' and _X.save_upload('a.png', _buf.getvalue()) == 'a-2.png'
+        try:
+            _X.save_upload('b.jpg', b'not a picture')
+            raise AssertionError('saved junk')
+        except ValueError:
+            pass
+        _X.remove_photo('a-2.png')
+        assert _X.photo_names() == ['a.png']
+        _buf = _io.BytesIO()
+        Image.new('RGB', (8, 8)).save(_buf, 'HEIF')  # pillow-heif reads and writes HEIC
+        assert _X.save_upload('c.heic', _buf.getvalue()) == 'c.heic' and _X.open_photo('c.heic').size == (8, 8)
+    finally:
+        _X.PHOTOS = _keep
+
+# Subscribed calendars (to do 45): webcal links, and repeating events expanded in Central time
+from pixel import household as _H
+assert _H.subscription_url(' webcal://calendar.google.com/x/basic.ics') == 'https://calendar.google.com/x/basic.ics'
+for _bad in ('http://x.com/a.ics', 'file:///etc/passwd', 'calendar'):
+    try:
+        _H.subscription_url(_bad)
+        raise AssertionError(_bad)
+    except ValueError:
+        pass
+_ics = b"""BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Soccer practice\r\nDTSTART:20261102T230000Z\r
+DTEND:20261103T000000Z\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nSUMMARY:Day off\r
+DTSTART;VALUE=DATE:20261111\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"""
+_got = _H.ics_between(_ics, datetime(2026, 11, 9, tzinfo=TZ), datetime(2026, 11, 17, tzinfo=TZ))
+assert [(e['title'], e['start'], e['all_day']) for e in sorted(_got, key=lambda e: e['start'])] == [
+    ('Soccer practice', '2026-11-09T17:00:00-06:00', False), ('Day off', '2026-11-11T00:00:00-06:00', True),
+    ('Soccer practice', '2026-11-16T17:00:00-06:00', False)], _got
