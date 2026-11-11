@@ -20,6 +20,7 @@ from .font import draw_centered, draw_right, draw_text, fit_scale, text_width
 SIZE, MARGIN = 64, 2
 W = FULL_H = SIZE - 2 * MARGIN  # 60 x 60
 WHITE, GRAY, DIM = (255, 255, 255), (160, 160, 160), (110, 110, 110)
+CHARCOAL = (105, 105, 112)  # a black jersey: black is an LED turned off
 TEAL, CORAL, BLUE = (47, 211, 176), (255, 122, 89), (90, 160, 255)
 YELLOW, GREEN, RED = (255, 210, 74), (61, 190, 106), (255, 50, 50)
 ORANGE = (255, 140, 30)
@@ -500,12 +501,16 @@ def team_color(colors):
 def team_colors(left, right):
     """Both teams' colors. The left team (in alerts, the one that made the play) always keeps its own; the right
     team uses the first of its main color, its alternate, then white (an away jersey) that stands apart from it,
-    or whichever is most different when none does (DAL and PHI blues, LAC and LAR)."""
+    or whichever is most different when none does (DAL and PHI blues, LAC and LAR). Two colourless teams need a
+    bigger gap (white and silver read as one team on the LEDs: Nets and Spurs), with charcoal, a black jersey that
+    still lights up, as the last choice."""
     lc = team_color(left['colors'])
     far = lambda c: sum(abs(a - b) for a, b in zip(lc, c))  # noqa: E731
+    grey = lambda c: max(c) - min(c) <= 40  # noqa: E731
     options = [team_color(right['colors'])] + \
-        [_brighten(c) for c in map(_rgb, (c for c in right['colors'][1:] if c and len(c) == 6)) if _usable(c)] + [WHITE]
-    return lc, next((c for c in options if far(c) >= 120), max(options, key=far))
+        [_brighten(c) for c in map(_rgb, (c for c in right['colors'][1:] if c and len(c) == 6)) if _usable(c)] + \
+        [WHITE, CHARCOAL]
+    return lc, next((c for c in options if far(c) >= (240 if grey(lc) and grey(c) else 120)), max(options, key=far))
 
 
 ORDINAL = {1: '1ST', 2: '2ND', 3: '3RD', 4: '4TH'}

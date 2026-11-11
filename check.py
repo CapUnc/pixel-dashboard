@@ -153,6 +153,9 @@ assert max(team_color(['0c2340', '000000'])) >= 200  # navy with black alternate
 dal, phi = {'colors': ['002a5c', 'b0b7bc']}, {'colors': ['06424d', '000000']}
 lc, rc = team_colors(dal, phi)
 assert sum(abs(a - b) for a, b in zip(lc, rc)) >= 120 or rc == team_color(phi['colors'])  # look-alikes split if possible
+from pixel.slides import CHARCOAL  # Nets and Spurs, white and silver, read as one team: one wears the black jersey
+assert team_colors({'colors': ['000000', 'ffffff']}, {'colors': ['000000', 'c4ced4']})[1] == CHARCOAL
+assert team_colors({'colors': ['000000', 'c4ced4']}, {'colors': ['000000', 'ffffff']})[1] == CHARCOAL
 assert clock_label('basketball', 3, '4:12', '4:12 - 3rd') == 'Q3 4:12'
 assert clock_label('basketball', 2, '0.0', 'Halftime') == 'HALF'
 assert clock_label('basketball', 6, '1:02', '1:02 - 2OT') == '2OT 1:02'
