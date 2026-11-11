@@ -6,14 +6,11 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
 ## Waiting on Matt
 
-- **Watch the new clocks on the board:** the disc golf clock (the disc flies into the basket when it comes up) the flip clock (the cards flip when it comes up and each minute) and the book clock (the page turns when it comes up and each minute) are in the rotation. Say if the motion looks right, or film it.
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 - **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
 - **Review on the review page:** Penalty (the new penalty box, 35), Red card (the walk-off, 33), Second yellow (32), and the four shootout kicks (34). A shootout replay can be played from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN` and `nhl · 2025-11-01-DAL-at-FLA`.
-- **Review the basketball replays on the review page (to do 47):** Slam dunk, 10 rebounds, 10 assists (the passer's pointing shot now held 1.6 s) and Alley-oop. Still open from the mock-ups: nobody has seen them on the board yet; all three use a full white flash, which may be harsh in a dark room; and rebounds and assists still end on the old count-up, not the card. Contact sheets and a sheet of other teams' colours are in `exports/basketball-47/`.
-- **Review the win screens on the review page (to do 39):** five tiles, one per sport. On the page each is a 6-second loop; on the board it stays up for a minute.
 - **Try the new console pieces (to dos 41 to 45):**
   - Teams: follow a team for a week, and watch it drop off by itself after its final.
   - Messages, Calendars: `+ Subscribe` with your Google calendar's "Secret address in iCal format", then switch on This week in Settings to see it.
