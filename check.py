@@ -574,6 +574,22 @@ assert _S.now_playing(_sc) is None
 # Every alert fits the Pixoo at every other frame at most (it keeps ~60 frames; past that it loses the ending)
 for _n, _a in SAMPLES.items():
     assert len(anim.frames_for(_a)) <= 120, (_n, len(anim.frames_for(_a)))
+
+# Basketball's replays (to do 47): the dunk, the rebound, the assist. Each small player matches the close-up he cuts
+# to; the alley-oop dunk is the assist without the passer pointing at the end; and the lob ends in the cutter's two
+# hands, in the air and short of the rim (it used to fly straight to the basket).
+_kit = lambda look: dict(anim.bk_kit((1, 2, 3), (4, 5, 6), look))  # noqa: E731
+assert _kit('dunker')['T'] == (4, 5, 6) and _kit('dunker')['H'] is None  # a headband
+assert _kit('center')['A'] == (4, 5, 6) and _kit('center')['T'] == _kit('center')['h']  # a wristband, no headband
+assert _kit('guard')['H'] == _kit('guard')['h'] == _kit('guard')['T']  # big hair, no headband
+assert _kit('them')['S'] != _kit('dunker')['S']
+_ast, _oop = anim.frames_for(SAMPLES['10 assists']), anim.frames_for(SAMPLES['Alley-oop'])
+assert len(_ast) - len(anim.count_up(SAMPLES['10 assists'])) - len(_oop) == 8, (len(_ast), len(_oop))
+_im = Image.new('RGB', (64, 64))
+_oop[12 + 4 + 6 + 1 + 4 + 5][0](_im, 0)  # the catch: the last picture of the lob
+_ball = [(x, y) for x in range(64) for y in range(64) if _im.getpixel((x, y)) == (235, 115, 35)]
+assert _ball and max(x for x, _ in _ball) < anim.BK_RIM_X0 and max(y for _, y in _ball) < anim.BK_RIM_Y, _ball
+assert len(anim.cut(lambda img, i: None, 3, (1, 2))) == 4  # a picture held twice is slow motion
 # HOT: not off one early basket
 from pixel.fantasy import big_beat as _bb
 _row = {'pts': 2.0, 'proj': 40.0, 'played': 0.05, 'state': 'in'}

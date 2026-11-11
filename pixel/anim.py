@@ -952,9 +952,7 @@ def shooter_frames(main, team_colors_raw):
 def team_sprite(path, main, team_colors_raw):
     """One of Matt's Gemini players: magenta (the jersey and shorts) in his team's colour, cyan (the trim) in its
     second colour, else white. Black is see-through."""
-    raw = [c for c in team_colors_raw if c and len(c) == 6]
-    alts = [team_color([c]) for c in raw[1:] + raw[:1]]
-    trim = next((a for a in alts if sum(abs(x - y) for x, y in zip(a, main)) >= 120), (235, 235, 240))
+    trim = trim_color(main, team_colors_raw)
     shade = lambda c, k: tuple(int(v * k) for v in c)  # noqa: E731
     cyan = lambda c: c[2] > 150 and c[0] < 160 and c != (255, 255, 255)  # noqa: E731  (cleanup left some blues)
     src = Image.open(path).convert('RGB')
@@ -1024,23 +1022,12 @@ def _drop_ball(px):
                 px[x, y] = (0, 0, 0, 0)
 
 
-def _empty_cock(px):
-    """The cock-back with the ball gone from his hand, his palm open for the alley-oop's lob."""
-    for y in range(2, 9):
-        for x in range(1, 12):
-            if y < 8:
-                px[x, y] = (0, 0, 0, 0)
-            elif px[x, y][3]:
-                px[x, y] = SKIN_TONES[0] + (255,)
-
-
 @lru_cache(maxsize=32)
 def dunker_frames(main, team_colors_raw):
     """Matt's dunker (drawn in Gemini, 2026-11-03): rising with the ball, cocked back, the slam, the follow-through,
-    hanging, hanging and shouting, the slam again with his hand empty, and the cock-back with his hand empty."""
+    hanging, hanging and shouting, and the slam again with his hand empty."""
     return [closeup_sprite(DUNK / f'player{k}.png', main, team_colors_raw) for k in range(6)] + [
-        closeup_sprite(DUNK / 'player2.png', main, team_colors_raw, _drop_ball),
-        closeup_sprite(DUNK / 'player1.png', main, team_colors_raw, _empty_cock)]
+        closeup_sprite(DUNK / 'player2.png', main, team_colors_raw, _drop_ball)]
 
 
 @lru_cache(maxsize=1)
@@ -2084,131 +2071,593 @@ def swish(alert):
     return seg(jumper, 22) + seg(drop, 26) + beat(lambda img, t: drop(img, 1.0 - 0.02 * (int(t * 8) % 2)), 10)
 
 
-def dunk(alert, lob=False):
-    """The slam dunk, close up on the rim (to see it; not tied to a play yet). He rises in from below with the ball,
-    cocks it back over the rim, throws it down through, and hangs on the bent rim while the net snaps and the ball
-    drops out the bottom. Matt's dunker and rim close-up (Gemini, 2026-11-03); the rim flipped so he faces it, and he's
-    on its far side (Matt's call), so the rim and net are in front of him. lob: the alley-oop, he rises reaching
-    with both hands and catches the lob coming in from the left, then the slam from its cock-back on."""
-    c, _ = colors(alert)
-    poses = dunker_frames(c, tuple(alert['team'].get('colors') or ()))
+# ---------- Basketball's replays: the dunk, the rebound, the assist (Matt's sign-off on the mock-ups, 2026-11-10) ----------
+# Each cuts like a TV replay: a wide shot of the play with small hand-drawn players, Matt's close-up drawing for the
+# big moment (slow motion, then a flash and a jolt), and back out wide. Slow motion is a picture drawn twice or more
+# in the timeline: gif.make folds the repeats into one longer frame.
+# The small players: O outline; J jersey, j shorts; T headband; S skin, s its shadow; h hair; W socks, K shoes; e eye;
+# A a wristband and H big hair, each drawn only on the player who has one (bk_kit).
+
+BK_HEAD = (
+    '....HOOOOH....',
+    '...HOhhhhOH...',
+    '...HOTTTTO....',
+    '...HOsSSSO....',
+    '...HHsSeSO....',
+    '....HOsSO.....',
+)
+BK_RUN_A = BK_HEAD + (  # full stride, the dribbling hand out in front
+    '....OJJJJO....',
+    '...OJJJJJOOO..',
+    '..OsOJWJJSSSO.',
+    '..OsOJJJJOOSO.',
+    '..OOOJJJJO.O..',
+    '....OjjjjO....',
+    '....OjTjjjO...',
+    '...OjjOOjjjO..',
+    '..OsSO..OsSO..',
+    '.OsSO....OsSO.',
+    'OsSO......OSO.',
+    'OWO.......OWO.',
+    'OKKO......OKKO',
+    'OOOO......OOOO',
+)
+BK_RUN_B = BK_HEAD + (  # legs passing, the arms swapped; also a man standing
+    '....OJJJJO....',
+    '..OOOJJJJO....',
+    '.OSSsJWJJOO...',
+    '.OOOOJJJJsO...',
+    '....OJJJJsO...',
+    '....OjjjjOO...',
+    '....OjTjjO....',
+    '....OjjOjjO...',
+    '....OsOOsSO...',
+    '....OsO.OsSO..',
+    '....OsO..OSO..',
+    '....OWO.OWO...',
+    '....OKKOOKKO..',
+    '....OOOOOOOO..',
+)
+BK_CROUCH = ('.' * 14,) * 3 + BK_HEAD + (  # knees bent, both hands out in front: the gather, boxing out, a landing
+    '....OJJJJO....',
+    '...OJJJJJOOO..',
+    '...OsJWJJASO..',
+    '...OOJJJJOO...',
+    '....OjjjjO....',
+    '...OjjTjjjO...',
+    '..OsSOOOjsSO..',
+    '..OsO....OsO..',
+    '..OWO....OWO..',
+    '..OKKO...OKKO.',
+    '..OOOO...OOOO.',
+)
+BK_FLY = (  # in the air: the ball arm cocked back over his head, the other reaching, one knee up
+    'OO............',
+    'OSO...OOOO....',
+    'OSSO.OhhhhO...',
+    '.OSSOOTTTTO...',
+    '..OSsOsSSSO...',
+    '...OsOsSeSO...',
+    '....OOOsSO....',
+    '....OJJJJOOO..',
+    '....OJWJJJSSO.',
+    '....OJJJJOOSSO',
+    '....OJJJJO.OO.',
+    '...OjjjjjOO...',
+    '..OjjTjjjjsO..',
+    '.OsSOOOOOsSO..',
+    'OsSO.....OSO..',
+    'OWO......OWO..',
+    'OKKO.....OKKO.',
+    'OOOO.....OOOO.',
+)
+BK_SLAM = (  # in the air at the rim: the ball arm up and over, about to throw it down
+    '......OOOO.OO.',
+    '.....OhhhhOSSO',
+    '.....OTTTTOSO.',
+    '.....OsSSSOSO.',
+    '.....OsSeSSO..',
+    '......OsSOO...',
+    '....OOJJJJO...',
+    '...OsJJWJJO...',
+    '..OsOJJJJO....',
+    '..OO.OJJJJO...',
+    '....OjjjjjO...',
+    '...OjjTjjjO...',
+    '..OsSOOOjsO...',
+    '.OsSO...OsSO..',
+    '.OWO.....OWO..',
+    'OKKO.....OKKO.',
+    'OOOO.....OOOO.',
+)
+BK_JUMP = (  # both arms straight up, legs hanging: going up for it, or holding the ball out of reach
+    '...OO....OO...',
+    '..OSSO..OSSO..',
+    '..OsSO..OsSO..',
+    '..OsSOOOOsSO..',
+    '..OsOhhhhOSO..',
+    '..OsOTTTTOAO..',
+    '..OsOsSSSOAO..',
+    '..OsOsSeSOSO..',
+    '..OJJOsSOJJO..',
+    '...OJJJJJJO...',
+    '...OJJWJJJO...',
+    '...OJJJJJJO...',
+    '...OJJJJJJO...',
+    '...OjjjjjjO...',
+    '...OjjTjjjO...',
+    '...OjjOOjjO...',
+    '...OsSO.OsSO..',
+    '...OsSO.OsSO..',
+    '...OsO...OsO..',
+    '...OWO...OWO..',
+    '...OKKO..OKKO.',
+    '...OOOO..OOOO.',
+)
+_BK_HANG = (  # hanging from the rim by both hands, head back, shouting
+    '.......OOOO...',
+    '.......OSSO...',
+    '.......OsSO...',
+    '......OOsSO...',
+    '.....OhOsSO...',
+    '....OhhTOSO...',
+    '....OsSTOSO...',
+    '....OseSSOO...',
+    '....OsWWO.....',
+    '.....OsSO.....',
+    '....OJJJJO....',
+    '....OJWJJO....',
+    '....OJJJJO....',
+    '....OJJJJO....',
+    '....OjjjjO....',
+    '....OjTjjO....',
+    '....OjjjjO....',
+)
+BK_HANG = (_BK_HANG + (  # his legs swung forward
+    '....OsOOsO....',
+    '....OsO.OsO...',
+    '.....OsO.OsO..',
+    '.....OWO.OWO..',
+    '.....OKKOOKKO.',
+    '.....OOOOOOOO.',
+), _BK_HANG + (  # and back
+    '....OsOOsO....',
+    '...OsO.OsO....',
+    '..OsO.OsO.....',
+    '..OWO.OWO.....',
+    '..OKKOOKKO....',
+    '..OOOOOOOO....',
+))
+BK_FLOOR, BK_FEET, BK_CROWD_TO = 44, 56, 32  # the floor's top edge; the row his soles are on; the stands' last row
+BK_RIM_Y, BK_RIM_X0, BK_BOARD_X, BK_BASELINE = 25, 46, 55, 58  # the rim's row and front end; the backboard; the end line
+BK_NIGHT, BK_FLASH = (8, 12, 40), (235, 238, 255)
+_bk_rnd = random.Random(11)
+BK_CROWD = [(x, y, _bk_rnd.randrange(3), _bk_rnd.randrange(6)) for y in range(LO + 1, BK_CROWD_TO - 2, 3)
+            for x in range(LO + (y % 2), HI + 1, 2) if _bk_rnd.random() < 0.8]  # each fan: a skin tone and a shirt
+
+
+def trim_color(main, team_colors_raw):
+    """A team's second colour for trim: the first of its colours that stands apart from its main one, else white."""
+    raw = [c for c in team_colors_raw if c and len(c) == 6]
+    alts = [team_color([c]) for c in raw[1:] + raw[:1]]
+    return next((a for a in alts if sum(abs(x - y) for x, y in zip(a, main)) >= 120), (235, 235, 240))
+
+
+def bk_kit(main, trim, look):
+    """A small player's colours, so each matches the close-up he cuts to: 'dunker' (Matt's dunker: a headband),
+    'center' (his rebounder: no headband, a wristband), 'guard' (his point guard: big hair, no headband), or 'them'
+    (the other team's man: no headband, lighter skin, so the two never look like twins)."""
+    hair, skin = (40, 28, 22), (190, 120, 80)
+    pal = {'O': INK, 'J': main, 'j': tuple(int(v * 0.65) for v in main), 'T': trim, 'S': skin, 's': (150, 95, 60),
+           'h': hair, 'W': (245, 245, 245), 'K': (200, 205, 215), 'e': (30, 20, 20), 'A': skin, 'H': None}
+    if look == 'center':
+        pal.update(T=hair, A=trim)
+    elif look == 'guard':
+        pal.update(T=hair, H=hair)
+    elif look == 'them':
+        pal.update(T=hair, S=(230, 170, 125), s=(190, 130, 95), A=(230, 170, 125))
+    return tuple(sorted(pal.items(), key=lambda kv: kv[0]))
+
+
+@lru_cache(maxsize=256)
+def bk_sprite(rows, kit, flip=False):
+    pal = dict(kit)
+    im = Image.new('RGBA', (len(rows[0]), len(rows)))
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != '.' and pal[ch]:
+                im.putpixel((x, y), pal[ch] + (255,))
+    return im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im
+
+
+def bk_arena(img, k, team, trim, other, wild=0.0, bend=0, shake=0):
+    """The wide shot's background, side-on: the crowd, the lit boards along the sideline, the court with its lines and
+    the key in the team's colour, and the basket on the right. k: the frame, for what flickers. wild 0..1: how many
+    camera flashes pop, and past half the crowd is up and bouncing. bend: the rim's front end pulled down this far
+    (the net sways with it). shake: the backboard knocked this many pixels sideways."""
+    d = ImageDraw.Draw(img)
+    d.rectangle([LO, LO, HI, BK_CROWD_TO], fill=(16, 16, 28))
+    shirts = (team, team, team, other, (230, 230, 230), (200, 60, 60))
+    for x, y, skin, shirt in BK_CROWD:  # they sit back in the dark
+        up = 1 if wild > 0.5 and (x + k) % 4 < 2 else 0
+        d.point((x, y - up), tuple(v * 2 // 5 for v in SKIN_TONES[skin]))
+        d.point((x, y + 1 - up), tuple(v * 2 // 5 for v in shirts[shirt]))
+    rnd = random.Random(k * 7 + 1)
+    for _ in range(int(1 + 9 * wild)):  # camera flashes
+        x, y = rnd.randrange(LO + 1, HI - 1), rnd.randrange(LO + 2, BK_CROWD_TO - 3)
+        if rnd.random() < 0.5:
+            d.line([(x - 1, y), (x + 1, y)], fill=(170, 170, 200))
+            d.line([(x, y - 1), (x, y + 1)], fill=(170, 170, 200))
+        d.point((x, y), WHITE)
+    d.rectangle([LO, BK_CROWD_TO + 1, HI, BK_FLOOR - 1], fill=(26, 28, 44))  # the wall under the stands
+    for x in range(LO, HI + 1, 15):  # the lit boards
+        c = team if (x // 15) % 2 else trim
+        d.rectangle([x, BK_CROWD_TO + 3, x + 13, BK_FLOOR - 3], fill=tuple(v // 3 for v in c))
+        d.line([(x, BK_CROWD_TO + 3), (x + 13, BK_CROWD_TO + 3)], fill=tuple(v * 2 // 3 for v in c))
+    d.rectangle([LO, BK_FLOOR, HI, HI], fill=(190, 135, 75))  # the floor
+    d.line([(LO, BK_FLOOR), (HI, BK_FLOOR)], fill=(230, 180, 110))
+    line = (240, 235, 225)  # the court's lines: both sidelines, the three-point arc, the key and its circle, the baseline
+    d.line([(LO, BK_FLOOR + 1), (HI, BK_FLOOR + 1)], fill=line)
+    d.line([(LO, HI - 1), (HI, HI - 1)], fill=line)
+    d.arc([8, BK_FLOOR + 2, 108, HI - 2], 90, 270, fill=line)
+    d.rectangle([32, BK_FLOOR + 5, BK_BASELINE, HI - 4], fill=tuple(v * 4 // 5 for v in team), outline=line)
+    d.arc([26, BK_FLOOR + 5, 38, HI - 4], 90, 270, fill=line)
+    d.line([(BK_BASELINE, BK_FLOOR + 1), (BK_BASELINE, HI - 1)], fill=line)
+    bx = BK_BOARD_X + shake  # the basket: the post and its arm, the backboard side-on, the rim and the net
+    d.rectangle([60, 22, HI, BK_FLOOR + 3], fill=(70, 74, 90))
+    d.line([(bx + 2, 21), (HI, 21)], fill=(70, 74, 90))
+    d.line([(bx + 2, 22), (HI, 22)], fill=(50, 52, 66))
+    d.rectangle([bx, 11, bx + 1, 27], fill=(240, 240, 245))
+    d.line([(bx + 1, 11), (bx + 1, 27)], fill=(160, 165, 180))
+    d.line([(BK_RIM_X0, BK_RIM_Y + bend), (bx - 1, BK_RIM_Y)], fill=(255, 110, 30))
+    sway = (k % 2) * 2 - 1 if bend else 0
+    for r in range(1, 7):  # the net, narrowing
+        for x in range(BK_RIM_X0 + r // 3, bx - r // 3):
+            if (x + r) % 2 == 0:
+                d.point((x + (sway if r > 2 else 0), BK_RIM_Y + r + (bend if x < BK_RIM_X0 + 4 else 0)), (225, 225, 235))
+
+
+def bk_shadow(img, x, small=False):
+    """A small player's shadow on the floor under him, darkening what's there. It stays down when he's in the air
+    (smaller then), which is what shows how high he is."""
+    for sx in range(x + (4 if small else 2), x + (10 if small else 12)):
+        if LO <= sx <= HI:
+            img.putpixel((sx, BK_FEET + 1), tuple(v * 3 // 5 for v in img.getpixel((sx, BK_FEET + 1))))
+
+
+def bk_stand(img, rows, kit, x, lift=0, flip=False):
+    """A small player with his soles on the floor line, or lift pixels above it, and his shadow."""
+    bk_shadow(img, x, small=lift > 3)
+    spr = bk_sprite(rows, kit, flip)
+    img.paste(spr, (x, BK_FEET - len(rows) + 1 - lift), spr)
+
+
+def bk_ball(img, xy):
+    basketball(ImageDraw.Draw(img), round(xy[0]), round(xy[1]), 2)
+
+
+def bk_streaks(d, k, team, down=False):
+    """Speed lines racing past behind a close-up: sideways, or down the picture (he's rising; a negative k runs them
+    up, he's falling)."""
+    rnd = random.Random(5)
+    shades = [tuple(v // 2 for v in team), tuple(v // 3 for v in team), (70, 80, 120), (150, 160, 200)]
+    for _ in range(16):
+        a, b, n, c = rnd.randrange(LO, HI), rnd.randrange(0, 90), rnd.randrange(6, 20), rnd.choice(shades)
+        at = (b + k * 17) % 90 - 20 if down else (b - k * 15) % 90 - 20
+        if at + n >= LO and at <= HI:
+            d.line([(a, max(LO, at)), (a, min(HI, at + n))] if down else [(max(LO, at), a), (min(HI, at + n), a)], fill=c)
+
+
+def bk_sparks(d, x, y, k, rays=((-3, -3), (-4, 0), (-2, 3), (1, -4))):
+    """A clang off the rim: short lines out from (x, y), further out on the second frame (k 1)."""
+    for dx, dy in rays:
+        d.line([(x + dx * (1 + k), y + dy * (1 + k)), (x + dx * (2 + k), y + dy * (2 + k))], fill=YELLOW if k else WHITE)
+
+
+def cut(draw, n, holds=()):
+    """One shot as timeline steps: pictures draw(img, 0..n-1), picture i drawn holds[i] times over (once past the end
+    of holds). Twice is slow motion."""
+    return [(lambda img, t, i=i: draw(img, i), 0) for i in range(n) for _ in range(holds[i] if i < len(holds) else 1)]
+
+
+def jolted(img, scene, shift):
+    """The whole picture knocked shift pixels off its place for a frame (an impact), black where it left."""
+    ImageDraw.Draw(img).rectangle([0, 0, 63, 63], fill=(0, 0, 0))
+    img.paste(scene, shift)
+
+
+def dunk(alert):
+    """The slam dunk, in three shots (to do 47). Wide: he dribbles in on the break, gathers and takes off, slowing as
+    he rises to the rim, his shadow left on the floor. Close up (Matt's dunker and rim, Gemini, 2026-11-03; he's on
+    the rim's far side, so the rim and net are in front of him): slow motion with the ball cocked back and speed
+    lines past him, then the arm comes down at full speed, a flash, the picture jolts, lines burst from the ring and
+    the ball rockets out of the net. Wide again: he hangs on the bent rim, legs swinging, the ball bounces away and
+    the crowd is up, cameras flashing."""
+    c, oc = colors(alert)
+    raw = tuple(alert['team'].get('colors') or ())
+    trim = trim_color(c, raw)
+    kit = bk_kit(c, trim, 'dunker')
+    poses = dunker_frames(c, raw)
     rims = [hoop_layers(DUNK / f'rim{k}.png', True) for k in range(3)]
-    RX, RY = RIM_AT  # the rim close-up's place: the ring on the right, the backboard at the right edge
+    RX, RY = RIM_AT
     ring_x, ring_y = RX + 9, RY + rims[0][2]  # where the ball goes in: the near half of the ring
+    TAKEOFF, FLIGHT, HANG = 9, 10, 16
 
-    def scene(img, pose, at, rim=0, ball=None, through=False):
-        d = ImageDraw.Draw(img)
-        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
-        hoop, front, mid = rims[rim]
-        img.paste(poses[pose], at, poses[pose])  # he's on the far side of the basket: the rim and net in front of him
-        img.paste(hoop, (RX, RY), hoop)
-        if ball:
-            closeup_ball(img, *ball)
-        if through:  # the ball is through the ring: its front edge and the net in front of it
-            img.paste(front, (RX, RY), front)
+    def drive(img, i):  # in from the left, two hard dribbles
+        bk_arena(img, i, c, trim, oc)
+        x = round(-6 + (TAKEOFF + 6) * i / 8)
+        bk_stand(img, BK_RUN_A if i % 4 < 2 else BK_RUN_B, kit, x)
+        bk_ball(img, (x + 13, BK_FEET - 12 + 10 * abs(math.sin(i / 8 * math.pi * 2))))
 
-    def rise(img, t):
-        u = ease(t)
-        scene(img, 0, (round(-18 + 10 * u), round(58 - 44 * u)))
+    def gather(img, i):
+        bk_arena(img, 8 + i, c, trim, oc)
+        bk_stand(img, BK_CROUCH, kit, TAKEOFF)
+        bk_ball(img, (TAKEOFF + 11, BK_FEET - 11))
 
-    CATCH = (2, 12) if lob else (-6, 10)  # where the cock-back starts: the alley-oop's catch is further in, to see it
+    def fly(img, i):  # up fast, slowing to the top of the jump
+        t = i / (FLIGHT - 1)
+        x, y = round(TAKEOFF + 1 + 20 * t), round(BK_FEET - 19 - 25 * math.sin(t * math.pi / 2))
+        bk_arena(img, 10 + i, c, trim, oc, wild=0.25 + 0.5 * i / FLIGHT)
+        bk_shadow(img, x, small=i > 2)
+        spr = bk_sprite(BK_FLY, kit)
+        img.paste(spr, (x, y), spr)
+        bk_ball(img, (x, y - 1))
 
-    def cock(img, t):  # up at the rim, the ball back behind his head
-        x0, y0 = CATCH
-        scene(img, 1, (round(x0 + (2 - x0) * t), round(y0 - (y0 + 2) * math.sin(t * math.pi / 2))))
+    def closeup(img, pose, at, k, rim=0, ball=None, bg=BK_NIGHT, lines=None, burst=0.0, shift=(0, 0)):
+        scene = Image.new('RGB', (64, 64), bg)
+        d = ImageDraw.Draw(scene)
+        if lines:
+            bk_streaks(d, k, c, down=lines == 'down')
+        hoop, front, _ = rims[rim]
+        scene.paste(poses[pose], at, poses[pose])
+        scene.paste(hoop, (RX, RY), hoop)
+        if ball:  # out of the net, a streak behind it; the ring's front edge and the net in front of it
+            d.line([(ball[0], ball[1] - 22), (ball[0], ball[1] - 8)], fill=(255, 150, 60), width=3)
+            closeup_ball(scene, *ball)
+            scene.paste(front, (RX, RY), front)
+        if burst:  # the rim rattles: lines burst out from the ring
+            for a in range(0, 360, 30):
+                r0, r1 = 13 + 16 * burst, 19 + 26 * burst
+                ca, sa = math.cos(math.radians(a + 15)), math.sin(math.radians(a + 15)) * 0.8
+                d.line([(ring_x + r0 * ca, ring_y + r0 * sa), (ring_x + r1 * ca, ring_y + r1 * sa)],
+                       fill=WHITE if a % 60 else YELLOW)
+        jolted(img, scene, shift)
 
-    def slam(img, t):  # his hand brings the ball over the ring and pushes it down through
-        u = ease(t)
-        scene(img, 2, (round(ring_x - 17 - 6 * (1 - u)), round(ring_y - 18 + 16 * u)))
+    SLAMMED = (ring_x - 17, ring_y - 2)
 
-    # His head (the headband) is 19 LEDs right of the ball in the slam, so with the ball through the ring it's past
-    # the ring; hanging, his hands are either side of it, so it's under the ring. Rather than jump between the two,
-    # he swings under the rim as the ball drops through (Matt's note, 2026-11-03).
-    HANG = (ring_x - 20, ring_y - 3)
+    def cock(img, i):  # hanging in the air, the ball back behind his head
+        closeup(img, 1, (-4 + 3 * i, 2 - 2 * i), i, lines='side')
 
-    def release(img, t):  # the ball drops through the net and out as he swings under the rim
-        u = ease(t)
-        at = (round(ring_x - 17 + (HANG[0] - ring_x + 17) * u), round(ring_y - 2 + (HANG[1] - ring_y + 2) * u))
-        scene(img, 6, at, rim=2 if t > 0.5 else 0, ball=(ring_x, ring_y + 4 + 52 * t), through=True)
+    def slam(img, i):  # the arm comes over and down
+        u = ease(i / 2)
+        closeup(img, 2, (round(ring_x - 23 + 6 * u), round(ring_y - 18 + 16 * u)), 3 + i, lines='down')
 
-    def hang(img, t):  # then he grabs the rim, and it bends; the net settles
-        swing = int(t * 6) % 2 if t > 0.25 else 0
-        rim = 1 if t < 0.7 else 2 if int(t * 12) % 2 else 0
-        scene(img, 4 + swing, HANG, rim=rim)
-    def reach(img, t):  # the alley-oop: up in the cock-back with his hand empty, the lob coming in from the top
-        u = ease(t)     # left into it, right where the cock-back holds the ball
-        at = (round(CATCH[0] - 8 * (1 - u)), round(CATCH[1] + 50 * (1 - u)))
-        hand = (CATCH[0] + 11, CATCH[1] + 13)  # where the cock-back holds the ball
-        scene(img, 7, at, ball=(round(-10 + (hand[0] + 10) * t), round(-6 + (hand[1] + 6) * t - 6 * math.sin(t * math.pi))))
+    def flash(img, i):
+        closeup(img, 6, SLAMMED, 0, rim=1, bg=BK_FLASH)
 
-    start = seg(reach, 11) if lob else seg(rise, 11)
-    return start + seg(cock, 7) + seg(slam, 5) + seg(release, 7) + seg(hang, 18)
+    def rattle(img, i):  # the picture jolts, the ball rockets out
+        closeup(img, 6, SLAMMED, i, rim=1 if i < 3 else 2, ball=(ring_x, ring_y + 10 + 14 * i), burst=(i + 1) / 5,
+                shift=((0, 3), (-1, -2), (1, 2), (0, -1), (0, 0))[i])
+
+    def hang(img, i):
+        t = i / (HANG - 1)
+        bk_arena(img, 30 + i, c, trim, oc, wild=1.0, bend=2 if i < 10 else 1, shake=(1, -1, 1, 0)[i] if i < 4 else 0)
+        at = (BK_RIM_X0 - 9, BK_RIM_Y + 1)
+        bk_shadow(img, at[0], small=True)
+        spr = bk_sprite(BK_HANG[(i // 3) % 2], kit)
+        img.paste(spr, at, spr)
+        # the ball: out of the net, off the floor in the key, and away to the left in smaller and smaller hops
+        bounce, hops = 5 * t, int(5 * t)
+        high = (0, 20, 12, 6, 2, 0)[hops]
+        y = BK_FEET - 1 - high * math.sin((bounce - hops) * math.pi) if hops else 34 + (BK_FEET - 35) * bounce ** 2
+        bk_ball(img, (51 - 44 * t, y))
+
+    return cut(drive, 8) + cut(gather, 2) + cut(fly, FLIGHT, (1, 1, 1, 1, 1, 1, 2, 2, 2, 2)) + cut(cock, 3, (2, 2, 2)) + \
+        cut(slam, 3) + cut(flash, 1) + cut(rattle, 5) + cut(hang, HANG)
 
 
 def rebound(alert):
-    """10 rebounds, close up on the rim (the dunk's): a shot clangs off the front of the ring and pops up, and Matt's
-    center (Gemini, 2026-11-03) rises in front of it, grabs it overhead with both hands, and comes down chinning it,
-    elbows out, then shouts."""
-    c, _ = colors(alert)
-    poses = rebounder_frames(c, tuple(alert['team'].get('colors') or ()))
+    """10 rebounds, in three shots (to do 47). Wide: two men jostle under the basket, ours on the inside; a shot
+    drops onto the front of the rim and clangs off, the ball pops up and both go up, ours first and higher, slowing
+    at the top as it comes down to his hands. Close up (Matt's center, Gemini, 2026-11-03): slow motion as he rises
+    with the ball dropping in, a flash and a jolt as both hands clamp on, then he rips it down and chins it. Wide
+    again: he lands in a crouch with a thud and a puff of dust, the other man comes down empty-handed and backs off,
+    and he stands with the ball held high."""
+    c, oc = colors(alert)
+    raw = tuple(alert['team'].get('colors') or ())
+    trim = trim_color(c, raw)
+    us, them = bk_kit(c, trim, 'center'), bk_kit(oc, trim, 'them')
+    poses = rebounder_frames(c, raw)
     hoop = hoop_layers(DUNK / 'rim0.png', True)[0]
     RX, RY = RIM_AT[0], RIM_AT[1] + 10  # lower than the dunk's, so the ball has room above the ring
-    lip = (RX + 1, RY + hoop_layers(DUNK / 'rim0.png', True)[2])  # the front of the ring, away from the backboard
-
-    def scene(img, pose=None, at=(0, 0), ball=None, shake=0):
-        d = ImageDraw.Draw(img)
-        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
-        img.paste(hoop, (RX, RY + shake), hoop)
-        if ball:
-            closeup_ball(img, *ball)
-        if pose is not None:  # he's in front of the basket
-            img.paste(poses[pose], at, poses[pose])
-
     JX = (29, 19, 22, 23, 35)  # each pose's jersey middle, so his body stays put as the poses change
-    at = lambda pose, y: (24 - JX[pose], y)  # noqa: E731
-    hit = (lip[0] - 4, lip[1] - 7)  # the ball against the front of the ring
-    catch = (24 - JX[1] + 27, 9)  # where the ball sits in his hands, overhead
+    CATCH = (24 - JX[1] + 27, 9)  # where the ball sits in his hands overhead, close up
+    US_X, THEM_X, UP = 31, 17, 9  # he has the inside spot, between the other man and the basket
+    HIT = (BK_RIM_X0 - 1, BK_RIM_Y - 3)  # the ball against the front of the rim
+    HANDS = (US_X + 7, 17)  # where it comes down to: between his hands at the top of his jump
 
-    def shot(img, t):  # in from the left, arcing down onto the front of the ring
-        scene(img, ball=(round(-8 + (hit[0] + 8) * t), round(30 + (hit[1] - 30) * t - 8 * math.sin(t * math.pi))))
+    def shot(img, i):  # a shot from off the left drops onto the front of the rim; the two of them jostle under it
+        t = i / 6
+        bk_arena(img, i, c, trim, oc)
+        bk_stand(img, BK_CROUCH, them, THEM_X + (i // 2) % 2)
+        bk_stand(img, BK_CROUCH, us, US_X - (i // 2) % 2)
+        bk_ball(img, (LO + 4 + (HIT[0] - LO - 4) * t, 12 + (HIT[1] - 12) * t - 9 * math.sin(t * math.pi)))
 
-    def pop(img, t):  # clang: the rim shakes and the ball pops up; he rises in from below, arms up
-        bx = hit[0] + (catch[0] - hit[0]) * t
-        by = hit[1] + (catch[1] - hit[1]) * t - 6 * math.sin(t * math.pi)
-        scene(img, 0, at(0, round(62 - 62 * ease(t))), ball=(round(bx), round(by)),
-              shake=1 if t < 0.3 and int(t * 20) % 2 == 0 else 0)
-        if t < 0.25:  # the clang, off the front of the ring
-            d = ImageDraw.Draw(img)
-            for dx, dy in ((-4, -3), (-5, 1), (-2, 4)):
-                d.line([(lip[0] + dx, lip[1] + dy), (lip[0] + 2 * dx, lip[1] + 2 * dy)], fill=WHITE)
+    def clang(img, i):  # the rim dips, sparks off its front end
+        bk_arena(img, 7 + i, c, trim, oc, bend=1, shake=1 - 2 * i)
+        bk_stand(img, BK_CROUCH, them, THEM_X)
+        bk_stand(img, BK_CROUCH, us, US_X)
+        bk_ball(img, HIT)
+        bk_sparks(ImageDraw.Draw(img), HIT[0], HIT[1], i)
 
-    def grab(img, t):  # both hands on it overhead, then pulling it down and chinning it as he lands
-        pose, y = (1, round(3 * t / 0.3)) if t < 0.3 else (2, 6) if t < 0.5 else (3, 10)
-        scene(img, pose, at(pose, y))
+    def up(img, i):  # the ball pops up and comes down; he goes first and higher
+        t = i / (UP - 1)
+        bk_arena(img, 9 + i, c, trim, oc, wild=0.2 + 0.4 * t)
+        if i < 3:
+            bk_stand(img, BK_CROUCH, them, THEM_X)
+        else:
+            bk_stand(img, BK_JUMP, them, THEM_X + 2, lift=round(7 * math.sin((i - 3) / (UP - 4) * math.pi / 2)))
+        if i < 1:
+            bk_stand(img, BK_CROUCH, us, US_X)
+        else:
+            bk_stand(img, BK_JUMP, us, US_X, lift=round(15 * math.sin((i - 1) / (UP - 2) * math.pi / 2)))
+        bk_ball(img, (HIT[0] + (HANDS[0] - HIT[0]) * t, HIT[1] + (HANDS[1] - HIT[1]) * t - 15 * math.sin(t * math.pi)))
 
-    def shout(img, t):
-        scene(img, 4, at(4, 10))
-    return seg(shot, 8) + seg(pop, 9) + seg(grab, 14) + seg(shout, 14)
+    def closeup(img, pose, y, k, ball=None, bg=BK_NIGHT, lines=1, shift=(0, 0)):
+        """lines: 1 the speed lines run down (he's rising), -1 up (he's coming down), 0 none."""
+        scene = Image.new('RGB', (64, 64), bg)
+        if lines:
+            bk_streaks(ImageDraw.Draw(scene), k * lines, c, down=True)
+        scene.paste(hoop, (RX, RY), hoop)
+        if ball:
+            closeup_ball(scene, *ball)
+        scene.paste(poses[pose], (24 - JX[pose], y), poses[pose])  # he's in front of the basket
+        jolted(img, scene, shift)
+
+    def rise(img, i):  # arms up, the ball dropping to his hands
+        closeup(img, 0, 12 - 4 * i, i, ball=(CATCH[0], -14 + 7 * i))
+
+    def flash(img, i):  # both hands on it
+        closeup(img, 1, 0, 0, bg=BK_FLASH, lines=0)
+
+    def clamp(img, i):  # the picture jolts
+        closeup(img, 1, 0, i, lines=0, shift=((0, -2), (1, 1), (0, -1), (0, 0))[i])
+
+    def rip(img, i):  # he pulls it down and chins it, falling
+        pose, y = ((2, 3), (2, 6), (3, 8), (3, 10), (3, 11))[i]
+        closeup(img, pose, y, i, lines=-1)
+
+    def land(img, i):
+        scene = Image.new('RGB', (64, 64))
+        bk_arena(scene, 40 + i, c, trim, oc, wild=1.0)
+        d = ImageDraw.Draw(scene)
+        bk_stand(scene, BK_CROUCH if i < 4 else BK_RUN_B, them, THEM_X + 2 - min(i, 6))  # empty-handed, backing off
+        if i < 5:  # down in a crouch, the ball at his chest, dust kicked up either side
+            bk_stand(scene, BK_CROUCH, us, US_X)
+            bk_ball(scene, (US_X + 9, BK_FEET - 11))
+            for side in (-1, 1) if i else ():
+                px = US_X + 7 + side * (6 + 2 * i)
+                d.point((px, BK_FEET - i // 2), (235, 215, 180))
+                d.point((px - side, BK_FEET + 1 - i), (210, 185, 150))
+        else:  # then up, the ball held high out of reach
+            hop = (i // 3) % 2
+            bk_stand(scene, BK_JUMP, us, US_X, lift=hop)
+            bk_ball(scene, (US_X + 7, BK_FEET - len(BK_JUMP) - 1 - hop))
+        jolted(img, scene, ((0, 2), (0, -1))[i] if i < 2 else (0, 0))  # the thud
+
+    return cut(shot, 7) + cut(clang, 2) + cut(up, UP, (1, 1, 1, 1, 1, 1, 2, 2, 2)) + cut(rise, 4, (2, 2, 2, 2)) + \
+        cut(flash, 1) + cut(clamp, 4) + cut(rip, 5) + cut(land, 14)
 
 
-def alley_oop(alert):
-    """10 assists: Matt's point guard (Gemini, 2026-11-03), on the left, sizes it up, winds up, and lobs it up
-    toward the rim off the top right, then points; then the close-up, the dunker catching it in the air and
-    throwing it down."""
-    c, _ = colors(alert)
-    poses = passer_frames(c, tuple(alert['team'].get('colors') or ()))
+def alley_oop(alert, point=True):
+    """10 assists, and the alley-oop dunk: the passer's play, in four shots (to do 47). Wide: the point guard
+    dribbles on the left, his man in front of him, and a teammate breaks for the basket; the guard picks the ball
+    up. Close up (Matt's point guard, Gemini, 2026-11-03): he sizes it up, winds up in slow motion, a flash as it
+    leaves his hands, and the lob flies off the top right. Wide again: the lob goes over the defender's reach into
+    the cutter's two hands at the top of his jump, he cocks it back as he glides to the rim, throws it down and hangs
+    there while the ball bounces away. Then the guard close up, pointing at him (point; left off the alley-oop dunk,
+    which is the dunker's alert and ends on him)."""
+    c, oc = colors(alert)
+    raw = tuple(alert['team'].get('colors') or ())
+    trim = trim_color(c, raw)
+    guard, mate, them = bk_kit(c, trim, 'guard'), bk_kit(c, trim, 'dunker'), bk_kit(oc, trim, 'them')
+    poses = passer_frames(c, raw)
+    JX = (14, 13, 15, 13, 27)  # each pose's jersey, so he stays put as the poses change
+    PASS_X, DEF_X, WAIT_X, TAKEOFF_X = 1, 14, 28, 33  # the passer; his defender; the cutter waiting, then going up
+    LOB = 6
+    CAUGHT = (TAKEOFF_X + 3, 13)  # the cutter's (x, lift) when the lob gets to him
+    START = (PASS_X + 13, BK_FEET - 20)  # the passer's hand
+    HOOK = (BK_RIM_X0 - 9, BK_RIM_Y + 1)  # where the hanging sprite goes, its hands on the rim
 
-    def throw(img, t):
-        d = ImageDraw.Draw(img)
-        d.rectangle([LO, LO, HI, HI], fill=(8, 12, 40))
-        pose = 0 if t < 0.25 else 1 if t < 0.45 else 2 if t < 0.55 else 3 if t < 0.65 else 4
-        at = (18 - (14, 13, 15, 13, 27)[pose], 2)  # each pose's jersey in one place, so he stays put
-        img.paste(poses[pose], at, poses[pose])
-        if t >= 0.55:  # the lob: up and away, off the top right
-            u = (t - 0.55) / 0.2
-            if u < 1:
-                closeup_ball(img, at[0] + 48 + 30 * u, at[1] + 8 - 18 * u)
-    return seg(throw, 26) + dunk(alert, lob=True)
+    def hands(x, lift):  # the ball held in the arms-up sprite's two hands
+        return x + 6.5, BK_FEET - len(BK_JUMP) - lift + 1
+
+    def setup(img, i):
+        bk_arena(img, i, c, trim, oc)
+        if i < 6:  # the cutter waits past the defender, then breaks for the basket
+            bk_stand(img, BK_RUN_B, mate, WAIT_X)
+        else:
+            bk_stand(img, BK_RUN_A if i % 2 else BK_RUN_B, mate, WAIT_X + i - 6)
+        bk_stand(img, BK_CROUCH, them, DEF_X + (i // 3) % 2, flip=True)
+        if i < 10:
+            bk_stand(img, BK_RUN_B, guard, PASS_X)
+            bk_ball(img, (PASS_X + 12, BK_FEET - 11 + 9 * abs(math.sin(i / 5 * math.pi))))
+        else:  # he picks the ball up: he's seen him
+            bk_stand(img, BK_CROUCH, guard, PASS_X)
+            bk_ball(img, (PASS_X + 11, BK_FEET - 11))
+
+    def closeup(img, pose, k, ball=None, bg=BK_NIGHT, lines=False, shift=(0, 0), flashes=False):
+        scene = Image.new('RGB', (64, 64), bg)
+        d = ImageDraw.Draw(scene)
+        if lines:
+            bk_streaks(d, k, c)
+        if flashes:  # the crowd's cameras going off behind him
+            rnd = random.Random(k)
+            for _ in range(7):
+                x, y = rnd.randrange(LO + 1, HI - 1), rnd.randrange(LO + 1, 40)
+                d.line([(x - 1, y), (x + 1, y)], fill=(170, 170, 200))
+                d.line([(x, y - 1), (x, y + 1)], fill=(170, 170, 200))
+                d.point((x, y), WHITE)
+        if ball:  # the pass on its way, a streak behind it
+            d.line([(ball[0] - 14, ball[1] + 8), (ball[0] - 5, ball[1] + 3)], fill=(255, 150, 60), width=3)
+            closeup_ball(scene, *ball)
+        scene.paste(poses[pose], (18 - JX[pose], 2), poses[pose])
+        jolted(img, scene, shift)
+
+    def windup(img, i):
+        closeup(img, 1, i, lines=True)
+
+    def release(img, i):  # full speed: the lob flies off the top right
+        closeup(img, 3, 3 + i, ball=(18 - JX[3] + 50 + 9 * i, 6 - 6 * i), lines=True, shift=((-2, 1), (1, 0), (0, 0), (0, 0))[i])
+
+    def others(img, i):  # the defender jumps and can't get there; the passer watches it go
+        reach = max(0, min(i, 6 - i))
+        bk_stand(img, BK_JUMP if reach else BK_CROUCH, them, DEF_X, lift=2 * reach, flip=True)
+        bk_stand(img, BK_RUN_B, guard, PASS_X)
+
+    def lob(img, i):  # up over the defender's hands and down into the cutter's, at the top of his jump
+        t = i / (LOB - 1)
+        up = math.sin(t * math.pi / 2)
+        x, lift = round(TAKEOFF_X + (CAUGHT[0] - TAKEOFF_X) * up), round(CAUGHT[1] * up)
+        bk_arena(img, 30 + i, c, trim, oc, wild=0.3)
+        others(img, i)
+        bk_stand(img, BK_JUMP if lift else BK_CROUCH, mate, x, lift=lift)
+        end = hands(*CAUGHT)
+        bk_ball(img, (START[0] + (end[0] - START[0]) * t, START[1] + (end[1] - START[1]) * t - 14 * math.sin(t * math.pi)))
+
+    def carry(img, i):  # caught: he cocks it back and glides to the rim, then brings it up and over
+        bk_arena(img, 36 + i, c, trim, oc, wild=0.6)
+        others(img, LOB + i)
+        if i < 2:
+            x, y = CAUGHT[0] + 1 + i, BK_FEET - len(BK_JUMP) + 1 - CAUGHT[1] + 3  # his head where the arms-up one was
+            ball = (x, y - 1)
+            spr = bk_sprite(BK_FLY, mate)
+        else:
+            x, y = BK_RIM_X0 + 3 - 13, BK_RIM_Y - 3
+            ball = (x + 13, y - 1)  # in his hand, over the rim
+            spr = bk_sprite(BK_SLAM, mate)
+        bk_shadow(img, x, small=True)
+        img.paste(spr, (x, y), spr)
+        bk_ball(img, ball)
+
+    def slam(img, i):  # he throws it down and hangs on the bent rim, the ball through the net and bouncing away
+        bk_arena(img, 40 + i, c, trim, oc, wild=1.0, bend=2 if i < 4 else 1, shake=(1, -1, 1, 0)[i] if i < 4 else 0)
+        others(img, LOB + 3 + i)
+        bk_shadow(img, HOOK[0], small=True)
+        spr = bk_sprite(BK_HANG[(i // 3) % 2], mate)
+        img.paste(spr, HOOK, spr)
+        y = BK_RIM_Y + 4 + (BK_FEET - 1 - BK_RIM_Y - 4) * (min(i, 3) / 3) ** 2 if i <= 3 else \
+            BK_FEET - 1 - 9 * math.sin((i - 3) / 3 * math.pi)
+        bk_ball(img, (BK_RIM_X0 + 4 - 3 * max(0, i - 3), y))
+        if i == 0:
+            bk_sparks(ImageDraw.Draw(img), BK_RIM_X0 + 3, BK_RIM_Y, 1, ((-4, -3), (-5, 1), (0, -5), (3, -4)))
+
+    def pointing(img, i):
+        closeup(img, 4, 50 + i, flashes=True, shift=(0, -(i // 2 % 2)))
+
+    return cut(setup, 12) + cut(lambda img, i: closeup(img, 0, i), 2, (2, 1)) + cut(windup, 3, (2, 2, 2)) + \
+        cut(lambda img, i: closeup(img, 2, 0, bg=BK_FLASH), 1) + cut(release, 4) + cut(lob, LOB, (1, 1, 1, 1, 1, 2)) + \
+        cut(carry, 3, (2, 2, 1)) + cut(slam, 7) + (cut(pointing, 8) if point else [])
 
 
 def milestone(alert):
@@ -2405,8 +2854,8 @@ def frames_for(alert):
         return turnover(alert)
     if k == 'milestone':
         return milestone(alert)
-    if k == 'dunk':  # a Wolves dunk; an alley-oop dunk plays the passer's lob first
-        return alley_oop(alert) if alert.get('alley') else dunk(alert)
+    if k == 'dunk':  # a Wolves dunk; an alley-oop dunk plays the passer's lob and ends on the dunker
+        return alley_oop(alert, point=False) if alert.get('alley') else dunk(alert)
     if k == 'big_run':
         return big_run(alert)
     if k == 'fantasy_flip':
