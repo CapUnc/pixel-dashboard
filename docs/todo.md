@@ -12,12 +12,12 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 - **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
 - **Review on the review page:** Penalty (the new penalty box, 35), Red card (the walk-off, 33), Second yellow (32), and the four shootout kicks (34). A shootout replay can be played from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN` and `nhl · 2025-11-01-DAL-at-FLA`.
-- **Review the basketball replays on the review page (to do 47):** Slam dunk, 10 rebounds, 10 assists and Alley-oop. Still open from the mock-ups: nobody has seen them on the board yet; all three use a full white flash, which may be harsh in a dark room; and rebounds and assists still end on the old count-up, not the card. Contact sheets and a sheet of other teams' colours are in `exports/basketball-47/`.
+- **Review the basketball replays on the review page (to do 47):** Slam dunk, 10 rebounds, 10 assists (the passer's pointing shot now held 1.6 s) and Alley-oop. Still open from the mock-ups: nobody has seen them on the board yet; all three use a full white flash, which may be harsh in a dark room; and rebounds and assists still end on the old count-up, not the card. Contact sheets and a sheet of other teams' colours are in `exports/basketball-47/`.
 - **Review the win screens on the review page (to do 39):** five tiles, one per sport. On the page each is a 6-second loop; on the board it stays up for a minute.
 - **Try the new console pieces (to dos 41 to 45):**
   - Teams: follow a team for a week, and watch it drop off by itself after its final.
   - Messages, Calendars: `+ Subscribe` with your Google calendar's "Secret address in iCal format", then switch on This week in Settings to see it.
-  - Photos: `Add photos` from your phone.
+  - Photos: the + beside Photos in Settings, from your phone (http://Matts-Mac-mini.local:8064).
   - On the NAS move, the photos folder is now mounted writable, so uploads work there too.
 
 ## Next
