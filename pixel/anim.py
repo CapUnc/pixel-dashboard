@@ -2549,6 +2549,9 @@ def rebound(alert):
         cut(flash, 1) + cut(clamp, 4) + cut(rip, 5) + cut(land, 14)
 
 
+POINT = 22  # frames on the passer pointing at the end of 10 assists, about 1.6 s (Matt: hold on him longer)
+
+
 def alley_oop(alert, point=True):
     """10 assists, and the alley-oop dunk: the passer's play, in four shots (to do 47). Wide: the point guard
     dribbles on the left, his man in front of him, and a teammate breaks for the basket; the guard picks the ball
@@ -2657,7 +2660,7 @@ def alley_oop(alert, point=True):
 
     return cut(setup, 12) + cut(lambda img, i: closeup(img, 0, i), 2, (2, 1)) + cut(windup, 3, (2, 2, 2)) + \
         cut(lambda img, i: closeup(img, 2, 0, bg=BK_FLASH), 1) + cut(release, 4) + cut(lob, LOB, (1, 1, 1, 1, 1, 2)) + \
-        cut(carry, 3, (2, 2, 1)) + cut(slam, 7) + (cut(pointing, 8) if point else [])
+        cut(carry, 3, (2, 2, 1)) + cut(slam, 7) + (cut(pointing, POINT) if point else [])
 
 
 def milestone(alert):

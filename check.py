@@ -587,7 +587,7 @@ assert _kit('center')['A'] == (4, 5, 6) and _kit('center')['T'] == _kit('center'
 assert _kit('guard')['H'] == _kit('guard')['h'] == _kit('guard')['T']  # big hair, no headband
 assert _kit('them')['S'] != _kit('dunker')['S']
 _ast, _oop = anim.frames_for(SAMPLES['10 assists']), anim.frames_for(SAMPLES['Alley-oop'])
-assert len(_ast) - len(anim.count_up(SAMPLES['10 assists'])) - len(_oop) == 8, (len(_ast), len(_oop))
+assert len(_ast) - len(anim.count_up(SAMPLES['10 assists'])) - len(_oop) == anim.POINT >= 20, (len(_ast), len(_oop))  # held on the passer
 _im = Image.new('RGB', (64, 64))
 _oop[12 + 4 + 6 + 1 + 4 + 5][0](_im, 0)  # the catch: the last picture of the lob
 _ball = [(x, y) for x in range(64) for y in range(64) if _im.getpixel((x, y)) == (235, 115, 35)]
