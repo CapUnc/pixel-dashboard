@@ -149,6 +149,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - The small players are letter maps (`spr()`); the big close-up players are `figure()`, built from joint angles, so a new pose is a line of numbers, not a new drawing.
 - `hero()` is the winner's close-up at the end: `'one'`, `'both'` or `'point'`.
 - A passing touchdown plays the receiving touchdown's replay; the card names the player.
+- The pick six is `pass_replay(alert, picked=True, six=True)`: the interception, then the run back. Kick and fumble returns are still `td_return` in `anim.py`.
 
 **Basketball close-ups:**
 - The ball is `closeup_ball()`, cut from the passer's lob drawing, so a flying ball matches the one in a player's hands. Rotate it only in quarter turns; other angles scramble its pixels.

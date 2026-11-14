@@ -5,6 +5,7 @@ watched in order. Newest first. Nothing in this folder is loaded by the app.
 
 | Date | What changed | To do | Before and after |
 |---|---|---|---|
+| 2026-11-14 | Review notes: running back's skin, bigger receiver and cornerback, new shoulder pads, the pick six rebuilt from the interception, the penalty box doorway fixed | 50 to 53 | [2026-11-14-review-notes](2026-11-14-review-notes/README.md) |
 | 2026-11-14 | Football: rushing touchdown, receiving touchdown, fumble and interception redone as replays that hide the ending | 49 | [2026-11-14-football-replays](2026-11-14-football-replays/README.md) |
 | 2026-11-14 | Hockey: the goal, empty-net goal and penalty shot redone as three-shot replays | 48 | [2026-11-14-basketball-hockey-replays](2026-11-14-basketball-hockey-replays/README.md) |
 | 2026-11-10 | Basketball: the dunk, alley-oop, 10 rebounds and 10 assists redone as wide shot, close-up, wide shot | 47 | [2026-11-14-basketball-hockey-replays](2026-11-14-basketball-hockey-replays/README.md) |

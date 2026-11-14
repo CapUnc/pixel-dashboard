@@ -626,6 +626,8 @@ for _name, _play, _shared in (('Rushing TD', _fb.run_replay, 16), ('Receiving TD
     assert len(_td) == len(_to) and all(_pic(x) == _pic(y) for x, y in zip(_td[:_shared], _to[:_shared])), _name
     assert _pic(_td[_shared + 2]) != _pic(_to[_shared + 2]), _name  # and then they part
 assert len(anim.frames_for(SAMPLES['Fumble'])) == 53 and len(anim.frames_for(SAMPLES['Interception'])) == 57
+_six, _int = anim.frames_for(SAMPLES['Pick six']), _fb.pass_replay(SAMPLES['Pick six'], True)
+assert all(_pic(x) == _pic(y) for x, y in zip(_six[:36], _int[:36])) and len(_six) > len(_int)  # the interception, then the return (to do 52)
 assert anim.card_alert(SAMPLES['Receiving TD'])['label'] == 'TOUCHDOWN' and 'td_pass' in anim.CARD_AFTER
 # HOT: not off one early basket
 from pixel.fantasy import big_beat as _bb

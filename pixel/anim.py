@@ -1500,11 +1500,15 @@ def penalty(alert):
         legs = HK_STRIDE[int(t * 12) % 2 if t < 0.55 else 1]
         rows = HK_SKATER + legs
         sy = (HI - 2 - len(rows)) - (HI - 2 - len(rows) - (PB_TOP - 11)) * up
-        if up > 0.5:  # inside: the boards hide his legs (through the open doorway you still see him)
-            art(d, sx, sy, rows, c)
         pb_boards(img, PB_TOP, PB_BOT, door)
         d.rectangle([LO, PB_ICE, HI, HI], fill=RINK_ICE)
-        if up <= 0.5:
+        if up > 0.5:  # inside: the boards hide his legs, but the open doorway is behind him (to do 53)
+            him = img.copy()
+            art(ImageDraw.Draw(him), sx, sy, rows, c)
+            img.paste(him.crop((0, 0, 64, PB_TOP)), (0, 0))
+            if door > 0:
+                img.paste(him.crop((PB_DOOR[0], PB_TOP, PB_DOOR[1] + 1, PB_BOT + 1)), (PB_DOOR[0], PB_TOP))
+        else:
             art(d, sx, sy, rows, c)
         if door == 0 and t > 0.85:  # the door shut: the clock on the glass starts
             pb_clock(img, 43, PB_GLASS_TOP + 4, minutes * 60)
@@ -3104,6 +3108,9 @@ def frames_for(alert):
     if k == 'td_return':
         return td_return(alert)
     if k == 'td_defense':
+        if alert.get('sub') == 'PICK SIX':  # the interception's replay, then the return (to do 52)
+            from pixel import football
+            return football.pass_replay(alert, picked=True, six=True)
         return td_return(alert)
     if k == 'two_point':
         return td_run(alert, '2-PT GOOD')

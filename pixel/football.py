@@ -5,7 +5,7 @@ The small players are letter maps (spr); the big ones are built from their joint
 import math
 import random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from pixel import anim
 from pixel.anim import LO, HI, INK, WHITE, YELLOW, FIELD, art, cut, jolted, hk_crowd, bk_sparks
@@ -190,7 +190,8 @@ def boom(img, k):
 
 
 BROWN = (150, 80, 40)
-DARK = ((141, 85, 54), (105, 60, 38))  # the receiver's and the cornerback's skin
+PALE = (SKIN, SKIN_D)
+DARK = ((141, 85, 54), (105, 60, 38))  # the running back's, the receiver's and the cornerback's skin
 
 
 def toned(im):
@@ -281,9 +282,9 @@ def stadium(img, crowd, zone_of, goal=45, bounce=None):
     for x in range(goal + 4, HI + 30, 6):  # the end zone's slanted paint
         d.line([(x, 24), (x - 14, HI)], fill=tuple(min(255, v + 40) for v in zone))
     d.rectangle([LO, 24, goal, HI], fill=FIELD)
-    for x in range(goal - 100, goal, 20):  # mown stripes, a yard line every 10
+    for x in range(goal - 160, goal, 20):  # mown stripes, a yard line every 10
         d.rectangle([max(LO, x), 24, max(LO, x + 9), HI], fill=(26, 124, 48))
-    for x in range(goal - 100, goal, 10):
+    for x in range(goal - 160, goal, 10):
         if x >= LO:
             d.line([(x, 24), (x, HI)], fill=(120, 190, 130))
     for x in range(LO, goal, 2):  # hash marks
@@ -361,11 +362,15 @@ def hero(img, k, col, crowd, style, confetti=True, skin=(SKIN, SKIN_D)):
         d.rectangle([3, 9 - 2 * b, 6, 15 - 2 * b], fill=WHITE, outline=INK)
     d.polygon([(15, 42 - b), (49, 42 - b), (45, HI), (19, HI)], fill=col, outline=INK)  # his chest
     d.polygon([(40, 44 - b), (48, 44 - b), (44, HI), (40, HI)], fill=dark)
-    d.rounded_rectangle([11, 36 - b, 53, 47 - b], 5, fill=col, outline=INK)  # shoulder pads
-    d.line([(14, 38 - b), (27, 38 - b)], fill=hi)
-    d.rectangle([40, 39 - b, 51, 45 - b], fill=dark)
-    for x in (14, 50):  # sleeve stripes
-        d.line([(x - 2, 45 - b), (x + 2, 45 - b)], fill=WHITE)
+    for x0, shade in ((8, col), (32, dark)):  # shoulder pads: a rounded cap each side, sloping down from the neck
+        cap = [x0, 35 - b, x0 + 24, 51 - b]
+        d.ellipse(cap, fill=col, outline=INK)
+        d.chord([cap[0] + 1, cap[1] + 1, cap[2] - 1, cap[3] - 1], 15, 165, fill=dark)  # the shadow under its lip
+        if shade == dark:
+            d.pieslice([cap[0] + 1, cap[1] + 1, cap[2] - 1, cap[3] - 1], 290, 20, fill=dark)
+        d.arc([cap[0] + 3, cap[1] + 2, cap[2] - 3, cap[3] - 4], 200, 300, fill=hi, width=2)
+        d.line([(x0 + 5, 47 - b), (x0 + 19, 47 - b)], fill=WHITE)  # the sleeve's stripe
+    d.line([(32, 42 - b), (32, 50 - b)], fill=INK)  # where the two halves lace together
     d.line([(27, 37 - b), (32, 43 - b), (37, 37 - b)], fill=WHITE, width=2)  # the collar
     d.rectangle([28, 33 - b, 36, 37 - b], fill=skin[1])
     top = 12 if style == 'both' else 10  # room for the ball over his head
@@ -437,7 +442,7 @@ def run_replay(alert, fumble):
         for x in (dx, rx):
             shadow(img, x, FEET, 5)
         stand(img, spr(SET, dfn, flip=True), dx, FEET - (k % 2))
-        stand(img, spr(LOWER if k >= 8 else step(k), att), rx, FEET)
+        stand(img, toned(spr(LOWER if k >= 8 else step(k), att)), rx, FEET)
 
     def close(img, k):
         d = close_field(img, k if not fumble or k < 3 else 2 + (k - 2) // 3, crowd)
@@ -445,11 +450,11 @@ def run_replay(alert, fumble):
         shadow(img, dh[0] + (6 if dp['lean'] < -80 else 0), 59, 12 if dp['lean'] < -40 else 8)
         shadow(img, rh[0] + (4 if rp['lean'] > 0 else -6), 59, 9)
         if fumble and k >= 3:  # the runner behind now: the defender is the one to watch
-            order = ((rh, rf, att, rp, False), (dh, df, dfn, dp, k == 7))
+            order = ((rh, rf, att, rp, False, DARK), (dh, df, dfn, dp, k == 7, PALE))
         else:
-            order = ((dh, df, dfn, dp, False), (rh, rf, att, rp, True))
-        for hip, f, col, pose, ball in order:
-            figure(d, hip, f, col, ball=ball, **pose)
+            order = ((dh, df, dfn, dp, False, PALE), (rh, rf, att, rp, True, DARK))
+        for hip, f, col, pose, ball, skin in order:
+            figure(d, hip, f, col, ball=ball, skin=skin, **pose)
         landed = 6
         if k == landed:  # someone lands: dust
             cx = 22 if fumble else 44
@@ -486,11 +491,11 @@ def run_replay(alert, fumble):
             d.point((39 + round(3 * math.cos(a)), 46 + round(math.sin(a))), YELLOW)
         if k < 7:
             shadow(img, 34 + k * 3, FEET, 5)
-            stand(img, spr(step(k), att), 34 + k * 3, FEET)
+            stand(img, toned(spr(step(k), att)), 34 + k * 3, FEET)
             return
         rx, hop = 53, (1 if k >= 10 and k % 2 else 0)
         shadow(img, rx, FEET, 5)
-        stand(img, spr(UP, att), rx, FEET - hop)
+        stand(img, toned(spr(UP, att)), rx, FEET - hop)
         ball = spr(BALL, att)
         if k == 7:
             stand(img, ball, rx + 5, FEET - 17)
@@ -507,7 +512,7 @@ def run_replay(alert, fumble):
         if k >= 2:
             flashes(d, k, LO, 19)
         shadow(img, 22, FEET, 8)
-        stand(img, spr(REEL, att, angle=-90), 22, FEET)
+        stand(img, toned(spr(REEL, att, angle=-90)), 22, FEET)
         for i in range(2):
             a = k * 0.9 + i * math.pi
             d.point((16 + round(3 * math.cos(a)), 46 + round(math.sin(a))), YELLOW)
@@ -521,7 +526,8 @@ def run_replay(alert, fumble):
             stand(img, spr(BALL, dfn), 7, FEET - 17 - k % 2)
 
     return (cut(wide, 10) + cut(hit, 8, (2, 2, 2, 3, 3, 2, 2, 2)) + cut(taken if fumble else score, 12)
-            + cut(lambda img, k: hero(img, k, dfn if fumble else att, crowd, 'point' if fumble else 'one', not fumble), 13))
+            + cut(lambda img, k: hero(img, k, dfn if fumble else att, crowd, 'point' if fumble else 'one', not fumble,
+                                    PALE if fumble else DARK), 13))
 
 
 # ---------------------------------------------------------------- the pass: touchdown or interception
@@ -535,8 +541,9 @@ TUMBLE = dict(lean=-42, legs=((70, 30), (40, 5)), arms=((170, 190), (140, 170)))
 LANDED = dict(lean=8, legs=((14, 0), (-14, -6)), arms=((36, 122), (26, 108)))
 
 
-def pass_replay(alert, picked):
-    """The receiving (or passing) touchdown, or (picked) the same throw taken by the cornerback."""
+def pass_replay(alert, picked, six=False):
+    """The receiving (or passing) touchdown, or (picked) the same throw taken by the cornerback; six: he then runs
+    it all the way back."""
     c, other = anim.colors(alert)
     att, dfn = (other, c) if picked else (c, other)
     crowd = (att, dfn)  # the same stands whoever ends up with it
@@ -546,10 +553,10 @@ def pass_replay(alert, picked):
 
     def throw(img, k):  # midfield, no end zone in sight: they run off down the field, he sets and lets it go
         d = stadium(img, crowd, att, 99)
-        for i, (x, col) in enumerate(((41 + k * 5, dfn), (32 + k * 5, att))):  # the corner a step ahead of him
-            if x < HI + 8:
-                shadow(img, x, FEET, 5)
-                stand(img, toned(spr(NB_A if (k + i) % 2 else NB_B, col)), x, FEET)
+        for i, (x, col) in enumerate(((51 + k * 5, dfn), (34 + k * 5, att))):  # the corner a step ahead of him
+            if x < HI + 10:  # drawn like the quarterback, at his size
+                shadow(img, x + 1, FEET, 5)
+                figure(d, (x, None), 1, col, s=0.6, ground=FEET + 1, skin=DARK, **STRIDE[(k + i) % 2])
         qx = 15 - min(k, 4) * 1.5  # his drop back
         arm = ((30, 110), (50, 100)) if k < 6 else ((-125, -170), (60, 80)) if k < 9 else \
             ((150, 165), (20, 40)) if k == 9 else ((80, 50), (-20, 10))
@@ -654,5 +661,28 @@ def pass_replay(alert, picked):
             stand(img, toned(spr(UP, att)), 43, FEET - hop)
             stand(img, spr(BALL, att), 48, FEET - 17 - hop)
 
-    return (cut(throw, 14) + cut(sky, 4, (2, 2, 2, 2)) + cut(jump, 8, (1, 1, 2, 2, 2, 3, 2, 2)) + cut(after, 7)
-            + cut(lambda img, k: hero(img, k, dfn if picked else att, crowd, 'point' if picked else 'both', not picked, DARK), 13))
+    def back(img, k):  # the pick six: the camera runs with him the length of the field, into the far end zone
+        goal = max(30, 118 - k * 8)  # drawn going right, then the whole picture is turned round: he's going left
+        d = stadium(img, crowd, dfn, goal, bounce=k if goal == 30 else None)
+        x = 22 + k
+        if goal == 30:
+            flashes(d, k, LO, 19)
+            if k < 13:
+                d.rectangle([goal - 2, 24, goal + 1, HI], fill=YELLOW)
+        chase = 12 - k * 2.5  # the one man with a chance, falling behind
+        if chase > -8:
+            shadow(img, chase, FEET, 5)
+            stand(img, spr(NB_A if k % 2 else NB_B, att), chase, FEET)
+        shadow(img, x if goal > 30 else 40, FEET, 5)
+        if k < 13:
+            stand(img, toned(spr(RUN_A if k % 2 else RUN_B, dfn)), x, FEET)
+        else:
+            stand(img, toned(spr(UP, dfn)), 40, FEET - k % 2)
+            stand(img, spr(BALL, dfn), 45, FEET - 17 - k % 2)
+        img.paste(ImageOps.mirror(img))
+
+    shared = cut(throw, 14) + cut(sky, 4, (2, 2, 2, 2)) + cut(jump, 8, (1, 1, 2, 2, 2, 3, 2, 2))
+    if six:
+        return shared + cut(back, 17) + cut(lambda img, k: hero(img, k, dfn, crowd, 'one', True, DARK), 13)
+    return shared + cut(after, 7) + cut(
+        lambda img, k: hero(img, k, dfn if picked else att, crowd, 'point' if picked else 'both', not picked, DARK), 13)

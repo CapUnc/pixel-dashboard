@@ -17,35 +17,13 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
   - Photos: the + beside Photos in Settings, from your phone (http://Matts-Mac-mini.local:8064).
   - On the NAS move, the photos folder is now mounted writable, so uploads work there too.
 
-- **Review the rest of the football replays on the review page (to do 49):** Fumble and Interception have no verdict yet. Your notes on Rushing TD and Receiving TD are to dos 50 and 51.
+- **Review the football replays again on the review page (to dos 49 to 52):** Rushing TD, Fumble, Receiving TD, Interception and Pick six all changed from your notes. Things to judge: the new shoulder pads in the last close-up, and the pick six's run back.
+- **Review Penalty on the review page (to do 53):** the doorway no longer covers him as he steps in.
 - **Review the last two hockey replays on the review page (to do 48):** Hockey goal and Empty-net goal. The other six are approved. Nobody has seen any of them on the board yet.
 
 ## Next
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
-
-50. **Rushing TD: the running back should be African American** (Matt's review note, 2026-11-14).
-    - In `pixel/football.py`, `run_replay` draws the runner with the default skin. Give him the darker skin (`DARK`) in all three places: the small player in the wide shots (`toned()`), the big player in the close-up (`figure(..., skin=DARK)`), and the scorer's close-up at the end (`hero(..., skin=DARK)`).
-    - The fumble shares the run's opening, so its runner changes too. The defender stays as he is unless you say otherwise.
-    - Small change, no new drawings. Re-render Rushing TD and Fumble on the review page.
-
-51. **Receiving TD: bigger receiver and cornerback in the opening, better shoulder pads in the last close-up** (Matt's review note, 2026-11-14).
-    - **Opening:** the quarterback is drawn at about 24 pixels tall and the receiver and cornerback at 17, so they look small beside him. Draw the two of them the same way as the quarterback (`figure()` at size 0.6, with running poses) so all three match. Check they still clear each other as they run off.
-    - **"Match the other throwing TD animations to it":** the interception shares this opening, so it follows by itself. The pick six follows once to do 52 is built. A passing touchdown already plays this replay. Say if you meant anything else.
-    - **Shoulder pads:** in `hero()` the pads are one flat rounded block. Redraw them as two rounded caps that slope down from the neck, with a collar gap, a highlight on top and a shadow underneath, and the sleeves coming out from under them. This changes all four football close-ups (they share `hero()`).
-    - Mock-up of the new pads and the new opening first, for sign-off. Then re-render all four tiles.
-
-52. **Pick six: use the new interception replay, then add the return** (Matt's review note, 2026-11-14).
-    - Today the pick six (`td_return` in `pixel/anim.py`) opens with the old pass play.
-    - New: play the interception replay (`pass_replay(alert, picked=True)`) up to the cornerback coming down with the ball. Then a wide shot of him running it back the other way, the field sliding by, into the far end zone, the goal line lighting up as he crosses. Then his close-up with confetti. The card says TOUCHDOWN, PICK SIX.
-    - Up to the catch it stays the same pictures as the receiving touchdown and the interception, so it hides its ending too.
-    - The fumble return touchdown could get the same treatment from the fumble replay. Not asked for; say if you want it.
-    - Plan and contact sheets first, then the review page. Add an entry to the animation timeline (`tools/archive.py ... before` first).
-
-53. **Penalty: the dark doorway covers the player as he steps into the box** (Matt's review note, 2026-11-14).
-    - In `penalty()` in `pixel/anim.py`, once he is inside the box the boards are drawn over him, and `pb_boards()` paints the dark doorway along with them. So the black sits on top of him while the door is still open.
-    - Fix: draw the dark doorway first, as background, then the player, then only the boards either side. He is covered only once the door has shut.
-    - This is a bug fix to an alert already on the review page. Re-render the Penalty tile after.
 
 ### Later
 
