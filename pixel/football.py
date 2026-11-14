@@ -362,15 +362,18 @@ def hero(img, k, col, crowd, style, confetti=True, skin=(SKIN, SKIN_D)):
         d.rectangle([3, 9 - 2 * b, 6, 15 - 2 * b], fill=WHITE, outline=INK)
     d.polygon([(15, 42 - b), (49, 42 - b), (45, HI), (19, HI)], fill=col, outline=INK)  # his chest
     d.polygon([(40, 44 - b), (48, 44 - b), (44, HI), (40, HI)], fill=dark)
-    for x0, shade in ((8, col), (32, dark)):  # shoulder pads: a rounded cap each side, sloping down from the neck
-        cap = [x0, 35 - b, x0 + 24, 51 - b]
-        d.ellipse(cap, fill=col, outline=INK)
-        d.chord([cap[0] + 1, cap[1] + 1, cap[2] - 1, cap[3] - 1], 15, 165, fill=dark)  # the shadow under its lip
-        if shade == dark:
-            d.pieslice([cap[0] + 1, cap[1] + 1, cap[2] - 1, cap[3] - 1], 290, 20, fill=dark)
-        d.arc([cap[0] + 3, cap[1] + 2, cap[2] - 3, cap[3] - 4], 200, 300, fill=hi, width=2)
-        d.line([(x0 + 5, 47 - b), (x0 + 19, 47 - b)], fill=WHITE)  # the sleeve's stripe
-    d.line([(32, 42 - b), (32, 50 - b)], fill=INK)  # where the two halves lace together
+    # shoulder pads under the jersey: one broad yoke, nearly flat across the top, squared off at the shoulders
+    # (the shape of FB_FRONT's shoulders in anim.py, which Matt approved). No curved lower edge: the chest stays flat.
+    d.polygon([(26, 36 - b), (38, 36 - b), (51, 38 - b), (55, 41 - b), (55, 47 - b), (52, 49 - b), (12, 49 - b),
+               (9, 47 - b), (9, 41 - b), (13, 38 - b)], fill=col, outline=INK)
+    d.polygon([(41, 37 - b), (51, 39 - b), (54, 41 - b), (54, 47 - b), (52, 48 - b), (41, 48 - b)], fill=dark)
+    d.line([(17, 49 - b), (40, 49 - b)], fill=col)  # the yoke runs into the chest: no line across it
+    d.line([(41, 49 - b), (47, 49 - b)], fill=dark)
+    d.line([(14, 39 - b), (25, 37 - b)], fill=hi)
+    for x, seam in ((16, dark), (48, INK)):  # where each shoulder cap meets the yoke
+        d.line([(x, 40 - b), (x, 48 - b)], fill=seam)
+    for x in (10, 50):  # sleeve stripes
+        d.line([(x, 46 - b), (x + 4, 46 - b)], fill=WHITE)
     d.line([(27, 37 - b), (32, 43 - b), (37, 37 - b)], fill=WHITE, width=2)  # the collar
     d.rectangle([28, 33 - b, 36, 37 - b], fill=skin[1])
     top = 12 if style == 'both' else 10  # room for the ball over his head

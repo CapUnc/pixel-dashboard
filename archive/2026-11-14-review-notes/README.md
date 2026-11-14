@@ -4,7 +4,8 @@ Changes from Matt's notes on the review page, the same day the football replays 
 
 - **Rushing TD and Fumble (50):** the running back is African American.
 - **Receiving TD and Interception (51):** in the opening the receiver and cornerback are drawn like the quarterback,
-  at his size. The shoulder pads in the last close-up are two rounded caps (this shows in all the football close-ups).
+  at his size. The shoulder pads in the last close-up are one broad flat yoke, squared at the shoulders (this shows in all the
+  football close-ups). A first try, two rounded caps, looked wrong and lasted an hour.
 - **Pick six (52):** now the interception's replay, then the cornerback runs it back the length of the field.
 - **Penalty (53):** the dark doorway no longer covers the player as he steps into the box.
 
