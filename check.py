@@ -609,6 +609,10 @@ assert _draw(anim.frames_for(SAMPLES['Shootout save (hockey)'])[39]) == _draw(_p
 assert anim.hk_duel(SAMPLES['Penalty shot goal'], True)[4] and anim.hk_duel(SAMPLES['Penalty shot save'], False)[4]
 assert not anim.hk_duel(SAMPLES['Penalty shot save'], True)[4]  # the visitors scoring: the building stays quiet
 assert len(anim.frames_for(SAMPLES['Empty-net goal'])) == len(anim.frames_for(SAMPLES['Hockey goal']))
+_en = Image.new('RGB', (64, 64))
+anim.frames_for(SAMPLES['Empty-net goal'])[8 + 4 + 3 + 9][0](_en, 0)  # the last slow picture: the puck at the goal line
+_puck = [y for x in range(64) for y in range(64) if _en.getpixel((x, y)) == (34, 34, 42)]
+assert _puck and min(_puck) > 40, _puck  # an empty-netter slides in along the ice, it doesn't go top corner
 # HOT: not off one early basket
 from pixel.fantasy import big_beat as _bb
 _row = {'pts': 2.0, 'proj': 40.0, 'played': 0.05, 'state': 'in'}

@@ -9,6 +9,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - **The spec:** `/Users/Sather/Downloads/Pixel Display Spec for Claude Code.md`. `docs/spec-changes.md` overrides it, one dated row per decision. Add a row whenever behaviour changes.
 - **What's open:** `docs/todo.md` holds only open work: "Waiting on Matt", then numbered groups under "Next". Finished work is removed from it; the record is `docs/spec-changes.md` plus git.
 - **Device measurements:** `docs/device-notes.md` (what the real Pixoo does, measured and filmed). `docs/alert-design-plan.md` covers the alert design that came out of them.
+- **Old animations:** `archive/alerts-2026-11/` keeps the basketball and hockey alerts that to dos 47 and 48 replaced, as GIFs and the old code. Nothing there is loaded.
 - Other docs: `docs/nas-setup.md` (the pending Docker/NAS move), `docs/first-checks.md`, `docs/review-fixes-plan.md` (history), `docs/future-ideas.md`.
 
 ## How Matt works (follow these)
@@ -137,6 +138,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - `cut(draw, n, holds)` builds a shot. A picture held twice is slow motion (the timeline is still 75 ms a frame).
 
 **Hockey's replays** (the goal, the penalty shot, shootout attempts):
+- `hk_open_net()` is the empty net's close-up: the puck slides in along the ice.
 - `hk_closeup()` gives the close-up, straight on at Matt's goalie at twice size; `hk_scores()` is the puck going in; `hk_after()` is the net straight on and wide afterwards (the horn, or the save).
 - The goalie is sized to the net: his mask reaches the crossbar. Keep that if either moves.
 - A goal's flash is `red_wash()` (the goal light), not a white frame.

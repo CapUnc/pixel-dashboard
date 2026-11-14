@@ -1031,7 +1031,7 @@ def hk_scores(face, img, i, k, lean):
 def hk_after(c, other, goalie, scored, cheering):
     """The net straight on and wide, after the shot, as a draw function. scored: the lamp turning, the red wash, the
     puck in the bulged corner, the goalie sunk, the bottle on the ice, and the scorer skating past in front with his
-    stick in the air. Saved: no light, the goalie tall with the puck in his raised glove, hopping, the bottle still on
+    stick in the air (an empty net: the puck low at the back, the bottle still up). Saved: no light, the goalie tall with the puck in his raised glove, hopping, the bottle still on
     the net, and the shooter gliding away. goalie: Matt's goalie, or None for an empty net."""
     x0, x1, y0, y1 = HK_NET
     sy = HI - 2 - len(HK_SKATER) - len(HK_STRIDE[0])
@@ -1047,17 +1047,20 @@ def hk_after(c, other, goalie, scored, cheering):
         d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 1], fill=HK_NET_DARK)
         for x in range(x0 + 2, x1 - 1, 2):
             for y in range(y0 + 2, y1, 2):
-                d.point((x + (1 if scored and y < 30 and x > 38 else 0), y), MESH)
+                d.point((x + (1 if scored and goalie and y < 30 and x > 38 else 0), y), MESH)
         d.rectangle([x0, y0, x0 + 1, y1], fill=NET_RED)
         d.rectangle([x1 - 1, y0, x1, y1], fill=NET_RED)
         d.rectangle([x0, y0, x1, y0 + 1], fill=NET_RED)
         goal_lamp(d, 27, 15, scored, i / 24)
         if scored:
-            d.rectangle([43, 42, 45, 43], fill=PUCK)
-            d.point((43, 42), HK_RIM)
+            px = 43 if goalie else 31  # the puck where it went in: under the bulged corner, or slid to the back
+            d.rectangle([px, 42, px + 2, 43], fill=PUCK)
+            d.point((px, 42), HK_RIM)
             if goalie:
                 img.paste(goalie, (18, 24), goalie)  # sunk on his pads (he stands at 21)
-            hk_bottle(img, 51, 50, c, turn=1)
+                hk_bottle(img, 51, 50, c, turn=1)  # knocked off, on the ice
+            else:
+                hk_bottle(img, 20, 15, c)  # a slider doesn't shake it off the net
             red_wash(img, i)
             art(ImageDraw.Draw(img), -22 + 6 * i, sy + 1, HK_CHEER + HK_STRIDE[(i // 2) % 2], c)
         else:
@@ -1070,6 +1073,49 @@ def hk_after(c, other, goalie, scored, cheering):
             art(d, sx, sy + 2, HK_SKATER + HK_STRIDE[1], c)
             d.line([(sx + 15, sy + 14), (sx + 20, sy + 23)], fill=STICK, width=2)  # his stick, down
             d.line([(sx + 20, sy + 23), (sx + 24, sy + 23)], fill=STICK, width=2)
+    return draw
+
+
+def hk_open_net(c, other, cheering):
+    """The empty net close up and straight on, as a draw function of pictures 0..13: the whole net with nobody in
+    it, the ice in front. Pictures 0..4 (slow motion): the puck slides in from our side along the ice, shrinking, its
+    track behind it. Pictures 5..13 (full speed): it's over the line and into the back of the net, low, the mesh
+    pushed out round it, a jolt, and the light washes the picture red."""
+    X0, X1, BAR, LINE = 8, 55, 12, 46  # the posts, the crossbar's top row, the goal line
+    IN = (32, 41)  # where it hits the back of the net
+
+    def draw(img, n):
+        i = n - 5  # pictures since it crossed the line
+        scene = Image.new('RGB', (64, 64))
+        d = ImageDraw.Draw(scene)
+        hk_crowd(scene, LO, BAR - 1, c, other, big=True, bounce=n if i >= 0 and cheering else None)
+        d.rectangle([LO, BAR, HI, LINE - 1], fill=(22, 24, 36))  # the boards behind the net, in the dark
+        d.rectangle([LO, LINE, HI, HI], fill=RINK_ICE)
+        d.ellipse([6, LINE - 12, 57, LINE + 24], fill=CREASE)
+        d.rectangle([X0 + 3, BAR + 3, X1 - 3, LINE - 1], fill=HK_NET_DARK)  # inside the net, its floor the ice
+        d.rectangle([X0 + 3, LINE - 5, X1 - 3, LINE - 1], fill=(96, 108, 132))
+        amp = (5, 4, 3, 2, 1.5, 1, 1, 0.5, 0.5)[i] if i >= 0 else 0
+        for x in range(X0 + 3, X1 - 2):
+            for y in range(BAR + 3, LINE):
+                push = amp * math.exp(-((x - IN[0]) ** 2 + (y - IN[1]) ** 2) / 60)
+                if (x + y) % 6 == 0 or round(x - y - 1.4 * push) % 6 == 0:
+                    d.point((x, y), HK_MESH if push < 0.8 else (190, 195, 205))
+        d.rectangle([LO, LINE, HI, LINE + 1], fill=RINK_RED)  # the goal line
+        d.rectangle([X0, BAR, X1, BAR + 2], fill=NET_RED)
+        for x in (X0, X1 - 2):
+            d.rectangle([x, BAR, x + 2, LINE + 1], fill=NET_RED)
+            d.line([(x, BAR), (x, LINE + 1)], fill=(255, 110, 100))
+        d.line([(X0, BAR), (X1, BAR)], fill=(255, 110, 100))
+        hk_bottle(scene, 40, BAR - 8, c)
+        u = ease(min(n, 4) / 4)
+        at = (18 + (IN[0] - 18) * u, 60 + (LINE + 2 - 60) * u)
+        d.line([(18, HI), at], fill=(196, 210, 228), width=2)  # its track on the ice
+        if i < 0:
+            hk_puck(d, at[0], at[1], 6 - 3 * u)
+        else:
+            hk_puck(d, IN[0], (44, 42, 41, 41, 41, 41, 41, 41, 41)[i], 2.5)
+            red_wash(scene, n)
+        jolted(img, scene, ((0, -2), (0, 1), (0, 0))[i] if 0 <= i < 3 else (0, 0))
     return draw
 
 
@@ -1088,7 +1134,8 @@ def hockey_goal(alert, with_goalie=True):
     puck, plants his skates and winds up (slow motion), then drives through it onto his front knee, the puck gone
     in a streak with ice chips off the blade. Close up and straight on: slow motion as the puck comes from our side
     for the top corner and the goalie leans for it a beat late; then full speed, the net bulges and the light goes
-    red (hk_scores). Wide and straight on: the horn (hk_after). Empty net: the same with no goalie."""
+    red (hk_scores). Wide and straight on: the horn (hk_after). Empty net: the same shot kept flat along the ice,
+    then the puck sliding into the open net (hk_open_net), then the horn with nobody in goal."""
     c, other, goalie, goalie2, cheering = hk_duel(alert, True)
     if not with_goalie:
         goalie = goalie2 = None
@@ -1139,8 +1186,9 @@ def hockey_goal(alert, with_goalie=True):
             for dx, dy in ((2, -3), (4, -1), (3, -5)):
                 d.point((bx + dx, py + dy), (150, 200, 255))
         elif i == 1:
-            d.line([(X + 26, py), (HI, py - 9)], fill=(120, 130, 150))
-            d.line([(X + 40, py - 4), (HI, py - 9)], fill=PUCK, width=2)
+            rise = 9 if with_goalie else 0  # up for the corner, or flat along the ice at an empty net
+            d.line([(X + 26, py), (HI, py - rise)], fill=(120, 130, 150))
+            d.line([(X + 40, py - rise * 4 // 9), (HI, py - rise)], fill=PUCK, width=2)
             rnd = random.Random(3)
             for _ in range(8):
                 d.point((X + 24 + rnd.randrange(10), py - rnd.randrange(7)), (150, 200, 255))
@@ -1153,8 +1201,11 @@ def hockey_goal(alert, with_goalie=True):
         u = i / (FLY - 1)
         face(img, i, 0.8 * u, flight(i), tail=flight(i - 1)[:2] if i else None, lift=round(2 * u))
 
-    return cut(rush, 8) + cut(windup, 2, (2, 2)) + cut(fire, 3) + cut(shot, FLY, (2,) * FLY) + \
-        cut(lambda img, i: hk_scores(face, img, i, FLY, 0.8), 9) + cut(hk_after(c, other, goalie, True, cheering), 16)
+    start, horn = cut(rush, 8) + cut(windup, 2, (2, 2)) + cut(fire, 3), cut(hk_after(c, other, goalie, True, cheering), 16)
+    if not with_goalie:
+        slide = hk_open_net(c, other, cheering)
+        return start + cut(slide, FLY, (2,) * FLY) + cut(lambda img, i: slide(img, FLY + i), 9) + horn
+    return start + cut(shot, FLY, (2,) * FLY) + cut(lambda img, i: hk_scores(face, img, i, FLY, 0.8), 9) + horn
 
 
 GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
