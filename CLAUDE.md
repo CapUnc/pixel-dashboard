@@ -9,7 +9,7 @@ This file is the map. Read it before changing anything, so you don't have to red
 - **The spec:** `/Users/Sather/Downloads/Pixel Display Spec for Claude Code.md`. `docs/spec-changes.md` overrides it, one dated row per decision. Add a row whenever behaviour changes.
 - **What's open:** `docs/todo.md` holds only open work: "Waiting on Matt", then numbered groups under "Next". Finished work is removed from it; the record is `docs/spec-changes.md` plus git.
 - **Device measurements:** `docs/device-notes.md` (what the real Pixoo does, measured and filmed). `docs/alert-design-plan.md` covers the alert design that came out of them.
-- **Old animations:** `archive/alerts-2026-11/` keeps the basketball and hockey alerts that to dos 47 and 48 replaced, as GIFs and the old code. Nothing there is loaded.
+- **Animation timeline:** `archive/README.md` lists every replaced alert animation, newest first, each with before and after GIFs. Nothing there is loaded. When you replace an alert's animation, add an entry: run `tools/archive.py <date>-<what> before "Sample name"` ahead of the change and again with `after` once it is built, then add the folder's README and a row in the timeline.
 - Other docs: `docs/nas-setup.md` (the pending Docker/NAS move), `docs/first-checks.md`, `docs/review-fixes-plan.md` (history), `docs/future-ideas.md`.
 
 ## How Matt works (follow these)
@@ -143,6 +143,12 @@ This file is the map. Read it before changing anything, so you don't have to red
 - The goalie is sized to the net: his mask reaches the crossbar. Keep that if either moves.
 - A goal's flash is `red_wash()` (the goal light), not a white frame.
 - A shootout attempt plays the penalty shot's first 40 frames, so the result has to be on screen inside them.
+
+**Football's replays** (`pixel/football.py`: rushing and receiving touchdowns, the fumble, the interception):
+- `run_replay(alert, fumble)` and `pass_replay(alert, picked)`. Each pair must stay the same pictures up to its reveal (the BOOM, or the flash at the catch); `check.py` holds them to it. Change the shared part in one place only.
+- The small players are letter maps (`spr()`); the big close-up players are `figure()`, built from joint angles, so a new pose is a line of numbers, not a new drawing.
+- `hero()` is the winner's close-up at the end: `'one'`, `'both'` or `'point'`.
+- A passing touchdown plays the receiving touchdown's replay; the card names the player.
 
 **Basketball close-ups:**
 - The ball is `closeup_ball()`, cut from the passer's lob drawing, so a flying ball matches the one in a player's hands. Rotate it only in quarter turns; other angles scramble its pixels.

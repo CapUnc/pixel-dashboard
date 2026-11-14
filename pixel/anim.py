@@ -460,12 +460,6 @@ def pass_play(off, dfn, ending, label, flight_view=True, only_arrive=False, run_
     return seg(drop, 24) + (seg(flight, 16) if flight_view else []) + seg(arrive, 26) + beat(arrive)
 
 
-def td_pass(alert, label):
-    """A pass play that ends in the end zone, the receiver hauling it in."""
-    c, other = colors(alert)
-    return pass_play(c, other, 'catch', label) + celebrate(alert, label)
-
-
 def celebrate(alert, label):
     """The scorer facing us, ball under his arm, fireworks behind him."""
     c, _ = colors(alert)
@@ -653,14 +647,6 @@ def kick(alert, label, outcome):
 def blocked_kick(alert, label):
     """The same kick as every field goal, until a defender dives in from the side and blocks it."""
     return kick(alert, label, 'BLOCKED')
-
-
-def turnover(alert):
-    """An interception or a fumble: the same opening as a pass or a run, so it could still be a touchdown, until
-    the ball changes hands. Then who took it."""
-    c, other = colors(alert)  # c: the defense that took it
-    play = pass_play(other, c, 'int', '', run_in=True) if alert.get('sub') == 'INTERCEPTION' else run_play(other, c, 'fumble', '')
-    return play + _end(banner(alert, c, [alert.get('sub', ''), alert.get('player', '')]))
 
 
 def safety(alert):
@@ -3110,10 +3096,11 @@ def frames_for(alert):
     k, label = alert['kind'], alert.get('label', '')
     if k == 'severe':
         return banner(alert, RED, [alert['sub']] + alert.get('details', [])[:2]) * 2
-    if k == 'td_rush':
-        return td_run(alert, 'TOUCHDOWN')
-    if k == 'td_pass':
-        return td_pass(alert, 'TOUCHDOWN')
+    if k in ('td_rush', 'td_pass') or (k == 'big_play' and label == 'TURNOVER'):
+        from pixel import football  # the replays (to do 49); it imports this module, so not at the top
+        if k == 'td_rush' or (k == 'big_play' and alert.get('sub') != 'INTERCEPTION'):
+            return football.run_replay(alert, fumble=k == 'big_play')
+        return football.pass_replay(alert, picked=k == 'big_play')
     if k == 'td_return':
         return td_return(alert)
     if k == 'td_defense':
@@ -3152,8 +3139,6 @@ def frames_for(alert):
         return walk_off(alert)
     if k == 'win':
         return win(alert)  # the same for every sport (basketball's jump shot is gone)
-    if k == 'big_play' and label == 'TURNOVER':
-        return turnover(alert)
     if k == 'milestone':
         return milestone(alert)
     if k == 'dunk':  # a Wolves dunk; an alley-oop dunk plays the passer's lob and ends on the dunker
@@ -3178,7 +3163,7 @@ def _end(parts):
     return [] if _ACTION_ONLY[0] else parts
 
 
-CARD_AFTER = {'td_rush', 'td_return', 'td_defense', 'fg_good', 'extra_point', 'fg_miss', 'blocked', 'safety',
+CARD_AFTER = {'td_rush', 'td_pass', 'td_return', 'td_defense', 'fg_good', 'extra_point', 'fg_miss', 'blocked', 'safety',
               'goal_hockey', 'empty_net', 'penalty', 'ps_goal', 'ps_save', 'goal_soccer', 'pk_goal', 'pk_save',
               'pk_miss', 'own_goal', 'home_run', 'run_scored', 'walk_off', 'dunk', 'yellow_card', 'red_card'}  # plus turnovers (big_play TURNOVER)
 LABELS = {'fg_good': 'GOOD!', 'extra_point': 'GOOD!', 'fg_miss': 'NO GOOD', 'blocked': 'BLOCKED!', 'goal_hockey': 'GOAL!',
@@ -3307,11 +3292,6 @@ def recipe(alert):
                 img.paste(card_img.crop((0, -off, 64, 64)) if off else card_img, (0, 0))
             return draw
         steps = [(drop(k), 0, 60) for k in range(6)]
-    elif alert['kind'] == 'td_pass':
-        c, other = colors(alert)
-        action = pass_play(c, other, 'catch', alert['label'], flight_view=False, only_arrive=True, run_in=True)
-        steps = [(fn, t, 60) for fn, t in action]  # the run-in and the catch: about 2.4 s
-        steps.append((action[-1][0], action[-1][1], 800))  # beat: the catch made, in the end zone
     elif alert['kind'] in CARD_AFTER or (alert['kind'] == 'big_play' and alert.get('label') == 'TURNOVER'):
         _ACTION_ONLY[0] = True  # the approved action as it is, without its old text ending
         try:

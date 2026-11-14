@@ -17,6 +17,7 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
   - Photos: the + beside Photos in Settings, from your phone (http://Matts-Mac-mini.local:8064).
   - On the NAS move, the photos folder is now mounted writable, so uploads work there too.
 
+- **Review the football replays on the review page (to do 49):** Rushing TD, Receiving TD, Fumble and Interception. They are live already; say what to change.
 - **Review the hockey replays on the review page (to do 48):** Hockey goal, Empty-net goal, Power-play goal, Shorthanded goal, Penalty shot goal, Penalty shot save, and the two hockey shootout tiles (they play the penalty shot's first 40 frames). Nobody has seen them on the board yet. Things to judge: the red wash when the light comes on (about two seconds), and the goalie, who is one drawing, so he slides and lifts as a whole. Contact sheets are in `exports/hockey-48/`.
 
 ## Next

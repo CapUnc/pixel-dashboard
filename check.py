@@ -613,6 +613,20 @@ _en = Image.new('RGB', (64, 64))
 anim.frames_for(SAMPLES['Empty-net goal'])[8 + 4 + 3 + 9][0](_en, 0)  # the last slow picture: the puck at the goal line
 _puck = [y for x in range(64) for y in range(64) if _en.getpixel((x, y)) == (34, 34, 42)]
 assert _puck and min(_puck) > 40, _puck  # an empty-netter slides in along the ice, it doesn't go top corner
+# Football's replays (to do 49): each pair hides its ending. With the same two teams, the rushing touchdown and the
+# fumble are the same pictures up to the BOOM, the receiving touchdown and the interception up to the catch's flash.
+from pixel import football as _fb
+def _pic(step):
+    im = Image.new('RGB', (64, 64))
+    step[0](im, step[1])
+    return im.tobytes()
+_flip = lambda a: {**a, 'team': a['other'], 'other': a['team']}  # a turnover's alert belongs to the defence
+for _name, _play, _shared in (('Rushing TD', _fb.run_replay, 16), ('Receiving TD', _fb.pass_replay, 30)):
+    _td, _to = _play(SAMPLES[_name], False), _play(_flip(SAMPLES[_name]), True)
+    assert len(_td) == len(_to) and all(_pic(x) == _pic(y) for x, y in zip(_td[:_shared], _to[:_shared])), _name
+    assert _pic(_td[_shared + 2]) != _pic(_to[_shared + 2]), _name  # and then they part
+assert len(anim.frames_for(SAMPLES['Fumble'])) == 53 and len(anim.frames_for(SAMPLES['Interception'])) == 57
+assert anim.card_alert(SAMPLES['Receiving TD'])['label'] == 'TOUCHDOWN' and 'td_pass' in anim.CARD_AFTER
 # HOT: not off one early basket
 from pixel.fantasy import big_beat as _bb
 _row = {'pts': 2.0, 'proj': 40.0, 'played': 0.05, 'state': 'in'}
