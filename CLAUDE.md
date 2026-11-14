@@ -136,6 +136,12 @@ This file is the map. Read it before changing anything, so you don't have to red
 - `bk_arena()` draws the side-on court and basket. The small players are the `BK_*` letter maps, drawn with `bk_stand()`; `bk_kit()` gives each one the look of the close-up he cuts to.
 - `cut(draw, n, holds)` builds a shot. A picture held twice is slow motion (the timeline is still 75 ms a frame).
 
+**Hockey's replays** (the goal, the penalty shot, shootout attempts):
+- `hk_closeup()` gives the close-up, straight on at Matt's goalie at twice size; `hk_scores()` is the puck going in; `hk_after()` is the net straight on and wide afterwards (the horn, or the save).
+- The goalie is sized to the net: his mask reaches the crossbar. Keep that if either moves.
+- A goal's flash is `red_wash()` (the goal light), not a white frame.
+- A shootout attempt plays the penalty shot's first 40 frames, so the result has to be on screen inside them.
+
 **Basketball close-ups:**
 - The ball is `closeup_ball()`, cut from the passer's lob drawing, so a flying ball matches the one in a player's hands. Rotate it only in quarter turns; other angles scramble its pixels.
 - The rim is `assets/approved/basketball/dunk/rim*.png` (75% size, Matt's pick), drawn at `RIM_AT`, with `hoop_layers()` splitting off the front layer the ball passes behind.

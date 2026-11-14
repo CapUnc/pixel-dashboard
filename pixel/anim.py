@@ -816,29 +816,6 @@ HK_STRIDE = [[
     '...OOOOOOOOOOO......',
     '....................',
 ]]
-HK_GOALIE_SIDE = [  # side-on, facing left, crouched on his pads
-    '.....OOOOO.........',
-    '....OWWWWWO........',
-    '...OgKgKWWWO.......',
-    '...OKgKgWWWO.......',
-    '...OgKgKWWO........',
-    '..OOOOWWOOOOO......',
-    '.OJJJJJJJJJjjO.....',
-    'OWWJJJJJJJJJjjO....',
-    'OWWWOJJJJJJJjjO....',
-    'OWWWOJJWWWWJJjO....',
-    '.OOOOjjjjjjjjjO....',
-    '..OWWWWWWWWWWWO....',
-    '..OWwwwwWWWWWWWO...',
-    '..OWWWWWOWWWWWWWO..',
-    '..OWJJJJOOWWWWWWO..',
-    '..OWWWWWO.OWwwwWWO.',
-    '..OWwwwwO.OWWWWWWO.',
-    '..OWWWWWO.OWJJJWWO.',
-    '.OWWWWWWO.OWWWWWWWO',
-    '.OKKKKKKO.OKKKKKKKO',
-    '..OOOOOO...OOOOOOO.',
-]
 HK_GOALIE_SAD = ['.' * 26] + HK_GOALIE[:7] + HK_GOALIE[8:]  # head down
 
 
@@ -851,13 +828,6 @@ LAMP = [  # an arena goal light: a red dome on a grey base
     'OggggggggO',
     'OddddddddO',
     '.OOOOOOOO.',
-]
-LAMP_SMALL = [
-    '.OOOO.',
-    'ORRRRO',
-    'ORRRRO',
-    'OggggO',
-    '.OOOO.',
 ]
 
 
@@ -892,47 +862,299 @@ def goal_lamp(d, x, y, on, t, rows=LAMP, clear=True):
                    fill=(255, 70, 50))
 
 
-def hockey_goal(alert, with_goalie=True):
-    """Front-on: the shot comes from the viewer, over the goalie's glove into the top corner; the net bulges and the
-    goal light comes on. Empty net: no goalie."""
-    c, other = colors(alert)
-    tag = alert.get('tag') or ''
+# ---------- Hockey's replays: the goal and the penalty shot (Matt's sign-off on the mock-ups, 2026-11-14, to do 48) ----------
+# Cut like basketball's: a shot of the play, the close-up straight on at Matt's goalie (twice size, slow motion) for
+# the moment the puck beats him or he gloves it, then the net straight on and wide for what follows.
+# A goalie in his stance is as tall as the net (6 by 4 feet), so his mask comes up to the crossbar in both views.
 
-    def shot(img, t):
+HK_RIM = (205, 210, 225)  # the puck's lit edge: a black puck is an LED turned off, so on the dark net it needs one
+HK_NET_DARK, HK_MESH = (14, 16, 26), (120, 125, 138)
+HK_BAR, HK_POST = 10, 55  # the close-up: the crossbar's top row, the right post's left column
+HK_CORNER = (49, 19)  # the close-up's top corner: over his glove, under the bar, inside the post
+HK_NET = (14, 49, 23, 46)  # the wide net: left, right, top, the goal line
+HK_PLANTED = [  # the shooting stance: skates wide apart, knees bent, both blades on the ice
+    '..OJJJJO..OJJJJO....',
+    '.OJJJO......OJJJO...',
+    '.OWWWO......OWWWO...',
+    'OJJJO........OJJJO..',
+    'OKKKKO.......OKKKKO.',
+    'OWWWWWO.....OWWWWWO.',
+    '.OOOOO.......OOOOO..',
+    '....................',
+]
+HK_DRIVE = [  # the follow-through: his weight over the bent front knee, the back skate kicked up off the ice behind
+    '...OJJJO..OJJJJO....',
+    '.OOJJJO.....OJJJO...',
+    'OKOWWO......OWWWO...',
+    'OKKJO........OJJJO..',
+    'OWWO.........OKKKKO.',
+    '.OO.........OWWWWWO.',
+    '.............OOOOO..',
+    '....................',
+]
+HK_CHEER = [  # the scorer side-on, both arms up, his stick held over his head (HK_SKATER's body)
+    '.BBBBBBBBBBBBBBBBBB.',
+    '..OWWO......OWWO....',
+    '..OWWO.OOOOO.OWWO...',
+    '..OJJOOJJJJJOOJJO...',
+    '..OJJOJJJJJJJOJJO...',
+    '..OJJOJJJJJwwwOJO...',
+    '..OJJOjJJJOFFFOJO...',
+    '..OJJJOjjOFFFOJJO...',
+    '..OLJJJOJJOOOJJJO...',
+    '...OLJJJJJJJJJJO....',
+    '...OJJWWJJJJJJjO....',
+    '...OJJJJJJJJJjjO....',
+    '...OWWWWWWWWWWWO....',
+    '...OJJJJJJJJJjO.....',
+    '...OPPPPPPPPPO......',
+    '...OPPPPPPPPPO......',
+]
+HK_ABOVE = [  # a skater from above, heading up the ice: helmet, shoulders, gloves forward
+    '..OWO..',
+    '.OOJOO.',
+    'OJJJJJO',
+    'OJJWJJO',
+    'OJJJJJO',
+    '.OOOOO.',
+]
+HK_GOALIE_ABOVE = [  # the goalie from above, facing down the ice: pads and gloves spread wide, the mask in the middle
+    '..OOOOOOOOO..',
+    '.OJJJJJJJJJO.',
+    'OWWJJJWJJJWWO',
+    'OWWWOJWJOWWWO',
+    '.OOO.OOO.OOO.',
+]
+HK_BOTTLE = ['.cc.', '.cc.', 'WWWW', 'WWWW', 'JJJJ', 'WWWW', 'WWWW', 'WWWW']  # the water bottle on top of the net
+
+
+def hk_crowd(img, y0, y1, c, other, big=False, bounce=None):
+    """The penalty box's fans behind the glass. bounce (a frame number): they're up, every other pair hopping."""
+    pb_crowd(ImageDraw.Draw(img), y0, y1, c, other, big=big)
+    if bounce is not None:
+        w = 4 if big else 2
+        for x in range(LO, HI + 1, w):
+            if (x // w + bounce // 2) % 2:
+                img.paste(img.crop((x, y0 + 1, min(x + w, HI + 1), y1 + 1)), (x, y0))
+
+
+def hk_glass(d, top, bottom):
+    d.line([(LO, top), (HI, top)], fill=PB_POST)
+    for x in range(LO + 5, HI, 12):
+        d.line([(x, top), (x, bottom)], fill=PB_POST)
+
+
+def red_wash(img, k):
+    """The goal light sweeping the building: the whole picture washed red, stronger every other pair of frames. The
+    goal's flash is this, not a white one."""
+    img.paste(Image.blend(img, Image.new('RGB', img.size, (255, 25, 25)), 0.34 if (k // 2) % 2 == 0 else 0.12))
+
+
+def hk_puck(d, x, y, r):
+    """The puck up close, seen a little from above: a dark disc with a lit edge."""
+    d.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6], fill=(34, 34, 42), outline=HK_RIM)
+    if r >= 3:
+        d.ellipse([x - r + 1, y - r * 0.6 - 1, x + r - 1, y + r * 0.2], fill=(74, 74, 90), outline=HK_RIM)
+
+
+def hk_bottle(img, x, y, c, turn=0):
+    """The water bottle, its band in the scoring team's colour, turned in quarter turns as it tumbles."""
+    b = Image.new('RGBA', (4, 8))
+    for r, row in enumerate(HK_BOTTLE):
+        for k, ch in enumerate(row):
+            if ch != '.':
+                b.putpixel((k, r), {'c': (60, 60, 70), 'W': (240, 240, 245), 'J': c}[ch] + (255,))
+    b = b.rotate(90 * (turn % 4), expand=True)
+    img.paste(b, (round(x), round(y)), b)
+
+
+def hk_closeup(c, other, goalie2, cheering):
+    """The close-up, straight on at the glove-side top corner, as a draw function. goalie2: Matt's goalie at twice
+    size, or None for an empty net. cheering: the home crowd hops once the light or the glove goes."""
+    def face(img, k, lean=0.0, pk=None, blade=None, tail=None, amp=0.0, lift=0, slump=0, burst=0.0, bottle_at=(40, 2, 0),
+             drops=(), shift=(0, 0), lamp=False, bg=HK_NET_DARK, glove=(47, 26)):
+        """lean: -1 he's gone the wrong way (our left), +1 across to his glove side. lift: him reaching up. slump: him
+        sinking. amp: how far the mesh is pushed out round the corner. pk: the puck (x, y, radius), tail: where it
+        was a frame ago. blade: the shooter's stick blade, nearest us. burst 0..1: the snap of the glove."""
+        scene = Image.new('RGB', (64, 64))
+        d = ImageDraw.Draw(scene)
+        hk_crowd(scene, LO, HK_BAR - 1, c, other, big=True, bounce=k if (lamp or burst) and cheering else None)
+        d.rectangle([LO, HK_BAR, HI, HI], fill=(22, 24, 36))  # past the post: the boards behind the net, in the dark
+        d.rectangle([LO, HK_BAR + 3, HK_POST - 1, HI], fill=bg)  # inside the net
+        for x in range(LO, HK_POST):  # the mesh, a diamond weave, pushed out where the puck hit
+            for y in range(HK_BAR + 3, HI + 1):
+                dx, dy = x - HK_CORNER[0], y - HK_CORNER[1]
+                push = amp * math.exp(-(dx * dx + dy * dy) / 60)
+                if (x + y) % 6 == 0 or round(x - y - 1.4 * push) % 6 == 0:
+                    d.point((x, y), HK_MESH if push < 0.8 else (190, 195, 205))
+        d.rectangle([LO, HK_BAR, HK_POST + 2, HK_BAR + 2], fill=NET_RED)  # the crossbar and the post, each with a highlight
+        d.rectangle([HK_POST, HK_BAR, HK_POST + 2, HI], fill=NET_RED)
+        d.line([(LO, HK_BAR), (HK_POST + 2, HK_BAR)], fill=(255, 110, 100))
+        d.line([(HK_POST, HK_BAR), (HK_POST, HI)], fill=(255, 110, 100))
+        if goalie2:
+            scene.paste(goalie2, (-4 + round(5 * lean), 8 - lift + slump), goalie2)  # his mask up at the crossbar
+        hk_bottle(scene, bottle_at[0], bottle_at[1], c, turn=bottle_at[2])
+        for x, y in drops:
+            d.point((x, y), (170, 215, 255))
+        if burst:
+            for a in range(0, 360, 45):
+                r0, r1 = 6 + 6 * burst, 9 + 9 * burst
+                ca, sa = math.cos(math.radians(a + 20)), math.sin(math.radians(a + 20))
+                d.line([(glove[0] + r0 * ca, glove[1] + r0 * sa), (glove[0] + r1 * ca, glove[1] + r1 * sa)],
+                       fill=WHITE if a % 90 else YELLOW)
+        if blade:
+            bx, by = blade
+            d.polygon([(bx - 9, by + 2), (bx + 9, by - 1), (bx + 10, by + 3), (bx - 8, by + 6)], fill=STICK, outline=INK)
+            d.line([(bx - 8, by + 5), (bx - 16, HI)], fill=STICK, width=3)
+        if tail and pk:
+            d.line([tail, pk[:2]], fill=(235, 235, 245), width=2)
+        if pk:
+            hk_puck(d, *pk)
+        if lamp:
+            red_wash(scene, k)
+        jolted(img, scene, shift)
+    return face
+
+
+def hk_scores(face, img, i, k, lean):
+    """Picture i of 9 of the puck going in, close up and at full speed: the corner bulges, the picture jolts, the
+    bottle jumps off the bar with a spray of water, the light comes on, the puck drops down inside the net and the
+    goalie sinks. lean: where the goalie had got to."""
+    t = (i + 1) / 9
+    bx, by = 40 + 9 * t, 2 - 26 * t + 44 * t * t
+    drops = [(round(bx + 2 + dx * (i + 1)), round(by + 3 + dy * (i + 1) + i * i * 0.3)) for dx, dy in ((-1.5, -1), (1, -1.6), (2, -0.4))]
+    face(img, k + i, lean, (HK_CORNER[0] - 1, min(HI - 2, HK_CORNER[1] + (0, 0, 1, 3, 7, 13, 21, 31, 40)[i]), 2.5),
+         amp=(6, 5, 3.5, 2.5, 2, 1.5, 1, 1, 1)[i], slump=min(i // 2, 3), bottle_at=(bx, by, i // 2),
+         drops=drops if i < 6 else (), shift=((2, -2), (-1, 1), (1, 0), (0, 0))[i] if i < 4 else (0, 0), lamp=True)
+
+
+def hk_after(c, other, goalie, scored, cheering):
+    """The net straight on and wide, after the shot, as a draw function. scored: the lamp turning, the red wash, the
+    puck in the bulged corner, the goalie sunk, the bottle on the ice, and the scorer skating past in front with his
+    stick in the air. Saved: no light, the goalie tall with the puck in his raised glove, hopping, the bottle still on
+    the net, and the shooter gliding away. goalie: Matt's goalie, or None for an empty net."""
+    x0, x1, y0, y1 = HK_NET
+    sy = HI - 2 - len(HK_SKATER) - len(HK_STRIDE[0])
+
+    def draw(img, i):
         d = ImageDraw.Draw(img)
-        rink_back(d, 42, 12, boards=10)  # the wall behind the net
-        d.ellipse([16, 40, 47, 56], fill=CREASE)  # blue crease in front of the net
-        d.rectangle([LO, 45, HI, 46], fill=RINK_RED)  # goal line
-        d.arc([LO - 12, 50, 18, 76], 270, 360, fill=RINK_RED)  # faceoff circles in the corners
-        d.arc([45, 50, HI + 12, 76], 180, 270, fill=RINK_RED)
-        x0, x1, y0, y1 = 14, 49, 19, 45  # the net
-        hit = t > 0.62
+        hk_crowd(img, LO, 21, c, other, bounce=i if cheering else None)
+        hk_glass(d, 5, 21)
+        pb_boards(img, 22, 33)
+        d.rectangle([LO, 34, HI, HI], fill=RINK_ICE)
+        d.ellipse([16, 41, 47, 57], fill=CREASE)
+        d.rectangle([LO, y1, HI, y1 + 1], fill=RINK_RED)  # the goal line
+        d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 1], fill=HK_NET_DARK)
         for x in range(x0 + 2, x1 - 1, 2):
-            for y in range(y0 + 2, y1, 2):  # mesh; bulges where the puck went in (top corner, or low for a slider)
-                bulge = hit and ((y < 30 and x > 38) if with_goalie else (y > 36 and 26 < x < 38))
-                d.point((x, y - 1) if bulge and not with_goalie else (x + bulge, y), MESH)
+            for y in range(y0 + 2, y1, 2):
+                d.point((x + (1 if scored and y < 30 and x > 38 else 0), y), MESH)
         d.rectangle([x0, y0, x0 + 1, y1], fill=NET_RED)
         d.rectangle([x1 - 1, y0, x1, y1], fill=NET_RED)
         d.rectangle([x0, y0, x1, y0 + 1], fill=NET_RED)
-        goal_lamp(d, 27, 11, hit, t)  # the goal light on top of the net
-        if with_goalie:  # Matt's goalie (drawn in Gemini, cleaned to the grid), in his team's colours
-            g = goalie_front(other, tuple(alert['other'].get('colors') or ()))
-            img.paste(g, (18, 20 + (1 if t > 0.8 else 0)), g)  # slumps a pixel when beaten (the outline adds 1 all round)
-        u = min(1, t / 0.62)
-        if with_goalie:  # a shot: up over the glove into the top corner
-            px, py, r = 31 + 13 * ease(u), 58 - 35 * ease(u), max(1, round(3 - 2 * u))
-            rest = (43, 21, 45, 23)
-        else:  # empty net: slid along the ice, straight back over the goal line into the bottom of the net
-            px, py, r = 32, 60 - 18 * u, 3 - u
-            rest = (31, 41, 33, 42)
-        if not hit:
-            d.ellipse([px - r, py - r / 2, px + r, py + r / 2], fill=PUCK)
+        goal_lamp(d, 27, 15, scored, i / 24)
+        if scored:
+            d.rectangle([43, 42, 45, 43], fill=PUCK)
+            d.point((43, 42), HK_RIM)
+            if goalie:
+                img.paste(goalie, (18, 24), goalie)  # sunk on his pads (he stands at 21)
+            hk_bottle(img, 51, 50, c, turn=1)
+            red_wash(img, i)
+            art(ImageDraw.Draw(img), -22 + 6 * i, sy + 1, HK_CHEER + HK_STRIDE[(i // 2) % 2], c)
         else:
-            d.rectangle(rest, fill=PUCK)
-    lines = [alert['sub'], tag, alert.get('player', '')]
-    # hold on the beaten goalie, head down, puck in the net, the light still flashing
-    freeze = beat(shot, 20, flash=True) if with_goalie else beat(shot, flash=True)
-    return seg(shot, 32) + freeze + _end(banner(dict(alert, label='GOAL!'), c, lines))
+            hop = (i // 3) % 2
+            img.paste(goalie, (18, 21 - hop), goalie)
+            d.rectangle([41, 30 - hop, 42, 30 - hop], fill=PUCK)
+            d.point((43, 30 - hop), HK_RIM)
+            hk_bottle(img, 20, 15, c)
+            sx = 30 + 3 * i
+            art(d, sx, sy + 2, HK_SKATER + HK_STRIDE[1], c)
+            d.line([(sx + 15, sy + 14), (sx + 20, sy + 23)], fill=STICK, width=2)  # his stick, down
+            d.line([(sx + 20, sy + 23), (sx + 24, sy + 23)], fill=STICK, width=2)
+    return draw
+
+
+def hk_duel(alert, scored):
+    """(scorer's colour, goalie's colour, the goalie, him at twice size, is the home crowd cheering) for a hockey
+    alert: they cheer when their man scored, or when their goalie stopped it."""
+    c, other = colors(alert)
+    goalie = goalie_front(other, tuple(alert['other'].get('colors') or ()))
+    winner = (alert['team'] if scored else alert['other'])['abbr']  # home is on the game's two sides, not on these
+    home = any(alert[side].get('home') and alert[side]['abbr'] == winner for side in ('left', 'right'))
+    return c, other, goalie, goalie.resize((goalie.width * 2, goalie.height * 2), Image.NEAREST), home
+
+
+def hockey_goal(alert, with_goalie=True):
+    """A goal, in three shots. Wide and side-on, on the penalty box's rink: he skates in along the boards with the
+    puck, plants his skates and winds up (slow motion), then drives through it onto his front knee, the puck gone
+    in a streak with ice chips off the blade. Close up and straight on: slow motion as the puck comes from our side
+    for the top corner and the goalie leans for it a beat late; then full speed, the net bulges and the light goes
+    red (hk_scores). Wide and straight on: the horn (hk_after). Empty net: the same with no goalie."""
+    c, other, goalie, goalie2, cheering = hk_duel(alert, True)
+    if not with_goalie:
+        goalie = goalie2 = None
+    face, sy, X, FLY = hk_closeup(c, other, goalie2, cheering), HI - 2 - len(HK_SKATER) - len(HK_STRIDE[0]), 12, 5
+
+    def rink(img):
+        d = ImageDraw.Draw(img)
+        hk_crowd(img, LO, PB_TOP - 1, c, other)
+        hk_glass(d, PB_GLASS_TOP, PB_TOP - 1)
+        pb_boards(img, PB_TOP, PB_BOT)
+        d.rectangle([LO, PB_ICE, HI, HI], fill=RINK_ICE)
+        d.rectangle([44, PB_ICE, 46, HI], fill=(60, 110, 220))  # the blue line he shoots from
+        return d
+
+    def stick(d, sx, angle, drop=0):
+        """His stick from his hands at this angle (0 points right, 90 down); returns where the puck sits on the blade."""
+        hx, hy = sx + 15, sy + 12 + drop
+        ex, ey = hx + 10 * math.cos(math.radians(angle)), hy + 10 * math.sin(math.radians(angle))
+        d.line([(hx, hy), (ex, ey)], fill=STICK, width=2)
+        d.line([(ex, ey), (ex + 4, ey)], fill=STICK, width=2)
+        return ex + 5, ey
+
+    def shooter(d, legs, lean):  # his body lean pixels forward of his legs, and lower when it's forward
+        art(d, X, sy + len(HK_SKATER), legs, c)
+        art(d, X + lean, sy + max(0, lean - 1), HK_SKATER, c)
+
+    def rush(img, i):  # in from the left, the puck on his stick
+        d = rink(img)
+        sx = -16 + 4 * i
+        art(d, sx, sy, HK_SKATER + HK_STRIDE[i % 2], c)
+        bx, by = stick(d, sx, 65)
+        d.rectangle([bx, by + i % 2, bx + 1, by + i % 2], fill=PUCK)
+
+    def windup(img, i):  # skates planted wide, his weight going back with the stick, back then up behind him
+        d = rink(img)
+        shooter(d, HK_PLANTED, (-1, -2)[i])
+        stick(d, X + (-1, -2)[i], (150, 215)[i])
+        d.rectangle([X + 24, sy + 21, X + 25, sy + 21], fill=PUCK)
+
+    def fire(img, i):  # through the puck: his weight comes onto the front knee, the back skate lifting
+        d = rink(img)
+        lean = (1, 3, 3)[i]
+        shooter(d, HK_PLANTED if i == 0 else HK_DRIVE, lean)
+        bx, _ = stick(d, X + lean, (62, 15, -25)[i], drop=max(0, lean - 1))
+        py = sy + 21
+        if i == 0:
+            d.rectangle([bx, py, bx + 1, py], fill=PUCK)
+            for dx, dy in ((2, -3), (4, -1), (3, -5)):
+                d.point((bx + dx, py + dy), (150, 200, 255))
+        elif i == 1:
+            d.line([(X + 26, py), (HI, py - 9)], fill=(120, 130, 150))
+            d.line([(X + 40, py - 4), (HI, py - 9)], fill=PUCK, width=2)
+            rnd = random.Random(3)
+            for _ in range(8):
+                d.point((X + 24 + rnd.randrange(10), py - rnd.randrange(7)), (150, 200, 255))
+
+    def flight(i):  # where the puck is and how big: from our side of the shooter, shrinking as it goes
+        u = ease(i / (FLY - 1))
+        return 12 + (HK_CORNER[0] - 12) * u, 60 + (HK_CORNER[1] - 60) * u, 7 - 4.5 * u
+
+    def shot(img, i):
+        u = i / (FLY - 1)
+        face(img, i, 0.8 * u, flight(i), tail=flight(i - 1)[:2] if i else None, lift=round(2 * u))
+
+    return cut(rush, 8) + cut(windup, 2, (2, 2)) + cut(fire, 3) + cut(shot, FLY, (2,) * FLY) + \
+        cut(lambda img, i: hk_scores(face, img, i, FLY, 0.8), 9) + cut(hk_after(c, other, goalie, True, cheering), 16)
 
 
 GOALIE_FRONT = Path(__file__).resolve().parent.parent / 'assets' / 'approved' / 'hockey' / 'goalie_front' / '0.png'
@@ -1277,47 +1499,73 @@ def penalty(alert):
 
 
 def penalty_shot(alert, scored):
-    """Side-on, like the reference: the skater dekes in from the left; the goalie crouches in front of the net and
-    either it goes in under the crossbar or he gloves it."""
-    c, other = colors(alert)
+    """A penalty shot (and a shootout attempt, which plays its first 40 frames), in three shots. From above, at twice
+    size: he carries the puck in alone from the blue line, weaving, the puck swapping sides of his stick and his
+    tracks cut in the ice, the goalie coming out to shadow him. Close up and straight on, in slow motion: the deke
+    on the blade nearest us, forehand then backhand, and the shot high to the glove side. Scored: the goalie has gone
+    the wrong way and it's in (hk_scores). Saved: he gets across and the glove takes it with a snap and a jolt, then
+    he lifts it. Then the net straight on and wide (hk_after). The result is on screen by frame 27."""
+    c, other, goalie, goalie2, cheering = hk_duel(alert, scored)
+    face = hk_closeup(c, other, goalie2, cheering)
+    RUSH, FLY, GLOVE = 12, 3, (47, 26)  # GLOVE: where his glove is once he's across: the puck ends there on a save
+    weave = lambda i: i / (RUSH - 1) * math.pi * 2.4  # noqa: E731
 
-    def play(img, t):
+    def carrier(i):  # his sprite's corner: up the ice, weaving
+        return 24 + 10 * math.sin(weave(i)), 50 - 22 * i / (RUSH - 1)
+
+    def above(img, i):
         d = ImageDraw.Draw(img)
-        rink_back(d, 38, 20, boards=10)  # low wall: just enough ice for the players
-        nx, ny = 52, 38  # net: post on the left, frame sloping to the back
-        d.chord([nx - 16, ny + 14, nx + 2, HI + 8], 90, 270, fill=CREASE)  # crease
-        d.line([(nx, ny + 20), (nx - 1, HI)], fill=RINK_RED)  # goal line, running out from the post
-        for y in range(ny + 2, ny + 21, 2):
-            for x in range(nx + 2, nx + 2 + (y - ny) // 3 + 4, 2):
-                d.point((x, y), MESH)
-        d.line([(nx, ny), (nx, ny + 20)], fill=NET_RED, width=2)
-        d.line([(nx, ny), (nx + 5, ny)], fill=NET_RED)
-        d.line([(nx + 5, ny), (nx + 9, ny + 20)], fill=NET_RED)
-        d.line([(nx, ny + 20), (nx + 9, ny + 20)], fill=NET_RED)
-        gx, gy = 34, 38 + (1 if scored and t > 0.8 else 0)  # the goalie, slumping a pixel when beaten
-        art(d, gx, gy, HK_GOALIE_SIDE, other)
-        d.line([(gx + 3, gy + 13), (gx - 1, gy + 20)], fill=STICK, width=2)
-        sx = LO - 14 + 18 * ease(min(1, t / 0.6))  # skates in and shoots from the hash marks, well short of the goalie
-        sy = 35 + (int(math.sin(t * 18) * 1.5) if t < 0.6 else 0)  # dekes
-        art(d, sx, sy, HK_SKATER + HK_STRIDE[int(t * 12) % 2 if t < 0.6 else 0], c)
-        hx, hy = sx + 15, sy + 12  # his hands on the stick
-        keys = [(0.0, 65), (0.52, 65), (0.6, 125), (0.62, 62), (0.66, 30), (1.0, -25)]  # stick angle: 0 right, 90 down
-        ang = next(a0 + (a1 - a0) * (t - t0) / (t1 - t0) for (t0, a0), (t1, a1) in zip(keys, keys[1:]) if t <= t1)
-        ex, ey = hx + 10 * math.cos(math.radians(ang)), hy + 10 * math.sin(math.radians(ang))
-        d.line([(hx, hy), (ex, ey)], fill=STICK, width=2)  # the shaft
-        d.line([(ex, ey), (ex + 4, ey)], fill=STICK, width=2)  # the blade
-        bx, by = ex + 5, ey  # where the puck sits on the blade
-        u = ease(min(1, max(0, t - 0.62) / 0.14))  # same shot either way; only where it ends differs
-        if t < 0.62:
-            px, py = bx, by + (int(t * 18) % 2)  # puck on the blade, side to side
-        elif scored:
-            px, py = bx + (nx + 4 - bx) * u, by - 12 * u  # up over the pad, under the bar
-        else:
-            px, py = bx + (gx + 1 - bx) * u, by + (gy + 8 - by) * u  # into the glove
-        d.rectangle([px, py, px + 1, py], fill=PUCK)
-        goal_lamp(d, nx + 1, ny - 6, scored and t > 0.8, t, LAMP_SMALL, clear=False)  # the goal light on the net
-    return seg(play, 34) + beat(play, 20, flash=True) + \
-        _end(banner(alert, c if scored else other, [alert.get('sub'), alert.get('player', '')]))
+        d.rectangle([LO, LO, HI, HI], fill=RINK_ICE)
+        d.rectangle([LO, 46, HI, 48], fill=(60, 110, 220))  # the blue line
+        for cx in (11, 52):  # the faceoff circles and their dots
+            d.ellipse([cx - 8, 24, cx + 8, 40], outline=RINK_RED)
+            d.rectangle([cx - 1, 31, cx, 32], fill=RINK_RED)
+        d.chord([13, -4, 50, 30], 0, 180, fill=CREASE)  # the crease, in front of the goal line
+        d.line([(LO, 13), (HI, 13)], fill=RINK_RED)
+        d.rectangle([19, 3, 44, 12], fill=(200, 205, 215), outline=NET_RED)  # the net from above
+        for x in range(21, 44, 2):
+            for y in range(5, 12, 2):
+                d.point((x, y), (150, 155, 165))
+        d.line([(LO, LO), (HI, LO)], fill=(150, 160, 175))  # the end boards
+        pts = [carrier(k) for k in range(i + 1)]
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):  # the tracks his skates have cut
+            for off in (5, 9):
+                d.line([(xa + off, ya + 11), (xb + off, yb + 11)], fill=(196, 210, 228))
+        sx, sy = pts[-1]
+        art(d, 18 + 0.35 * (sx - 24), 10 + min(4, i // 3), HK_GOALIE_ABOVE, other, scale=2)  # out to meet him
+        side = 1 if math.cos(weave(i)) > 0 else -1  # the puck swaps sides as he weaves
+        hx, hy = sx + 7 + 7 * side, sy - 2
+        d.line([(sx + 7 + 3 * side, sy + 5), (hx, hy)], fill=STICK, width=2)
+        art(d, sx, sy, HK_ABOVE, c, scale=2)
+        d.rectangle([hx - 1, hy - 3, hx + 1, hy - 2], fill=PUCK)
+
+    DEKE = ((16, 53, -0.4), (9, 54, -0.9), (22, 53, -1.0 if scored else -0.2), (34, 52, -1.0 if scored else 0.4))
+    END = HK_CORNER if scored else GLOVE
+
+    def deke(img, i):  # forehand, backhand; the goalie follows the puck
+        x, y, lean = DEKE[i]
+        face(img, i, lean, (x, y - 3, 6), blade=(x, y))
+
+    def flight(i):
+        u = (i + 1) / FLY
+        return 34 + (END[0] - 34) * u, 49 + (END[1] - 49) * u, 6 - 3.5 * u
+
+    def shoot(img, i):  # it leaves the blade for the glove side, up high
+        if scored:
+            face(img, 4 + i, -1.0, flight(i), tail=flight(i - 1)[:2] if i else (34, 49))
+        elif i < FLY - 1:
+            face(img, 4 + i, 0.4 + 0.6 * (i + 1) / FLY, flight(i), tail=flight(i - 1)[:2] if i else (34, 49), lift=i + 1)
+        else:  # the instant it hits the glove
+            face(img, 4 + i, 1.0, lift=3, burst=0.3, bg=(40, 44, 60), glove=GLOVE)
+
+    def save(img, i):  # the glove has it: a snap, a jolt, then he holds it up
+        up = (0, 0, 0, 1, 1, 2, 2, 2, 2)[i]
+        face(img, 7 + i, 1.0, (GLOVE[0], GLOVE[1] - up, 2) if i > 1 else None, lift=3 + up, burst=(0.6, 1.0)[i] if i < 2 else 0,
+             shift=((1, -1), (-1, 1), (0, 0))[i] if i < 3 else (0, 0), glove=GLOVE)
+
+    result = cut(lambda img, i: hk_scores(face, img, i, 7, -1.0), 9) if scored else cut(save, 9)
+    return cut(above, RUSH) + cut(deke, 4, (2, 2, 2, 2)) + cut(shoot, FLY, (2, 2, 2)) + result + \
+        cut(hk_after(c, other, goalie, scored, cheering), 14)
 
 
 # ---------- Soccer ----------

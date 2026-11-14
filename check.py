@@ -593,6 +593,22 @@ _oop[12 + 4 + 6 + 1 + 4 + 5][0](_im, 0)  # the catch: the last picture of the lo
 _ball = [(x, y) for x in range(64) for y in range(64) if _im.getpixel((x, y)) == (235, 115, 35)]
 assert _ball and max(x for x, _ in _ball) < anim.BK_RIM_X0 and max(y for _, y in _ball) < anim.BK_RIM_Y, _ball
 assert len(anim.cut(lambda img, i: None, 3, (1, 2))) == 4  # a picture held twice is slow motion
+
+# Hockey's replays (to do 48): the goal and the penalty shot. A shootout attempt is the penalty shot's first 40
+# frames, so the result must be on screen inside them: the goal and the save are the same until the deke, and differ
+# by frame 39. The home crowd hops only when its own man won the duel.
+def _draw(step):
+    im = Image.new('RGB', (64, 64))
+    step[0](im, step[1])
+    return im.tobytes()
+_pss = anim.frames_for(SAMPLES['Penalty shot save'])
+_psg = anim.penalty_shot(SAMPLES['Penalty shot save'], True)  # the same two teams, scoring instead
+assert all(_draw(_psg[k]) == _draw(_pss[k]) for k in range(12)) and _draw(_psg[39]) != _draw(_pss[39])
+assert len(anim.frames_for(SAMPLES['Shootout goal (hockey)'])) == len(anim.frames_for(SAMPLES['Shootout save (hockey)'])) == 40
+assert _draw(anim.frames_for(SAMPLES['Shootout save (hockey)'])[39]) == _draw(_pss[39])
+assert anim.hk_duel(SAMPLES['Penalty shot goal'], True)[4] and anim.hk_duel(SAMPLES['Penalty shot save'], False)[4]
+assert not anim.hk_duel(SAMPLES['Penalty shot save'], True)[4]  # the visitors scoring: the building stays quiet
+assert len(anim.frames_for(SAMPLES['Empty-net goal'])) == len(anim.frames_for(SAMPLES['Hockey goal']))
 # HOT: not off one early basket
 from pixel.fantasy import big_beat as _bb
 _row = {'pts': 2.0, 'proj': 40.0, 'played': 0.05, 'state': 'in'}
