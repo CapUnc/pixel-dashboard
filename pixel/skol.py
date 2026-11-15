@@ -1,6 +1,7 @@
-"""The Viking eats the cheese (to do 54): a 24-frame loop for Vikings-Packers days, drawn on the 60 x 60 slide canvas.
+"""The Viking eats the cheese (to do 54): a 36-frame loop for Vikings-Packers days, drawn on the 60 x 60 slide canvas.
 Beats: the wheel comes up and his mouth opens (0-5), chomp (6), chewing (7-13), back for more (14-16), a bigger
-chomp (17), then a grin and SKOL while the wheel drops away (20-23), so frame 23 leads back into frame 0."""
+chomp (17), then a grin while the wheel drops away, with SKOL held for 1.4 s (20-33) and two frames without it, so the last
+frame leads back into frame 0."""
 import math
 from functools import lru_cache
 
@@ -8,7 +9,7 @@ from PIL import Image, ImageDraw
 
 from .font import draw_centered
 
-N, MS = 24, 100
+N, MS = 36, 100
 BG, INK = (30, 10, 56), (12, 4, 24)
 PURPLE, PURPLE_D = (96, 44, 168), (62, 26, 112)
 GOLD, GOLD_D = (255, 198, 47), (196, 136, 16)
@@ -116,7 +117,7 @@ def frame(k):
     for i in range(0, 60, 6):  # faint rays behind him
         d.line([(MOUTH[0], 28), (i * 2 - 30, 0)], fill=(40, 16, 72))
     reach = _at([(0, 0), (2, 0), (5, 1), (6, 1), (8, 0), (13, 0), (16, 1), (17, 1), (19, 0), (23, 0)], k)
-    lift = _at([(0, 34), (3, 0), (20, 0), (23, 34)], k)  # the wheel comes up from below, and drops away at the end
+    lift = _at([(0, 42), (3, 0), (20, 0), (23, 42)], k)  # the wheel comes up from below, and drops away at the end
     mouth = _at([(0, 0), (2, 0), (5, 10), (5.5, 10), (6, 0), (7, 0), (8, 3), (9, 0), (10, 3), (11, 0), (12, 3), (13, 0),
                  (16, 10), (16.5, 10), (17, 0), (18, 3), (19, 0), (23, 0)], k)
     chewing = 7 <= k <= 13 or 18 <= k <= 19
@@ -129,9 +130,9 @@ def frame(k):
     _wheel(img, round(cx), round(REST[1] + lift), bites)
     _crumbs(d, k - 6)
     _crumbs(d, k - 17)
-    if grin and k % 2 == 0:
+    if 20 <= k <= 33:  # held, with two white flashes as it lands
         d.rectangle([0, 49, 59, 59], fill=INK)
-        draw_centered(img, 50, 'SKOL', GOLD, 2)
+        draw_centered(img, 50, 'SKOL', WHITE if k in (20, 22) else GOLD, 2)
     if shake:
         img = img.transform(img.size, Image.AFFINE, (1, 0, -1, 0, 1, 1), fillcolor=BG)
     return img
@@ -145,7 +146,7 @@ def frames():
 if __name__ == '__main__':  # a contact sheet and a GIF to look at: uv run python -m pixel.skol out.png out.gif
     import sys
     fs = frames()
-    sheet = Image.new('RGB', (12 * 62, 2 * 62), (60, 60, 60))
+    sheet = Image.new('RGB', (12 * 62, 3 * 62), (60, 60, 60))
     for i, f in enumerate(fs):
         sheet.paste(f, (i % 12 * 62 + 1, i // 12 * 62 + 1))
     sheet.resize((sheet.width * 4, sheet.height * 4), Image.NEAREST).save(sys.argv[1])

@@ -790,8 +790,8 @@ _vg = lambda **kw: SimpleNamespace(data={'start': '2026-11-15T18:00Z', 'over': F
                                          'right': {'abbr': 'GB', 'score': 0}, **kw})
 _k = SimpleNamespace(now=datetime(2026, 11, 15, 9, 0, tzinfo=TZ), intro=None, slot=7, elapsed=0, feeds={'vikings': _vg()})
 assert _sl.skol_cheese(_k).tobytes() == _skol.frames()[0].tobytes() and _k.intro[3] is True and _k.intro[0] == ('skol', 7)
-assert len(_skol.frames()) == 24 and not any(_local_tables(_gif.make(_k.intro[1], [_k.intro[2]] * 24)))  # one palette
-assert _skol.frame(23).getpixel((47, 40)) == _skol.frame(0).getpixel((47, 40)) == _skol.BG  # the wheel is gone: the loop joins
+assert len(_skol.frames()) == 36 and not any(_local_tables(_gif.make(_k.intro[1], [_k.intro[2]] * 36)))  # one palette
+assert _skol.frame(35).getpixel((47, 40)) == _skol.frame(0).getpixel((47, 40)) == _skol.BG  # the wheel is gone: the loop joins
 _k.feeds['vikings'] = _vg(right={'abbr': 'CHI', 'score': 0})
 assert _sl.skol_cheese(_k) is None  # not the Packers
 _k.feeds['vikings'] = _vg(start='2026-11-16T18:00Z')
