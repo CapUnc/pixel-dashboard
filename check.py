@@ -784,6 +784,25 @@ for _fn in (_sl.disc_clock, _sl.flip_clock, _sl.book_clock):
     assert not any(_local_tables(_gif.make(_c.intro[1], [_c.intro[2]] * len(_c.intro[1])))), _fn  # one palette
 assert _c.intro[0][-1] == 3  # once per showing
 assert _empty.tobytes() == _sl.disc_frames('12:59', 'PM')[0].tobytes()
+# The Viking eats the cheese (to do 54): only on a Vikings-Packers day, a loop that joins, dropped after a loss
+from pixel import skol as _skol
+_vg = lambda **kw: SimpleNamespace(data={'start': '2026-11-15T18:00Z', 'over': False, 'left': {'abbr': 'MIN', 'score': 0},
+                                         'right': {'abbr': 'GB', 'score': 0}, **kw})
+_k = SimpleNamespace(now=datetime(2026, 11, 15, 9, 0, tzinfo=TZ), intro=None, slot=7, elapsed=0, feeds={'vikings': _vg()})
+assert _sl.skol_cheese(_k).tobytes() == _skol.frames()[0].tobytes() and _k.intro[3] is True and _k.intro[0] == ('skol', 7)
+assert len(_skol.frames()) == 24 and not any(_local_tables(_gif.make(_k.intro[1], [_k.intro[2]] * 24)))  # one palette
+assert _skol.frame(23).getpixel((47, 40)) == _skol.frame(0).getpixel((47, 40)) == _skol.BG  # the wheel is gone: the loop joins
+_k.feeds['vikings'] = _vg(right={'abbr': 'CHI', 'score': 0})
+assert _sl.skol_cheese(_k) is None  # not the Packers
+_k.feeds['vikings'] = _vg(start='2026-11-16T18:00Z')
+assert _sl.skol_cheese(_k) is None  # not today
+_k.feeds['vikings'] = _vg(over=True, left={'abbr': 'MIN', 'score': 17}, right={'abbr': 'GB', 'score': 20})
+assert _sl.skol_cheese(_k) is None  # lost: it comes down
+_k.feeds['vikings'] = _vg(over=True, left={'abbr': 'MIN', 'score': 24}, right={'abbr': 'GB', 'score': 20})
+assert _sl.skol_cheese(_k) is not None  # won: it stays up for the day
+_k.feeds['vikings'] = SimpleNamespace(data=None)
+assert _sl.skol_cheese(_k) is None
+
 _c2 = SimpleNamespace(now=datetime(2026, 11, 3, 13, 0, tzinfo=TZ), intro=None, slot=3, elapsed=15,
                       settings={'seconds_per_slide': 30})
 _sl.flip_clock(_c2)
