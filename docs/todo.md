@@ -27,6 +27,20 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
 Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
 
+### Rivalry day
+
+54. **The Viking eats the cheese: a looping slide for Vikings–Packers days** (Matt, 2026-11-15). The next game is today, 2026-11-15, noon, at Green Bay. Needs Matt's sign-off on this plan, then contact sheets, before it goes on the board.
+    - **The picture (60×60, hand-drawn in the `art()` style):** a dark purple background. The Viking's head and shoulders fill the left two thirds: purple helmet with white horns and a gold band, yellow braids and beard, a big mouth. He holds a gold cheese wheel with holes on the right, with a small green flag stuck in it. No team logos.
+    - **The loop, 24 frames at 100 ms (2.4 s), over and over while the slide is up:**
+      1. Frames 1–6: he lifts the wheel to his face and his mouth opens wide.
+      2. Frames 7–9: CHOMP. The jaw snaps shut, a bite is gone, crumbs fly, the picture shakes 1 px.
+      3. Frames 10–17: two chews. Cheeks puff, the beard and braids bob, crumbs fall.
+      4. Frames 18–21: a second, bigger chomp.
+      5. Frames 22–24: a grin, SKOL flashes in gold along the bottom, and he turns the wheel to a fresh edge, so the loop joins with no jump.
+    - **When it shows:** only on a day the Vikings play the Packers (the games feed already has both teams), in the normal rotation from morning until the final. The live game still takes its usual share of slots. It can also be shown any time from the console, like any slide.
+    - **How:** a `skol_cheese` slide in `SLIDES` that returns `None` on other days. Frames cached (`lru_cache`). Sent as one looping GIF the way scrolling text is (the Pixoo loops every GIF by itself), so it needs a small `ctx.loop` beside `ctx.intro` in `Output.show`. A check in `check.py`: the slide is `None` without a Packers game, and the last frame leads back into the first.
+    - **Open question:** after a Vikings win, keep it up for the rest of the day? After a loss, drop it at the final.
+
 ### Later
 
 19. **More clock faces, later** (Matt, 2026-11-03: the disc golf and flip clocks first, built; these wait).
