@@ -100,6 +100,7 @@ def serve(engine, port):
                 if self.path == '/api/settings':
                     with engine.lock:
                         engine.settings.update_from(body)
+                        engine.settings_changed(body)
                 elif self.path == '/api/action':
                     engine.action(body)
                 elif self.path == '/api/grocery':  # the iPhone Shortcut sends the Reminders list here

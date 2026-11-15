@@ -130,7 +130,8 @@ class Scheduler:
             games.setdefault(key, []).append(n)  # fantasy basketball's live slides share one turn too
         self.live_games, self.live_keys = list(games.values()), list(games)
         self.live_had = {}  # live game -> whether it had a slide on its last turn (for the console's current mix)
-        self.has = {}  # slide -> whether it had something when last drawn (for working out what's next)
+        self.has = {}  # slide -> (had something when last drawn, when): for working out what's next
+        self.soon, self.soon_until, self.soon_slot, self.soon_name = None, 0.0, None, None  # a console change to show
         self.live_g, self.live_in, self.live_slot, self.live_name = -1, {}, None, None
         self.breaks_seen = set()  # (break slide, break start): each break's summary gets one slot, then the rotation
         self.i, self.slot, self.cycle, self.since = 0, 0, 0, time.monotonic()
@@ -178,7 +179,7 @@ class Scheduler:
         except Exception:
             log.exception('slide %s failed', name)
             return None
-        self.has[name] = img is not None
+        self.has[name] = (img is not None, time.monotonic())
         if img is None:
             return None
         bottom = MARGIN * 2 + img.height - 1  # stale frame wraps the slide's own area
@@ -219,7 +220,16 @@ class Scheduler:
             self.live_had[g] = False
         return None
 
-    def mix(self, settings, n=6):
+    def _has(self, name, ctx, unknown=True):
+        """Whether a slide would show now: from when it was last drawn, or drawn now (on a copy of the context) if
+        that was more than a minute ago. Off-season finals and the like then never show up in the look ahead."""
+        seen = self.has.get(name)
+        if ctx is not None and (seen is None or time.monotonic() - seen[1] > 60):
+            self.render(name, SimpleNamespace(**{**vars(ctx), 'scrolls': [], 'intro': None}))
+            seen = self.has.get(name)
+        return seen[0] if seen else unknown
+
+    def mix(self, settings, n=6, ctx=None):
         """What the rotation is doing, for the console (to do 42): each live game's share of the slots and the next
         n picks, worked out on copies so nothing is used up. A slide counts as having something if it did when last
         drawn (or was never tried). ponytail: after a photo the next gap is taken as 4, and the order after a full
@@ -242,18 +252,18 @@ class Scheduler:
                          if (g := (live_g + j) % len(self.live_games)) in active)
                 game = self.live_games[g]
                 start = live_in.get(g, -1) + 1
-                m = next((m for m in range(len(game)) if self.has.get(game[(start + m) % len(game)])
+                m = next((m for m in range(len(game)) if self._has(game[(start + m) % len(game)], ctx, False)
                           and game[(start + m) % len(game)] not in seen), 0)
                 live_g, live_in[g] = g, (start + m) % len(game)
                 out.append({'name': game[live_in[g]], 'game': self.live_keys[g]})
                 continue
             if photo_turn:
-                if self.has.get('photo', True):
+                if self._has('photo', ctx):
                     out.append({'name': 'photo', 'game': None})
                     continue
                 photo_turn, i = False, (i + 1) % len(names)
             for _ in names:
-                if self.has.get(names[i], True):
+                if self._has(names[i], ctx):
                     break
                 i = (i + 1) % len(names)
             out.append({'name': names[i], 'game': None})
@@ -269,15 +279,32 @@ class Scheduler:
         feed = ctx.feeds.get(self.slides[name][1][0]) if self.slides[name][1] else None
         return name, ((feed.data or {}).get('break_since') if feed else None)
 
+    def show_soon(self, name, wait=20):
+        """A console change (a feature switched on, a calendar, a message added): its slide goes up at once for a
+        full slot, so you see it took. Tried for `wait` seconds while its data loads; skipped if it has nothing."""
+        if name in self.slides:
+            self.soon, self.soon_until = name, time.monotonic() + wait
+
     def frame(self, ctx):
         """Returns (slide name, image), skipping slides that have nothing to show."""
         if self.forced:
             ctx.elapsed = time.monotonic() - self.since
             return self.forced, self.render(self.forced, ctx)
+        if self.soon:
+            if time.monotonic() > self.soon_until:
+                self.soon = None
+            elif self.render(self.soon, ctx):  # its own slot, starting now, ahead of live turns and the rotation
+                self.slot, self.since = self.slot + 1, time.monotonic()
+                self.soon_slot, self.soon_name, self.soon = self.slot, self.soon, None
         if not self.pinned and time.monotonic() - self.since >= ctx.settings['seconds_per_slide']:
             self.skip()
         ctx.elapsed = time.monotonic() - self.since  # long lists page through their slide time; text scrolls
         ctx.cycle, ctx.slot = self.cycle, self.slot
+        if self.soon_slot == self.slot:
+            img = self.render(self.soon_name, ctx)
+            if img:
+                self._shown(self.soon_name)
+                return self.soon_name, img
         turn = self._live_turn(ctx)
         if turn:
             return turn
@@ -559,6 +586,7 @@ class Engine:
             now = self.now()
             ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0,
                                   household=self.store, muted=self.muted, intro=None)
+            self.last_ctx = ctx
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
             nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
             if self.quiet:
@@ -582,6 +610,16 @@ class Engine:
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.view
+
+    FEATURE_SLIDES = {'agenda': 'agenda', 'photos': 'photo', 'stocks': 'stocks', 'news': 'news', 'spotify': 'spotify',
+                      'mn_history': 'mn_history'}
+
+    def settings_changed(self, changes):
+        """A feature switched on in the console goes up on the board at once, so you see it took (the rest of the
+        settings are read live every tick)."""
+        for k, v in changes.items():
+            if v is True and k in self.FEATURE_SLIDES:
+                self.scheduler.show_soon(self.FEATURE_SLIDES[k])
 
     def expire_follows(self):
         """Once a minute: unfollow a "this week only" team whose game is done, and restart to drop its feeds."""
@@ -723,7 +761,7 @@ class Engine:
     def state(self):
         s = self.scheduler
         with self.lock:
-            mix = s.mix(self.settings)
+            mix = s.mix(self.settings, ctx=getattr(self, 'last_ctx', None))
             game = lambda b: (self.feeds[b[:-6]].data or {}) if b[:-6] in self.feeds else {}
             mix['breaks'] = [live_label(b[:-6]) for b, since in s.breaks_seen  # games in a break whose summary showed
                              if game(b).get('break') and game(b).get('break_since') == since]
@@ -882,6 +920,7 @@ class Engine:
                     raise ValueError('a message needs text and how long to keep it')
                 if picture not in ('none', 'heart', 'cake', 'star', 'cart'):
                     raise ValueError('no such picture')
+                s.show_soon('message')
                 self.store['messages'].append({'id': f'{time.time():.0f}', 'text': text, 'picture': picture,
                                                'expires': (self.now() + timedelta(hours=hours)).isoformat()})
                 self.store.save()
@@ -893,6 +932,7 @@ class Engine:
                 if not name or kind not in ('birthday', 'anniversary', 'other'):
                     raise ValueError('a countdown needs a name and a type')
                 when = datetime.fromisoformat(str(body.get('date'))).date()  # raises on a bad date
+                s.show_soon('countdown')
                 self.store['countdowns'].append({'id': f'{time.time():.0f}', 'name': name, 'type': kind,
                                                  'date': when.isoformat()})
                 self.store.save()
@@ -924,6 +964,7 @@ class Engine:
                                                     'url': household.subscription_url(body.get('url'))})
                 self.store.save()
                 self.feeds['subscribed'].refresh()
+                s.show_soon('agenda', wait=60)  # once the new calendar has loaded (needs This week on)
             elif do in ('cal_unsubscribe', 'cal_sub_toggle'):
                 subs = self.store['subscriptions']
                 if do == 'cal_unsubscribe':

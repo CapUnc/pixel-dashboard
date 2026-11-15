@@ -1285,9 +1285,9 @@ ROW = 6
 LIST_ROWS = (FULL_H - 13) // ROW  # rows that fit under a list's two-line header: 7
 
 
-def list_slide(ctx, title, subtitle, rows):
+def list_slide(ctx, title, subtitle, rows, upward=False):
     """A pinned two-line header (league name, then what the list is) over a list that scrolls down one row a
-    second after a 3-second pause, then holds at the bottom. rows: [(height, draw(img, y))]. subtitle None: one line."""
+    second after a 3-second pause, then holds at the bottom (upward: from the bottom up, holding at the top). rows: [(height, draw(img, y))]. subtitle None: one line."""
     img = new()
     draw_centered(img, 0, title, GRAY)
     if callable(subtitle):
@@ -1306,6 +1306,8 @@ def list_slide(ctx, title, subtitle, rows):
     if extra > 0:
         speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
         offset = min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 3) * speed) // ROW * ROW)
+        if upward:  # starts at the bottom and climbs to the top (standings end on first place)
+            offset = extra - offset
     img.paste(sheet.crop((0, offset, W, offset + FULL_H - top)), (0, top))
     return img
 
@@ -1328,7 +1330,7 @@ def fantasy_standings(i):
             rows.append((ROW, draw))
             if rank == lg['playoff_teams']:  # playoff cut
                 rows.append((3, lambda img, y: [ImageDraw.Draw(img).point((x, y), DIM) for x in range(0, W, 2)]))
-        return list_slide(ctx, _league_title(lg), 'STANDINGS', rows)
+        return list_slide(ctx, _league_title(lg), 'STANDINGS', rows, upward=True)  # Matt, 2026-11-14
     return slide
 
 

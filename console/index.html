@@ -254,11 +254,26 @@ nav a[aria-current=page]{color:var(--teal)}
 <script>
 const $ = s => document.querySelector(s);
 const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", trash: 'Trash night', grocery: 'Grocery list', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
-const nameOf = n => NAMES[n] || n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
-  .replace(/^(\w+)_pitches$/, '$1 pitch tracker').replace(/^(\w+)_linescore$/, '$1 line score').replace(/^(\w+)_break$/, '$1 break summary').replace(/^(\w+)_team$/, '$1 dashboard').replace(/^calendar$/, 'Game calendar')
-  .replace(/^champ_([a-z]+?)(conf|title)?(_|$)/, (m, l, kind, rest) => l.toUpperCase() + (kind === 'conf' ? ' conference' : kind ? ' title' : '') + ' final' + rest)
-  .replace(/^(\w+)_final_live$/, '$1 final (just ended)').replace(/^(\w+)_final$/, '$1 final').replace(/^(\w+)_preview$/, '$1 game preview')
-  .replace(/^league(\d)$/, 'League matchups $1').replace(/^standings(\d)$/, 'Standings $1').replace(/^recap(\d)$/, 'Weekly recap $1');
+const GAME_PARTS = [['_final_live', ' final (just ended)', ' result (just ended)'], ['_final', ' final', ' result'],
+  ['_preview', ' game preview', ' preview'], ['_pitches', ' pitch tracker'], ['_linescore', ' line score'], ['_break', ' break summary'], ['_team', ' dashboard']];
+const gameName = k => {  // a followed team by its name; a championship by its league: 'Wild', 'MLB final'
+  const t = state && state.teams.find(t => t.key === k);
+  if (t) return t.name;
+  const m = k.match(/^champ_([a-z]+?)(conf|title)?$/);
+  return m ? m[1].toUpperCase() + (m[2] === 'conf' ? ' conference' : m[2] ? ' title' : '') + ' final' : null;
+};
+function nameOf(n) {
+  if (NAMES[n]) return NAMES[n];
+  for (const [end, label, champ] of GAME_PARTS) {
+    const g = n.endsWith(end) && gameName(n.slice(0, -end.length));
+    if (g) return g + (g.endsWith(' final') && champ ? champ : label);
+  }
+  const g = gameName(n);
+  if (g) return g + (g.endsWith(' final') ? ' (live)' : ' live');
+  return n.replace(/^fantasy(\d)_live$/, 'Fantasy matchup $1 (live)').replace(/^fantasy(\d)$/, 'Fantasy matchup $1')
+    .replace(/^calendar$/, 'Game calendar').replace(/^league(\d)$/, 'League matchups $1').replace(/^standings(\d)$/, 'Standings $1')
+    .replace(/^recap(\d)$/, 'Weekly recap $1');
+}
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 let state = null;
 

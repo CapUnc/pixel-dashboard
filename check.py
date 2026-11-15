@@ -229,7 +229,9 @@ _fd = copy.deepcopy(fantasy_sample)
 _fd['game_today'] = False
 ctx.feeds['fantasy'] = SimpleNamespace(data=_fd)
 _row = lambda img, y: {img.getpixel((x, yy)) for x in range(60) for yy in range(y, y + 5)}
+_el, ctx.elapsed = getattr(ctx, 'elapsed', 0), 29  # standings end at the top (they climb from the bottom)
 _img = SLIDES['standings1'][0](ctx)  # league 1: Matt is roster 1, playing roster 2, rows 1 and 2 at y 13 and 19
+ctx.elapsed = _el
 assert _T in _row(_img, 13) and _RD in _row(_img, 19) and _RD not in _row(_img, 25)
 _fd['leagues'][1]['mine'] = None
 assert _RD not in _row(SLIDES['standings1'][0](ctx), 19)
@@ -1017,3 +1019,24 @@ for _f, _lg, _sp, _ours, _final, _kicks in (('usa.1/2025-10-27-SEA-at-MIN.jsonl.
     for _a in _feed.alerts[:2]:
         _fr, _ms, _ = anim.steps(_a, blank())
         assert len(_fr) <= 120 and len(_gif.make(_fr, _ms)) <= 45_000
+
+# Console changes show at once (2026-11-14): a switched-on feature's slide goes up now, ahead of live turns; the look
+# ahead draws slides it hasn't tried, so ones with nothing to show (an off-season final) never appear in Up next
+_on = lambda c: new()
+_sched = Scheduler({'a': (_on, ()), 'b': (_on, ()), 'off': (lambda c: None, ()), 'cal': (_on, ()), 'g': (_on, ())},
+                   live={'g'})
+_ctx = SimpleNamespace(settings={'live_share': 80, 'seconds_per_slide': 30}, feeds={}, now=None, scrolls=[], intro=None)
+assert all(n['name'] != 'off' for n in _sched.mix(_ctx.settings, 12, ctx=_ctx)['next'])
+_sched.frame(_ctx)
+_sched.show_soon('cal')
+assert _sched.frame(_ctx)[0] == 'cal' and _sched.frame(_ctx)[0] == 'cal'  # its own slot, held
+_sched.show_soon('off', wait=0.05)  # nothing to show: given up, the rotation carries on
+assert _sched.frame(_ctx)[0] == 'cal'
+__import__("time").sleep(0.06)
+assert _sched.frame(_ctx)[0] == 'cal' and _sched.soon is None
+
+# Standings start at the bottom and climb to first place (Matt, 2026-11-14)
+from pixel import slides as _SL2
+_rows = [(_SL2.ROW, (lambda k: lambda img, y: _SL2.draw_text(img, (0, y), str(k), (255, 255, 255)))(k)) for k in range(1, 13)]
+_at = lambda e, up: _SL2.list_slide(SimpleNamespace(elapsed=e, settings={'seconds_per_slide': 30}), 'T', 'S', _rows, up)
+assert _at(0, True).tobytes() == _at(29, False).tobytes() and _at(29, True).tobytes() == _at(0, False).tobytes()
