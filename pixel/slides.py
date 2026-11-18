@@ -679,11 +679,18 @@ def live_game(feed_name):
 
         top = size + 1
         ls, rs = str(left['score']), str(right['score'])
-        lw, rw = text_width(ls, 3), text_width(rs, 3)
-        lx = max(0, size // 2 - lw // 2)  # each score centred under its logo, as far as it fits
-        rx = min(W - rw, W - size // 2 - rw // 2)
-        draw_text(img, (lx, top), ls, WHITE, 3)
-        draw_text(img, (rx, top), rs, WHITE, 3)
+        stat = game.get('stats') or []  # the stat label that sits between the scores: SHOTS (hockey, soccer) or PTS/REB/AST
+        need = max([text_width(c['label']) for c in game.get('leaders') or []] +
+                   [text_width('SHOTS') for label, *_ in stat if label == 'SHOTS' and game['sport'] in ('hockey', 'soccer')] + [0])
+        for sc in (3, 2):  # big scores; one size smaller (and centred lower) when three digits leave no room for the label
+            lw, rw = text_width(ls, sc), text_width(rs, sc)
+            lx = max(0, size // 2 - lw // 2)  # each score centred under its logo, as far as it fits
+            rx = min(W - rw, W - size // 2 - rw // 2)
+            if not need or rx - (lx + lw) >= need + 2:
+                break
+        sy = top + (0 if sc == 3 else 3)
+        draw_text(img, (lx, sy), ls, WHITE, sc)
+        draw_text(img, (rx, sy), rs, WHITE, sc)
         if game.get('possession') == 'left':
             possession_arrow(d, lx + lw + 2, top + 5, YELLOW, True)
         elif game.get('possession') == 'right':

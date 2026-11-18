@@ -8,6 +8,7 @@ Entries up to 2026-11-14 came from the old `docs/spec-changes.md` table, one lin
 
 ## 2026-11-18
 
+- **84. Three-digit live scores no longer cover the stat label.** On the live basketball slide (and hockey and soccer, which have SHOTS in the same place), the big scores drop one size and sit a little lower when two three-digit scores would leave no room for PTS, REB, AST or SHOTS. Two-digit scores look as before. `check.py` draws 106-113 and 99-99 and checks the label's columns are clear. **Why:** one size smaller only when needed, so the slide doesn't jump between 99 and 100 more than it must.
 - **73. Test mode is closed and sits below Alerts.** On the console's Settings page, Test mode is a closed section with an "Open ▾" label, and it comes after Alerts. **Why:** Matt rarely uses it, and the label is there because a bare click-to-open wasn't noticed (see 81).
 - **68. The + beside Photos is centred.** It is now a small drawn plus (an inline SVG) in the round button, not a text character, which sat off-centre because of the font's spacing.
 - **80. Removing a photo no longer says "no such photo".** A photo with a saved crop could not be removed: the crop was cleared after the file was deleted, and that step refuses a photo that is gone. Now the crop goes first. `check.py` removes a cropped photo. **Why:** the phone was not the cause; the crop was.

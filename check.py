@@ -935,6 +935,24 @@ from pixel.alerts import SAMPLES as _S
 assert all(('fantasy' if a['kind'] == 'fantasy_flip' else a['sport']) in
            ('football', 'hockey', 'soccer', 'baseball', 'basketball', 'fantasy') for a in _S.values())
 
+# Live scores with three digits leave room for the stat label (to do 84)
+from pixel import games as _G
+from pixel.slides import GRAY as _GRAY, WHITE as _WHITE, text_width as _tw
+for _name, _sc in (('wolves', (106, 113)), ('wolves', (99, 99)), ('wild', (10, 11))):
+    _g = __import__('copy').deepcopy(_G.SAMPLE_GAMES[_name])
+    _g['left']['score'], _g['right']['score'] = _sc
+    _cx = SimpleNamespace(now=datetime(2026, 10, 26, 21, 0, tzinfo=TZ), settings={'seconds_per_slide': 30}, elapsed=0, cycle=0, slot=0, scrolls=[],
+                          feeds={'g': SimpleNamespace(data=_g)})
+    _im = live_game('g')(_cx)
+    _lab = _g['leaders'][0]['label'] if _name == 'wolves' else 'SHOTS'
+    _ly = 26 if _name == 'wolves' else 23  # the label's top row: the logos are 20 tall, so the score band starts at row 21
+    _cols = [x for x in range(60) if any(_im.getpixel((x, y)) == _GRAY for y in range(_ly, _ly + 5))]
+    assert _cols, _name  # label drawn in gray; the scores are white, so a gray column is label only
+    _wide = _tw(_lab)
+    assert _cols[-1] - _cols[0] + 1 <= _wide + 1, (_name, _sc, _cols)
+    # no white (score) pixel sits in the label's columns
+    assert not any(_im.getpixel((x, y)) == _WHITE for x in range(_cols[0] - 1, _cols[-1] + 2) for y in range(_ly, _ly + 5)), (_name, _sc)
+
 # Add photos (to do 44): names cleaned, only real pictures saved, never over another; HEIC opens
 import io as _io
 from pixel import extras as _X

@@ -29,6 +29,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
+- **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
 
 ## Questions answered
 
@@ -181,21 +182,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Quick fixes
-
-Small separate fixes, minutes each. 80 goes first because 69 needs it. Model: Sonnet.
-
-#### 84. Live basketball: three-digit scores cover the stat label
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the small stat label between the two big scores (PTS, REB, AST) is always readable, including when both scores have three digits (106-113, seen in a Wolves vs Bulls game).
-- **Where:** `live_game` in `pixel/slides.py`, the basketball part: `draw_centered(img, top + 5, cat['label'], GRAY)` sits between scores drawn at size 3, and two three-digit scores leave no gap. Hockey's SHOTS label is placed the same way: check it too.
-- **Done when:** the live slide drawn at 106-113 and at 99-99 (from sample data, e.g. a small script calling the slide) shows the label clear of the digits.
-- **Depends on:** nothing.
-- **Notes:** ways to fix it:
-  - Move the label down beside the leaders' names when a score has 3 digits.
-  - Draw the scores one size smaller only then.
-  - Pick whichever jumps least between 99 and 100.
 
 ### Game day fixes
 
