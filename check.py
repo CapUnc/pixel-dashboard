@@ -1192,3 +1192,19 @@ from pixel import slides as _SL2
 _rows = [(_SL2.ROW, (lambda k: lambda img, y: _SL2.draw_text(img, (0, y), str(k), (255, 255, 255)))(k)) for k in range(1, 13)]
 _at = lambda e, up: _SL2.list_slide(SimpleNamespace(elapsed=e, settings={'seconds_per_slide': 30}), 'T', 'S', _rows, up)
 assert _at(0, True).tobytes() == _at(29, False).tobytes() and _at(29, True).tobytes() == _at(0, False).tobytes()
+
+# Live basketball leader rows keep an empty column between the name and the number, still and scrolling (to do 87)
+import copy as _cp87
+from pixel import games as _G87, slides as _S87
+for _nm, _nu in (('T.SHANNON JR.', '4'), ('T.SHANNON JR.', '24'), ('ABCDEFGHIJKLMNOPQ', '4'), ('ABCDEFGHIJKLMNOPQ', '24')):
+    _g = _cp87.deepcopy(_G87.SAMPLE_GAMES['wolves'])
+    _g['leaders'][0]['teams'][next(iter(_g['leaders'][0]['teams']))] = (_nm, _nu)
+    for _sc in (None, []):  # None: no scrolling, the name is cut to fit; []: long names scroll
+        _cx = SimpleNamespace(now=datetime(2026, 10, 26, 21, 0), settings={'seconds_per_slide': 30}, elapsed=0, cycle=0, slot=0,
+                              scrolls=_sc, feeds={'g': SimpleNamespace(data=_g)})
+        _im = _S87.live_game('g')(_cx)
+        for _t in ([0] if _sc is None else [0, 2.2, 3, 4, 5, 6, 7, 8]):
+            _f = _S87.draw_scrolls(_im.copy(), _cx.scrolls, _t) if _sc is not None else _im
+            _num = [x for x in range(60) if any(_f.getpixel((x, y)) == _S87.WHITE for y in range(38, 43))]
+            _name = [x for x in range(60) if any(_f.getpixel((x, y)) not in ((0, 0, 0), _S87.WHITE) for y in range(38, 43))]
+            assert _num and _name and min(_num) - max(_name) >= 2, (_nm, _nu, _sc, _t)

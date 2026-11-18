@@ -15,6 +15,8 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 
+- **Look at the new console pages (to do 88, 89, 90):** Settings, Features: Stocks has Manage (prices, add and remove) and News has View Articles. On the Teams tab each league heading has its logo. I checked Stocks and the logos in the browser; the Articles page was empty just after the restart, so check it has headlines. Add and remove a ticker once, on your phone.
+
 ## Questions answered
 
 Read these, then say "done with N".
@@ -125,43 +127,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Quick fixes
-
-Small console and slide fixes from testing, each in one file. Model: Sonnet.
-
-#### 87. Live basketball: a long leader name touches its stat
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** on the live basketball slide, the two leader rows under the scores keep at least one empty column between the player's name and his number (Matt's gap rule). Seen replaying the Wolves game on 2026-11-18: "T.SHANNON JR." touched his "4" (AST) (`exports/check-2026-11-18/replay-nba.png`, first frame).
-- **Where:** `live_game` in `pixel/slides.py` (the `basketball` leaders branch: `marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)`), and `marquee` / `_fit` near the top of the same file, plus how the engine draws scrolling text (`draw_scrolls`).
-- **Done when:** a check in `check.py` renders that leader row with a long name and finds an empty column before the number, both as a still and in the scrolling GIF frames.
-- **Depends on:** nothing.
-- **Notes:** the width passed already leaves 3 columns, so the overlap is probably in how the scroll is clipped or how `_fit` cuts the name. Find out which before changing it.
-
-#### 88. Console: a Manage link for Stocks
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the Stocks row on Settings, Features gets a "Manage" link beside its switch, styled like Photos' "Manage". It opens everything you'd expect for managing the stocks followed: the S&P 500 and VTI (always shown), your own tickers with their latest price and change, and adding and removing them (up to 4).
-- **Where:** `console/index.html`: the Stocks row and the "My stocks" drop-down (`stockBox`, `stockList`, `stockAdd`), the Photos row's `<a href="#photos">Manage</a>` and the `data-tab` pages; `my_stocks` in `pixel/web.py`; the stocks feed in `pixel/extras.py`.
-- **Done when:** tapping Manage shows the followed stocks with prices, and adding and removing a ticker works there and reaches the board.
-- **Depends on:** nothing.
-- **Notes:** the simplest shape is its own page like Photos (`#stocks`), with the drop-down's contents moved into it and the drop-down removed.
-
-#### 89. Console: a View Articles link for News
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the News row on Settings, Features gets a "View Articles" link beside its switch, styled like Photos' "Manage". It lists the headlines on the board, each a link to its article.
-- **Where:** `console/index.html`: the News row and the "Headlines on the board" drop-down (`newsBox`, `newsList`), which already lists them with links (to do 63).
-- **Done when:** tapping View Articles shows the headline list, and each link opens its article.
-- **Depends on:** nothing.
-- **Notes:** the list already exists in the drop-down; this is mostly moving it behind the link.
-
-#### 90. Teams tab: each league's logo
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** on the console's Teams tab, each league's section heading shows that league's logo beside its name.
-- **Where:** `console/index.html`, where `#tiers` is drawn (`s.leagues.map(...)`, `<h2>${esc(l.name)}</h2>`); the league list comes from `/api/state` (`leagues`: `football/nfl`, `basketball/nba`, `soccer/usa.1`...).
-- **Done when:** every league heading on the Teams tab shows its logo, in light and dark, at phone width.
-- **Depends on:** nothing.
-- **Matt's pick (2026-11-18):** college football gets a logo too, not just its name.
-- **Notes:** ESPN's scoreboard for each league (`site.api.espn.com/apis/site/v2/sports/<league>/scoreboard`) lists the league's logos in `leagues[0].logos`, a default one and a `dark` one (checked 2026-11-18). NFL: `https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png` and `.../500-dark/nfl.png`; the others follow that pattern (MLS is `soccer/usa.1` in our list, logo `mls.png`). College football: `https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png`. Fetching them from the scoreboard, or keeping the seven addresses in a table, both work.
 
 ### Fantasy basketball
 

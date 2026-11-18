@@ -202,6 +202,30 @@ nav a[aria-current=page]{color:var(--teal)}
     <div id="photoList" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
 
+  <!-- Stocks -->
+  <div data-tab="stocks" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Stocks</h1></div>
+    <section>
+      <h2>On the board</h2>
+      <p class="muted">The S&amp;P 500 and VTI always show. Add up to 4 of your own by ticker symbol (AAPL, BRK-B, BTC-USD); they take turns on the same slides.</p>
+      <div id="stockPrices" style="display:flex;flex-direction:column"></div>
+    </section>
+    <section>
+      <h2>Your stocks <span class="muted" id="stockCount"></span></h2>
+      <div id="stockList" style="display:flex;flex-direction:column;gap:4px"></div>
+      <div class="grid2"><div><input id="stockSymbol" type="text" maxlength="12" placeholder="AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Ticker symbol" style="text-transform:uppercase"></div>
+        <div><button type="button" class="btn" id="stockAdd">Add</button></div></div>
+      <p class="muted" id="stockStatus"></p>
+    </section>
+  </div>
+
+  <!-- News -->
+  <div data-tab="news" style="flex-direction:column;gap:16px">
+    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Articles</h1></div>
+    <p class="muted" id="newsEmpty">No headlines yet.</p>
+    <div id="newsList" style="display:flex;flex-direction:column;gap:12px"></div>
+  </div>
+
   <!-- Settings -->
   <div data-tab="settings" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Settings</h1></div>
@@ -215,19 +239,9 @@ nav a[aria-current=page]{color:var(--teal)}
     <section>
       <h2>Features</h2>
       <div class="row"><span style="display:flex;gap:10px;align-items:center">Photos <label for="photoAdd" aria-label="Add photos" title="Add photos" style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--ctl);cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></label></span><span style="display:flex;gap:12px;align-items:center"><a href="#photos" class="muted">Manage</a><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></span></div>
-      <div class="row"><span>Stocks</span><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></div>
-      <details id="stockBox"><summary class="muted" style="min-height:36px;display:flex;align-items:center;gap:8px;cursor:pointer">My stocks <span id="stockCount"></span> <span aria-hidden="true">▾</span></summary>
-        <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px">
-          <p class="muted">The S&amp;P 500 and VTI always show. Add up to 4 of your own by ticker symbol (AAPL, BRK-B, BTC-USD); they take turns on the same slides.</p>
-          <div id="stockList" style="display:flex;flex-direction:column;gap:4px"></div>
-          <div class="grid2"><div><input id="stockSymbol" type="text" maxlength="12" placeholder="AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Ticker symbol" style="text-transform:uppercase"></div>
-            <div><button type="button" class="btn" id="stockAdd">Add</button></div></div>
-          <p class="muted" id="stockStatus"></p>
-        </div></details>
+      <div class="row"><span>Stocks</span><span style="display:flex;gap:12px;align-items:center"><a href="#stocks" class="muted">Manage</a><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></span></div>
       <div class="row"><span>This week</span><button type="button" class="switch" aria-label="This week" data-setting="agenda"></button></div>
-      <div class="row"><span>News</span><button type="button" class="switch" aria-label="News" data-setting="news"></button></div>
-      <details id="newsBox" hidden><summary class="muted" style="min-height:36px;display:flex;align-items:center;gap:8px;cursor:pointer">Headlines on the board <span aria-hidden="true">▾</span></summary>
-        <div id="newsList" style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px"></div></details>
+      <div class="row"><span>News</span><span style="display:flex;gap:12px;align-items:center"><a href="#news" class="muted">View Articles</a><button type="button" class="switch" aria-label="News" data-setting="news"></button></span></div>
       <div class="row"><span>Spotify <span class="muted" id="spotifyStatus"></span></span><span style="display:flex;gap:12px;align-items:center"><a href="/spotify/login" class="muted" id="spotifyConnect">Connect</a><button type="button" class="switch" aria-label="Spotify" data-setting="spotify"></button></span></div>
       <div class="row"><span>This day in MN history</span><button type="button" class="switch" aria-label="This day in MN history" data-setting="mn_history"></button></div>
     </section>
@@ -353,12 +367,13 @@ function render() {
   document.querySelectorAll('[data-setting]').forEach(b => b.setAttribute('aria-pressed', String(!!cfg[b.dataset.setting])));
   const mine = cfg.my_stocks || [];  // the tickers added here, after the S&P 500 and VTI
   $('#stockCount').textContent = mine.length ? `(${mine.length})` : '';
+  $('#stockPrices').innerHTML = (s.stocks || []).map(k => `<div class="row" style="min-height:36px"><span>${esc(k.name)}</span><span>${k.price.toLocaleString([], {maximumFractionDigits: 2})} <span style="color:var(--${k.change < 0 ? 'amber' : 'text'})">${k.change >= 0 ? '+' : ''}${k.change.toFixed(2)}%</span></span></div>`).join('') || '<p class="muted">Prices appear once the first fetch finishes.</p>';
   $('#stockList').innerHTML = mine.map(m => `<div class="row" style="min-height:36px"><span>${esc(m.symbol)}</span><button type="button" class="btn stockDel" data-symbol="${esc(m.symbol)}" style="flex:none;width:44px" aria-label="Remove ${esc(m.symbol)}">×</button></div>`).join('');
   document.querySelectorAll('.stockDel').forEach(b => b.onclick = () => act({do: 'stock_remove', symbol: b.dataset.symbol}));
   const news = JSON.stringify(s.news);  // the headlines the News slide is showing, each a link to its article
   if (news !== newsShown) {
     newsShown = news;
-    $('#newsBox').hidden = !s.news.length;
+    $('#newsEmpty').hidden = !!s.news.length;
     $('#newsList').innerHTML = s.news.map(n => { const ok = /^https?:\/\//.test(n.link);
       return `<div><span class="muted">${esc(n.source)}</span><br>${ok ? `<a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(n.title)}</a>` : esc(n.title)}</div>`; }).join('');
   }
@@ -448,6 +463,14 @@ document.querySelectorAll('details.fold').forEach(d => {  // a section stays ope
 });
 const CLOCK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const SHIELD = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>';
+const LEAGUE_LOGO = 'https://a.espncdn.com/i/teamlogos/leagues/';  // ESPN's league logos; college football has one, no dark one
+function leagueLogo(l) {
+  const short = {'football/nfl': 'nfl', 'baseball/mlb': 'mlb', 'basketball/nba': 'nba', 'soccer/usa.1': 'mls', 'basketball/wnba': 'wnba', 'hockey/nhl': 'nhl'}[l.league];
+  const img = src => `<img src="${src}" alt="" width="28" height="28" style="object-fit:contain">`;
+  if (short === 'mls') return img('https://a.espncdn.com/i/leaguelogos/soccer/500-dark/19.png');  // MLS's logo sits elsewhere
+  if (short) return img(`${LEAGUE_LOGO}500-dark/${short}.png`);  // the console is dark only
+  return l.league === 'football/college-football' ? img('https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png') : '';
+}
 let teamsShown = '';
 const leagueTeams = {};  // league -> ESPN's team list, fetched once
 function renderTeams(s) {
@@ -459,7 +482,7 @@ function renderTeams(s) {
   $('#weekCount').innerHTML = `${CLOCK} ${week}`; $('#weekCount').hidden = !week;
   const badge = t => t.added ? ` <span style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ctl);color:var(--amber)">${t.week ? 'THIS WEEK' : 'SEASON'}</span>` : '';
   $('#tiers').innerHTML = s.leagues.map(l => `<section data-league="${esc(l.league)}">
-    <h2>${esc(l.name)}</h2>
+    <h2 style="display:flex;align-items:center;gap:8px">${leagueLogo(l)}${esc(l.name)}</h2>
     ${s.teams.filter(t => t.league === l.league).map(t => `<div class="row"><span style="flex:1">${esc(t.name)}${badge(t)}${t.in_season ? '' : ' <span class="muted">· off-season</span>'}</span>
       <div class="seg" role="group" aria-label="${esc(t.name)} tier">${['live', 'digest', 'off'].map(v =>
         `<button type="button" class="tier" data-team="${t.key}" data-tier="${v}" aria-pressed="${t.tier === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
@@ -619,7 +642,7 @@ async function loadPhotos() {
     : `${r.photos.length} photos. Tap one to adjust its crop or remove it.`;
   if (!r.photos.length) { list.innerHTML = '<p class="muted">No photos in the photos folder yet.</p>'; return; }
   if (!p) {  // the grid: small pictures, tap one to open it
-    list.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${r.photos.map(q => `<button type="button" class="thumb" data-name="${esc(q.name)}" aria-label="${esc(q.name)}" style="aspect-ratio:1;padding:0;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;background:#000;cursor:pointer"><img src="/photos/${encodeURIComponent(q.name)}?w=200" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block"></button>`).join('')}</div>`;
+    list.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${r.photos.map(q => `<button type="button" class="thumb" data-name="${esc(q.name)}" aria-label="${esc(q.name)}" style="aspect-ratio:1;padding:0;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;background:#000;cursor:pointer"><img src="/photos/${encodeURIComponent(q.name)}?w=200" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></button>`).join('')}</div>`;
     list.querySelectorAll('.thumb').forEach(b => b.onclick = () => { photoOpen = b.dataset.name; loadPhotos(); scrollTo(0, 0); });
     return;
   }
