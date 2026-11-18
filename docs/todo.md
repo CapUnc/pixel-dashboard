@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 101 · Last docs audit: 2026-11-18, through item 97
+Next number: 106 · Last docs audit: 2026-11-18, through item 97
 
 ## Waiting on you
 
@@ -42,12 +42,6 @@ It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel
 ## Inbox
 
 Raw requests, not sorted yet. Run triage to turn them into items.
-
-- (2026-11-18) Move the Timer card from the console's Settings tab to the Messages tab, next to Countdowns and Reminders. Matt: "It makes sense for it to be near countdown and reminders."
-- (2026-11-18) Tidy the console's Messages tab: instead of showing every form on the page, show New message, Countdowns, Reminders and Timer as buttons. Tapping one opens its own page (like Photos, Stocks and News do now, `data-tab` pages reached by `#hash`) where you write the message, add the countdown, and so on. Grocery list and Calendars weren't mentioned (see items 98 and 99, which remove the grocery list and the iCloud sign-in).
-- (2026-11-18) Every page opened from another page gets a back arrow at the top left that returns to where you came from: the new Messages pages above, and the pages opened from Settings, Features (Photos "Manage", Stocks "Manage", News "View Articles").
-- (2026-11-18) Give each of the new Messages buttons (New message, Countdowns, Reminders, Timer) an icon that fits it. Matt says to use the Google Gemini connection (the Gemini key in `.env`) to make them.
-- (2026-11-18) Rework the timer's ALL DONE! animation (`done_frames()` in `pixel/timer.py`: a bell swinging, confetti, the words flashing, a 1-second loop played for a minute). On the board it looks like it's "moving in slow motion and looks pretty bad". Matt wants it redone (art rule: plan, frame count and contact sheets for his sign-off first).
 
 ## Build list
 
@@ -102,6 +96,56 @@ Taking out two features that were never used. Both are mostly deleting code in t
 - **Done when:** `grep -ri "icloud\|caldav\|calendar_configured"` finds nothing outside the changelog; `check.py` prints ok; on the Messages tab the Calendars card shows only the subscribed calendars and + Subscribe; with This week switched on, a subscribed calendar's events still show.
 - **Depends on:** nothing.
 - **Notes:** iCloud was never connected (`ICLOUD_USER` isn't in `.env`, and the saved calendar switches are empty), so nothing is lost. Risk is medium only because This week reads the same feeds: a missed reference would break that slide.
+
+### Messages tab
+
+Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order, best after Clean-up (98 and 99 take the grocery list and the iCloud part of Calendars off this tab). Model: Sonnet.
+
+#### 101. Console: the Timer card moves to the Messages tab
+- **Effort** 1/5 · **Risk** low · **Model** Sonnet or Haiku
+- **Ask:** move the Timer card from the top of Settings to the Messages tab, next to Countdowns and Reminders. Matt: "It makes sense for it to be near countdown and reminders."
+- **Where:** `console/index.html`: the `#timerForm` and `#timerRun` sections (now first under Settings) move into the `data-tab="messages"` block, after Reminders. Their script (`timerReset`, `showTimerLeft`, the `#timerStart` handler) works by id, so it stays as is. `CLAUDE.md`'s timer line says "set on Settings, Timer"; change it.
+- **Done when:** the Messages tab shows the Timer card after Reminders and a timer still starts and stops from it; Settings has no Timer card.
+- **Depends on:** nothing.
+
+#### 102. Console: the Messages tab as buttons, each opening its own page
+- **Effort** 3/5 · **Risk** low · **Model** Sonnet
+- **Ask:** the Messages tab stops showing every form at once. It shows a button each for New message, Countdowns, Reminders and Timer. Tapping one opens its own page with that card (its list and its form), the way Photos, Stocks and News open from Settings now.
+- **Where:** `console/index.html`: the cards in `data-tab="messages"` move into new `data-tab` blocks (for example `#message`, `#countdowns`, `#reminders`, `#timer`), reached by their `#hash` through `route()`. The Messages tab keeps a button (a link to the hash) for each. The Photos, Stocks and Articles pages show the pattern: an eyebrow linking back, an `h1`. Check that each card's script still finds its elements once moved (they're looked up by id, so it should). A running timer could show its time left on the Timer button.
+- **Done when:** the Messages tab shows the four buttons and nothing else (Calendars: see the open question); each opens its page, and adding a message, a countdown, a reminder and starting a timer still work from those pages.
+- **Depends on:** 101. Best after 98 and 99, which remove the grocery card and shrink the Calendars card.
+- **Open questions:** the Calendars card (calendar links, kept after item 99) wasn't mentioned. A fifth button "Calendars" with its own page (recommended), or leave it as a card under the buttons, or move it to Settings?
+
+#### 103. Console: a back arrow on every page opened from another page
+- **Effort** 2/5 · **Risk** low · **Model** Sonnet or Haiku
+- **Ask:** every page opened from another page gets a back arrow at the top left that returns to where you came from: the new Messages pages (item 102), and Photos ("Manage"), Stocks ("Manage") and Articles ("View Articles") from Settings, Features.
+- **Where:** `console/index.html`: those pages' headers, now `<p class="eyebrow"><a href="#settings">Settings</a></p><h1>…</h1>`. An arrow link to the parent tab's hash (`#settings`, `#messages`) is enough, since each page has one parent; it should look like the nav's line icons (inline SVG, at least 44 px to tap).
+- **Done when:** each of those pages has the arrow at the top left, and tapping it goes back to Settings or Messages.
+- **Depends on:** 102 (for the Messages pages; the Settings pages can be done first).
+
+#### 104. Console: icons for the Messages buttons, made with Gemini
+- **Effort** 3/5 · **Risk** low · **Model** Sonnet
+- **Ask:** give each Messages button (New message, Countdowns, Reminders, Timer, and Calendars if it gets one) an icon that fits it. Matt says to make them with the Gemini connection (the key in `.env`).
+- **Where:** a one-off script (not part of the service) that asks a Gemini image model for each icon; the results saved under `console/` and used by the buttons from item 102. `pixel/extras.py` (`gemini_json`) shows how the key is read; that's text only, so the image call is new. The key lists these image models (checked 2026-11-18): `gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`. Listing them doesn't prove the key may use them (they may need billing); try one first.
+- **Done when:** Matt OKs the icons (show him a sheet of them first: art needs his sign-off), and each button shows its icon, clear at phone size on the dark console.
+- **Depends on:** 102.
+- **Notes:** `CLAUDE.md` says Gemini can't draw usable 16×16 icons. That was for the LED board's tiny pixel icons; these are phone-screen icons at about 24–40 px, where Gemini should do better. If they come out muddy, line icons drawn by hand in SVG (like the nav bar's) are the fallback; ask Matt.
+
+### Timer
+
+A fix to the timer built in item 92. Model: Opus.
+
+#### 105. Timer: redo the ALL DONE! animation
+- **Effort** 4/5 · **Risk** low · **Model** Opus
+- **Ask:** on the board, ALL DONE! (a bell swinging, confetti falling, the words flashing white and yellow) looks like it's "moving in slow motion and looks pretty bad". Matt wants it redone.
+- **Where:** `_done()` and `done_frames()` in `pixel/timer.py`: 10 frames at 100 ms (`MS`), a 1-second loop, played for the minute after the timer ends (the `timer_done` intro in `timer_slide`, `pixel/slides.py`).
+- **Done when:** Matt OKs a plan (what each beat shows, the frame count) and contact sheets, then sees it on the board (the art rule in `CLAUDE.md`). `tools/sheet.py` is for alert samples; the timer's frames can be sheeted with `exports/mockup-code/timer.py` instead.
+- **Depends on:** nothing.
+- **Notes:** likely causes, not yet proven:
+  - The bell swings twice a second over only 10 frames, so each swing is 2 or 3 pictures: it jerks rather than swings.
+  - The confetti doesn't line up at the loop's end, so it jumps back every second.
+  - The Pixoo plays frames down to 40 ms (`docs/device-notes.md`), so more, faster frames and a longer loop (2 to 4 s) are possible.
+  - `docs/device-notes.md` also says a looping GIF where only a small patch changes made the whole board flicker (the book clock's candle). The sand timer's falling stream is that kind of loop: ask Matt whether he saw a flicker in the last 5 minutes.
 
 ### Fantasy basketball
 
