@@ -823,6 +823,12 @@ for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
 _t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
                                          elapsed=0, scrolls=[], cycle=0))
 assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
+# Fantasy TONIGHT before tip-off (to do 93): highest projection first, a player ruled OUT after everyone playing
+from pixel.slides import _pre_tip_order
+_h9 = copy.deepcopy(HOOPS_SAMPLE)['leagues'][0]
+_h9['players'][0]['out'] = True  # EDWARDS, proj 41.0: OUT sinks below the lowest projection
+_o9 = [r['name'] for r, _c in sorted([(r, 0) for r in _h9['players'] + _h9['opp_players']], key=_pre_tip_order)]
+assert _o9 == ['JOKIC', 'TATUM', 'BRUNSON', 'FLAGG', 'MOBLEY', 'GOBERT', 'LARSSON', 'EDWARDS', 'MORANT'], _o9
 # HOT player (to do 23): games left counts only the games after tonight's; technicals and flagrants cost points
 from pixel.slides import games_left
 from pixel.fantasy import fouls

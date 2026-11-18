@@ -128,6 +128,12 @@ nav a[aria-current=page]{color:var(--teal)}
       <p class="muted" id="findStatus"></p>
     </section>
     <div id="leagues" style="display:flex;flex-direction:column;gap:16px"></div>
+    <section id="bigBeatBox" hidden>
+      <h2>Fantasy basketball</h2>
+      <div><div class="row" style="min-height:0"><label for="big_beat">Big beat or miss</label><span class="val" id="big_beatVal"></span></div>
+        <input id="big_beat" type="range" min="10" max="100" step="5"></div>
+      <p class="muted">How far over or under projection gets a double arrow, and a lock suggestion when a game ends.</p>
+    </section>
       </div></details>
     <details class="fold" id="teamsBox"><summary><h2>Teams</h2><span class="counts"><span id="teamsCount" title="Teams followed"></span><span id="weekCount" title="Teams followed this week only" hidden></span></span><span class="arrow" aria-hidden="true">▾</span></summary>
       <div class="body">
@@ -312,12 +318,6 @@ nav a[aria-current=page]{color:var(--teal)}
       <input type="range" id="xmasSlider" min="0" max="25" value="12" aria-label="Days to Christmas">
       <p class="muted">Slide through the 25 days to see the scene fill in. Show on the board puts that day up for one turn.</p>
       <button type="button" class="btn" id="xmasShow">Show on the board</button>
-    </section>
-    <section>
-      <h2>Fantasy basketball</h2>
-      <div><div class="row" style="min-height:0"><label for="big_beat">Big beat or miss</label><span class="val" id="big_beatVal"></span></div>
-        <input id="big_beat" type="range" min="10" max="100" step="5"></div>
-      <p class="muted">How far over or under projection gets a double arrow, and a lock suggestion when a game ends.</p>
     </section>
     <section>
       <h2>Quiet hours</h2>
@@ -649,6 +649,7 @@ $('#stockAdd').onclick = async () => {  // the service checks Yahoo has prices b
 let leaguesShown = '';
 function renderLeagues(f) {
   if (document.activeElement !== $('#sleeperUser')) $('#sleeperUser').value = f.username;
+  $('#bigBeatBox').hidden = !f.leagues.some(lg => lg.sport === 'nba');  // the slider is for basketball only
   $('#fantasyCount').textContent = f.leagues.length === 1 ? '1 league' : `${f.leagues.length} leagues`;
   const key = JSON.stringify(f.leagues);
   if (key === leaguesShown || document.activeElement?.closest('#leagues')) return;  // don't redraw under the user's fingers

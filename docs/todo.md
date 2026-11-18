@@ -10,6 +10,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
+- **Check the TONIGHT list and the slider (to do 93, 100):** on a game night before tip-off, TONIGHT should run from the highest projection down, with anyone OUT last. On the Teams tab, the Big beat or miss slider should show under your basketball league and still save; Settings shouldn't have it.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 
 ## Questions answered
@@ -46,25 +47,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Quick fixes
-
-Small and quick. Model: Sonnet.
-
-#### 93. Fantasy basketball TONIGHT: highest projection first
-- **Effort** 1/5 · **Risk** low · **Model** Sonnet
-- **Ask:** on the TONIGHT slide before tip-off (the list of both sides' starters with a game today and their projections), list the players from highest projection to lowest. Today they come in roster order: all of Matt's, then all of his opponent's.
-- **Where:** `hoops_matchup` in `pixel/slides.py`: before anyone has played it draws `both` as it comes; once games start it already sorts by points. Each row's projection is `r['proj']` (`fetch_hoops` in `pixel/fantasy.py`).
-- **Done when:** a `check.py` assert on `HOOPS_SAMPLE` with every game before tip-off gives the rows in falling projection; Matt sees it on a game night.
-- **Depends on:** nothing. (Item 62 may redesign this slide later; this is a one-line sort either way.)
-- **Matt's answer (2026-11-18):** a player ruled OUT shows OUT, not ranked by his projection: he goes after everyone who's playing.
-
-#### 100. Console: the Big beat or miss slider moves to the Teams tab
-- **Effort** 1/5 · **Risk** low · **Model** Sonnet or Haiku
-- **Ask:** move the "Fantasy basketball" card with the "Big beat or miss" slider (setting `big_beat`) from the Settings tab to the Teams tab, in the Fantasy section next to the league cards. Hide it when no fantasy basketball league has been added.
-- **Where:** `console/index.html`: the `<section>` holding `#big_beat` (in Settings) moves into the Fantasy fold, after `<div id="leagues">`. `renderLeagues(f)` shows or hides it: a basketball league is one whose `sport` is `'nba'` (football is `'nfl'`). The slider's wiring (`big_beat` in the lists that read and save settings) stays as it is.
-- **Done when:** on the Teams tab, Fantasy, the slider shows under the leagues and still saves; with only football leagues (or none) it's hidden; Settings no longer has it.
-- **Depends on:** nothing.
 
 ### Clean-up
 

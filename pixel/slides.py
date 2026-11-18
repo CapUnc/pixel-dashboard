@@ -1487,10 +1487,15 @@ def _hoops_value(r, mine=True):
     return f"{r['pts']:.0f}", (GREEN if mine else RED) if r['state'] == 'post' else None
 
 
+def _pre_tip_order(rc):
+    """Before tip-off (to do 93): highest projection first, players ruled OUT after everyone playing."""
+    return rc[0]['out'], -rc[0]['proj']
+
+
 def hoops_matchup(i):
     """Tonight, head to head: both teams' starters who've played or are playing tonight in one list, most points
     first, Matt's in teal and his opponent's in coral. No totals: each side has a different number on tonight. Before tip-off, both
-    sides' starters with a game today and their projections."""
+    sides' starters with a game today and their projections, highest first (to do 93), with anyone ruled OUT at the end."""
     def slide(ctx):
         lg = _hoops(ctx, i)
         if not lg or not (lg['players'] or lg.get('opp_players')):
@@ -1499,7 +1504,7 @@ def hoops_matchup(i):
         played = [(r, c) for r, c in both if r['state'] in ('in', 'post')]
 
         rows = []
-        for r, c in sorted(played, key=lambda rc: -(rc[0]['pts'] or 0)) if played else both:
+        for r, c in sorted(played, key=lambda rc: -(rc[0]['pts'] or 0)) if played else sorted(both, key=_pre_tip_order):
             def draw(img, y, r=r, c=c):
                 value, color = _hoops_value(r, c == TEAL)
                 draw_right(img, W - 1, y, value, color or WHITE)
