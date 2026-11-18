@@ -507,6 +507,22 @@ from pixel import slides as SL
 _fc = SL.forecast(SimpleNamespace(now=datetime(2026, 11, 18, 8, tzinfo=TZ), feeds={'weather': SimpleNamespace(data={'days': _fd})}))
 assert _fc.getpixel((2, 55)) != (0, 0, 0) and _fc.getpixel((50, 55)) == SL.BLUE and _fc.getpixel((57, 55)) == SL.BLUE
 assert _fc.getpixel((2, 55)) != SL.BLUE  # 0%: the empty track only
+# Countdowns (to do 66): a still page from 2 to 30 days, a loop at 1 day and on the day; Christmas isn't one any more
+from pixel import countdowns as CD
+_cdc = {'id': '1', 'name': 'Lizzie', 'type': 'birthday', 'date': '2023-02-03'}
+assert CD.when_of(_cdc, _date(2027, 1, 22)) == (_date(2027, 2, 3), 4)
+assert len(CD.frames('Lizzie', 'birthday', _date(2027, 2, 3), 4, 12)) == 1
+assert len(CD.frames('Lizzie', 'birthday', _date(2027, 2, 3), 4, 1)) == CD.N == len(CD.frames('X', 'other', _date(2027, 2, 3), 0, 0, '🏖️'))
+assert CD.shown_name('Matt and Maddie') == 'MATT + MADDIE'
+_cs = H.Store(Path('/nonexistent/household.json'))
+_cs.update(countdowns=[_cdc])
+_cx = lambda d: SimpleNamespace(household=_cs, now=datetime(*d, 9, tzinfo=TZ), elapsed=0, slot=0, scrolls=[], intro=None)
+assert SL.countdown(_cx((2026, 12, 10))) is None  # Christmas has its own slide now (to do 91)
+_c1 = _cx((2027, 2, 2))
+assert SL.countdown(_c1) is not None and _c1.intro[3:] == (True,)  # 1 day: a looping GIF
+_c12 = _cx((2027, 1, 22))
+assert SL.countdown(_c12) is not None and _c12.intro is None  # 12 days: a still
+assert SL.preview({'kind': 'countdown', 'name': 'Trip', 'type': 'other', 'date': '2027-03-06', 'days': '0'}, datetime(2026, 11, 18)).getbbox()
 # Messages with emoji (to do 67): an emoji in the text becomes the picture; only one emoji is a valid picture;
 # lopsided emoji are centred by the middle of their colour; the picture and the words stay inside the screen
 from pixel import emoji as EM

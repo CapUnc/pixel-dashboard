@@ -973,9 +973,12 @@ class Engine:
                 if not name or kind not in ('birthday', 'anniversary', 'other'):
                     raise ValueError('a countdown needs a name and a type')
                 when = datetime.fromisoformat(str(body.get('date'))).date()  # raises on a bad date
+                picture = str(body.get('picture') or '').strip() if kind == 'other' else ''  # for the day (to do 66)
+                if not emoji.valid(picture):
+                    raise ValueError('the picture has to be one emoji')
                 s.show_soon('countdown')
                 self.store['countdowns'].append({'id': f'{time.time():.0f}', 'name': name, 'type': kind,
-                                                 'date': when.isoformat()})
+                                                 'date': when.isoformat(), 'picture': picture})
                 self.store.save()
             elif do == 'countdown_delete':
                 self.store['countdowns'] = [c for c in self.store['countdowns'] if c['id'] != body.get('id')]

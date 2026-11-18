@@ -10,7 +10,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from . import emoji, household, icons, skol
+from . import countdowns, emoji, household, icons, skol
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
 from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
@@ -1846,40 +1846,27 @@ def message_card(text, pic):
 
 
 def countdown(ctx):
-    """Birthdays, anniversaries and other dates within 30 days, then a celebration on the day.
-    Christmas counts down the same way."""
+    """Birthdays, anniversaries and other dates within 30 days, then a celebration on the day (to do 66; the art is
+    in pixel/countdowns.py). Several take turns, 10 seconds each. Christmas has its own slide."""
     store = _store(ctx)
     today = ctx.now.date()
     entries = []
     for c in (store or {}).get('countdowns', []):
-        days, line = household.countdown_text(c, today)
-        if days is not None and days <= 30:
-            entries.append((days, c['name'].upper(), line, {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star')))
-    xmas = date(today.year, 12, 25)
-    if 0 < (xmas - today).days <= 30:
-        entries.append(((xmas - today).days, 'CHRISTMAS', '', 'star'))
+        when, years = countdowns.when_of(c, today)
+        if when and 0 <= (when - today).days <= 30:
+            entries.append(((when - today).days, c['name'], c, when, years))
     if not entries:
         return None
-    days, name, line, kind = sorted(entries)[int(getattr(ctx, 'elapsed', 0) // 10) % len(entries)]
-    img = new()
-    if days == 0:  # the day itself
-        if int(time.monotonic() * 3) % 2:
-            for k in range(30):
-                ImageDraw.Draw(img).point(((k * 37) % W, (k * 23 + int(time.monotonic() * 20)) % FULL_H),
-                                          [YELLOW, TEAL, CORAL, WHITE][k % 4])
-        icon(img, kind, W // 2 - 4, 2)
-        for i, l in enumerate(wrap(name)[:2]):
-            draw_centered(img, 13 + i * 7, l, WHITE)
-        draw_centered(img, 28, 'TODAY!', YELLOW, 2)
-        for i, l in enumerate(wrap(line)[:2]):
-            draw_centered(img, 44 + i * 7, l, TEAL)
-        return img
-    icon(img, kind, W // 2 - 4, 1)
-    for i, l in enumerate(wrap(name)[:2]):
-        draw_centered(img, 11 + i * 7, l, WHITE)
-    draw_centered(img, 27, str(days), YELLOW, 3)
-    draw_centered(img, 46, 'DAY' if days == 1 else 'DAYS', GRAY)
-    draw_centered(img, 53, _fit(line), TEAL)
+    days, name, c, when, years = sorted(entries, key=lambda e: e[:2])[int(getattr(ctx, 'elapsed', 0) // 10) % len(entries)]
+    frames = countdowns.frames(name, c['type'], when, years, days, c.get('picture', ''))
+    if len(frames) > 1:  # 1 day to go, and the day: a loop
+        ctx.intro = (('countdown', c['id'], days, getattr(ctx, 'slot', 0)), list(frames), countdowns.MS, True)
+        return frames[int(getattr(ctx, 'elapsed', 0) * 1000 / countdowns.MS) % len(frames)]
+    img = frames[0].copy()
+    shown = countdowns.shown_name(name)
+    if text_width(shown) > W:  # too wide for the top line: it scrolls
+        ImageDraw.Draw(img).rectangle([0, 0, W - 1, 5], fill=(0, 0, 0))
+        marquee(img, ctx, (0, 0), W, shown, WHITE)
     return img
 
 
@@ -2135,6 +2122,12 @@ def preview(q, now):
     if kind == 'message':
         text, typed = emoji.split(q.get('text', ''))
         return message_card(text, q.get('picture') or typed)
+    if kind == 'countdown':  # the look at a given number of days to go, from the countdown form
+        c = {'name': q.get('name') or 'NAME', 'type': q.get('type', 'other'), 'date': q['date']}
+        when, years = countdowns.when_of(c, now.date())
+        frames = countdowns.frames(c['name'], c['type'], when or date.fromisoformat(c['date']), years,
+                                   max(0, min(30, int(q.get('days', 12)))), q.get('picture', ''))
+        return frames[len(frames) // 3]  # a moment mid-hop, mid-confetti
     raise ValueError('no such preview')
 
 

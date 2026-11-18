@@ -164,23 +164,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 
 Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 
-#### 66. Countdowns: one look for every type
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** redo the countdown slide so any countdown Matt adds, of any type, looks good, leading up and on the day. Christmas is no longer part of it (see 91).
-- **Where:** `countdown` in `pixel/slides.py` (today: an icon, the name and the days left; on the day, falling confetti and TODAY!). The text comes from `household.countdown_text`. The console's countdown types are Birthday, Anniversary and Other (`#cdType` in `console/index.html`).
-- **Matt's picks (2026-11-18):** see `exports/slides-2026-11-18/66-round4-every-countdown.png` and the `66-anniversary-rings-big`, `66-other-day` and `66-birthday-day-B2` GIFs. The code is `any_countdown`, `b_b2`, `anniv_big` and `other_day` in `exports/mockup-code/slides.py`.
-  - **Leading up, every type:** the name on top (it scrolls if too wide), then a tear-off calendar page: a red band with the month, the days left at the 20-pixel size, centred between the band and DAYS (DAY at 1), which sits inside the page under it: 2 empty rows either side of the number. Under the page, two lines: what it is, then the detail. Birthday: BIRTHDAY / TURNS 4. Anniversary: ANNIVERSARY / 9 YEARS. Other: the weekday / the date (SATURDAY / MARCH 6).
-  - **Birthday, on the day:** a cake with a candle for each year (flames flicker, confetti), no TODAY: HAPPY 4TH / BIRTHDAY on top, the cake, the name big under it.
-  - **Anniversary, on the day:** two linked gold rings with a diamond, bigger than round 3, small hearts floating up the sides, HAPPY 9TH / ANNIVERSARY on top, the names under. The rings sit at rows 20 to 42 so the diamond (16 to 20) clears ANNIVERSARY (Matt, 2026-11-18).
-  - **Any other type, on the day (the default):** fireworks over the name, big (two lines if needed), and TODAY! big under it.
-  - **An optional emoji for any countdown** (Matt, 2026-11-18), picked like a message's emoji (item 67): on the day the emoji sits in the middle, about 30 pixels, with fireworks bursting around it, the name small on top and TODAY! big under it. This needs an emoji field in the console's countdown form, saved in `data/household.json`.
-  - **Console (Matt OK'd, 2026-11-18, `exports/slides-2026-11-18/console-mockup.html`):** the countdown form gains an optional emoji row like the message one, shown only for Other (birthdays have the cake and anniversaries the rings), and a preview with three buttons: 12 days, 1 day, On the day. Each saved countdown shows its picture, type, date and the detail (turns 4, 9 years). The help text says 9 YEARS instead of 10TH ANNIVERSARY.
-  - **1 day to go, every type (Matt, 2026-11-18):** the full-size page hops (2 pixels, so its rings clear the name) and shakes a pixel side to side, two hops a second, with DAY inside. Under it: BIRTHDAY / TOMORROW! or ANNIVERSARY / TOMORROW!; for Other, just TOMORROW! (the name on top says what it is). No sparkles. Mock-up: `66-round6-one-day.png` and the `66-one-day-birthday`, `-anniversary` and `-other` GIFs; the code is `one_day` in the mock-up script.
-- **Done when:** it's built and seen on the board.
-- **Mock-ups:** `66-round4-every-countdown.png`, `66-other-day.gif` and `66-other-day-emoji.gif`. Matt OK'd the layout on 2026-11-18, asking for the number centred and TODAY! with an optional emoji; the sheet now shows those.
-- **Emoji:** use `pixel/emoji.py` (built in 67): `picture()` and `centre_x()`.
-- **Notes:** countdowns show for the 30 days before.
-
 #### 91. Christmas: its own countdown slide that fills in
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
 - **Ask:** take Christmas out of the countdowns and give it its own slide, with its own switch in Settings, Features. It builds a scene day by day: 25 days out an empty snowy night, then the tree grows in, gains lights, then its star, and presents pile up until the day before is the full sparkly tree with presents all over. On Christmas Day: the tree full of twinkling lights, and presents of different shapes and sizes raining down behind it.

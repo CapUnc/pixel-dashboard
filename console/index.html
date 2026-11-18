@@ -164,12 +164,17 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <section>
       <h2>Countdowns</h2>
-      <p class="muted">Shown for the 30 days before, then a celebration on the day. Use the real year: it drives "TURNS 5" and "10TH ANNIVERSARY."</p>
+      <p class="muted">Shown for the 30 days before, then a celebration on the day. Use the real year: it drives "TURNS 5" and "9 YEARS."</p>
       <input id="cdName" type="text" maxlength="40" placeholder="Name" aria-label="Countdown name">
       <div class="grid2">
         <div><select id="cdType" aria-label="Countdown type"><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="other">Other</option></select></div>
         <div><input id="cdDate" type="date" aria-label="Date, with the year"></div>
       </div>
+      <div id="cdEmoji" hidden><span class="muted">Emoji for the day (optional)</span>
+        <div class="chips" id="cdPics" style="margin-top:6px"></div></div>
+      <div class="seg" id="cdSeg"><button type="button" aria-pressed="true" data-days="12" style="flex:1">12 days</button><button type="button" aria-pressed="false" data-days="1" style="flex:1">1 day</button><button type="button" aria-pressed="false" data-days="0" style="flex:1">On the day</button></div>
+      <div class="preview"><div class="led"><img id="cdPreview" alt="How the countdown will look on the board"></div>
+        <p class="muted">Preview: the days before, the last day and the day itself.</p></div>
       <button type="button" class="btn" id="cdAdd">Add countdown</button>
       <div id="cdList" style="display:flex;flex-direction:column;gap:4px"></div>
     </section>
@@ -607,7 +612,7 @@ function renderHousehold(h) {
   householdShown = key;
   const day = iso => new Date(iso).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
   $('#msgList').innerHTML = h.messages.map(m => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(OLD_PICS[m.picture] ?? m.picture ?? '')}</span><span style="flex:1">${esc(m.text)}<br><span class="muted">until ${day(m.expires)}</span></span><button type="button" class="btn del" data-do="message_delete" data-id="${esc(m.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
-  $('#cdList').innerHTML = h.countdowns.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted">${esc(c.type)} · ${esc(c.date)}</span></span><button type="button" class="btn del" data-do="countdown_delete" data-id="${esc(c.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
+  $('#cdList').innerHTML = h.countdowns.map(c => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(c.picture || {birthday: '🎂', anniversary: '💍'}[c.type] || '📅')}</span><span style="flex:1">${esc(c.name)}<br><span class="muted">${cdDetail(c)}</span></span><button type="button" class="btn del" data-do="countdown_delete" data-id="${esc(c.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   $('#calList').innerHTML = h.calendars.map(c => `<div class="row"><span>${esc(c.name)}</span><button type="button" class="switch cal" data-name="${esc(c.name)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button></div>`).join('');
   $('#subList').innerHTML = h.subscriptions.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted${c.error ? ' amber' : ''}">${c.error ? 'Not loading: ' + esc(c.error) : 'Subscribed'}</span></span>
     <button type="button" class="switch sub" data-id="${esc(c.id)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button>
@@ -642,9 +647,30 @@ $('#msgSend').onclick = async () => {
     $('#msgText').value = ''; $('#msgPics').reset();
   }
 };
+// Countdowns (to do 66): an emoji for Other ones, and a preview of the three looks before saving
+function cdDetail(c) {
+  const d = new Date(c.date + 'T12:00'), now = new Date();
+  let next = new Date(d); next.setFullYear(now.getFullYear());
+  if (next < new Date(now.toDateString())) next.setFullYear(now.getFullYear() + 1);
+  const years = next.getFullYear() - d.getFullYear(), day = (c.type === 'other' ? d : next).toLocaleDateString([], {month: 'short', day: 'numeric'});
+  return {birthday: `Birthday · ${day} · turns ${years}`, anniversary: `Anniversary · ${day} · ${years} years`}[c.type] || `Other · ${day}`;
+}
+const cdPreview = () => {
+  $('#cdEmoji').hidden = $('#cdType').value !== 'other';
+  const days = document.querySelector('#cdSeg [aria-pressed=true]').dataset.days;
+  showPreview($('#cdPreview'), {kind: 'countdown', name: $('#cdName').value || 'Name', type: $('#cdType').value,
+    date: $('#cdDate').value || new Date().toISOString().slice(0, 10), days, picture: $('#cdType').value === 'other' ? $('#cdPics').dataset.value || '' : ''});
+};
+emojiPicker($('#cdPics'), ['🏖️', '✈️', '🏰', '🎉', '🎁', '⚽', '🎄', '🎓'], cdPreview);
+document.querySelectorAll('#cdSeg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#cdSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); cdPreview();
+});
+['#cdName', '#cdType', '#cdDate'].forEach(id => $(id).addEventListener('input', cdPreview));
 $('#cdAdd').onclick = async () => {
-  await act({do: 'countdown_add', name: $('#cdName').value, type: $('#cdType').value, date: $('#cdDate').value});
-  $('#cdName').value = '';
+  if (await act({do: 'countdown_add', name: $('#cdName').value, type: $('#cdType').value, date: $('#cdDate').value,
+                 picture: $('#cdType').value === 'other' ? $('#cdPics').dataset.value || '' : ''})) {
+    $('#cdName').value = ''; $('#cdPics').reset();
+  }
 };
 $('#subAdd').onclick = async () => {
   if (await act({do: 'cal_subscribe', name: $('#subName').value, url: $('#subUrl').value})) {

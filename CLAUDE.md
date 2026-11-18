@@ -100,6 +100,8 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - Only on the Mac: elsewhere (the NAS) `picture()` returns None until an open emoji set is bundled. Joined emoji (skin tones, families) draw only their first part, and flags don't draw: Pillow here has no text shaping.
 - The console's previews come from `GET /api/preview?kind=...` (`slides.preview`), which draws the real slide from the form.
 
+**Countdowns** (`pixel/countdowns.py`, the `countdown` slide): one look for every type. A calendar page from 30 days to 2; at 1 day the page hops (a looping GIF); on the day a cake (birthday), linked rings (anniversary) or fireworks with TODAY! and the countdown's emoji (Other). `frames()` returns one still or `N` looping frames; the slide hands loops to the board with `ctx.intro = (..., True)`.
+
 **The rotation** (`Scheduler` in `engine.py`):
 - Each pass is shuffled.
 - `together()` keeps related slides back to back (weather and forecast, a fantasy league's slides).
