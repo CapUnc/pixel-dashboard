@@ -53,13 +53,6 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 
 Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order. Model: Sonnet.
 
-#### 103. Console: a back arrow on every page opened from another page
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet or Haiku
-- **Ask:** every page opened from another page gets a back arrow at the top left that returns to where you came from: the five Messages pages (built in item 102), and Photos ("Manage"), Stocks ("Manage") and Articles ("View Articles") from Settings, Features.
-- **Where:** `console/index.html`: those pages' headers, now `<p class="eyebrow"><a href="#settings">Settings</a></p><h1>…</h1>`. An arrow link to the parent tab's hash (`#settings`, `#messages`) is enough, since each page has one parent; it should look like the nav's line icons (inline SVG, at least 44 px to tap).
-- **Done when:** each of those pages has the arrow at the top left, and tapping it goes back to Settings or Messages.
-- **Depends on:** nothing.
-
 #### 104. Console: icons for the Messages buttons, made with Gemini
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
 - **Ask:** give each Messages button (New message, Countdowns, Reminders, Timer, and Calendars if it gets one) an icon that fits it. Matt says to make them with the Gemini connection (the key in `.env`).

@@ -26,6 +26,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:16px;p
 button.btn,label.btn{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--ctl);background:transparent;color:var(--text);font:500 14px Inter,sans-serif}
 button.btn:disabled{opacity:.35}
 .eyebrow a{color:var(--muted)}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:44px;margin-left:-8px;padding-right:12px;color:var(--muted);text-decoration:none;font-size:14px}
 .menu{display:flex;flex-direction:column;gap:8px}
 .menu a{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;color:var(--text);text-decoration:none;font-size:16px}
 button.btn.on{background:var(--teal);border-color:var(--teal);color:#062A22}
@@ -165,7 +166,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Messages: New message -->
   <div data-tab="newmessage" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#messages">Messages</a></p><h1>New message</h1></div>
+    <div><a class="back" href="#messages" aria-label="Back to Messages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Messages</a><h1>New message</h1></div>
     <section>
       <h2>New message</h2>
       <label class="muted" for="msgText">Message</label>
@@ -186,7 +187,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Messages: Countdowns -->
   <div data-tab="countdowns" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#messages">Messages</a></p><h1>Countdowns</h1></div>
+    <div><a class="back" href="#messages" aria-label="Back to Messages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Messages</a><h1>Countdowns</h1></div>
     <section>
       <h2>Countdowns</h2>
       <p class="muted">Shown for the 30 days before, then a celebration on the day. Use the real year: it drives "TURNS 5" and "9 YEARS."</p>
@@ -207,7 +208,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Messages: Reminders -->
   <div data-tab="reminders" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#messages">Messages</a></p><h1>Reminders</h1></div>
+    <div><a class="back" href="#messages" aria-label="Back to Messages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Messages</a><h1>Reminders</h1></div>
     <section>
       <h2>Reminders</h2>
       <p class="muted">Shown all day on their days, like a message, and on the This week slide.</p>
@@ -243,7 +244,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Messages: Timer -->
   <div data-tab="timer" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#messages">Messages</a></p><h1>Timer</h1></div>
+    <div><a class="back" href="#messages" aria-label="Back to Messages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Messages</a><h1>Timer</h1></div>
     <section id="timerForm">
       <h2>Timer</h2>
       <div class="seg" id="timerWay"><button type="button" aria-pressed="true" data-way="for" style="flex:1">Run for</button><button type="button" aria-pressed="false" data-way="until" style="flex:1">Run until</button></div>
@@ -268,7 +269,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Messages: Calendars -->
   <div data-tab="calendars" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#messages">Messages</a></p><h1>Calendars</h1></div>
+    <div><a class="back" href="#messages" aria-label="Back to Messages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Messages</a><h1>Calendars</h1></div>
     <section>
       <h2>Calendars</h2>
       <div id="subList"></div>
@@ -284,7 +285,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Photos (crop each one) -->
   <div data-tab="photos" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Photos</h1></div>
+    <div><a class="back" href="#settings" aria-label="Back to Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Settings</a><h1>Photos</h1></div>
     <section>
       <label class="btn" for="photoAdd" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Add photos</label>
       <input id="photoAdd" type="file" accept="image/*,.heic" multiple style="display:none">
@@ -296,7 +297,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- Stocks -->
   <div data-tab="stocks" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Stocks</h1></div>
+    <div><a class="back" href="#settings" aria-label="Back to Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Settings</a><h1>Stocks</h1></div>
     <section>
       <h2>On the board</h2>
       <p class="muted">The S&amp;P 500 and VTI always show. Add up to 4 of your own by ticker symbol (AAPL, BRK-B, BTC-USD); they take turns on the same slides.</p>
@@ -313,7 +314,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
   <!-- News -->
   <div data-tab="news" style="flex-direction:column;gap:16px">
-    <div><p class="eyebrow"><a href="#settings">Settings</a></p><h1>Articles</h1></div>
+    <div><a class="back" href="#settings" aria-label="Back to Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Settings</a><h1>Articles</h1></div>
     <p class="muted" id="newsEmpty">No headlines yet.</p>
     <div id="newsList" style="display:flex;flex-direction:column;gap:12px"></div>
   </div>
