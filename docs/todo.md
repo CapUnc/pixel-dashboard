@@ -35,6 +35,9 @@ Read these, then say "done with N".
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
+- (2026-11-18) Redesign the "This week" slide (`agenda` in `pixel/slides.py`: one row per calendar event, trash day and countdown for the next 7 days, built with `list_slide`). Matt says it doesn't work well with what is really on his calendar now: the event titles are long and don't fit the 60 px width. Idea from Matt: shorten each event to a few key words, or a short summary, maybe with a very cheap AI model (he suggested Haiku). He wants the whole presentation redesigned, and wants several mock-ups of different looks to choose from (per `CLAUDE.md`, art and animation work needs his sign-off on mock-ups before anything goes on the board).
+- (2026-11-18) [question] For the "This week" slide: is using a small AI model (Haiku) to shorten calendar event titles a good idea compared with simple rules (cut filler words, abbreviations, fit-to-width)? Matt asked "what do you think?" Things to cover: cost, speed, whether it runs on each refresh or once per new event (and is cached), what happens when the API is down, and that the board only has about 10 characters of room per line. The project already uses Gemini (see `.env.example`), so say whether that fits better than adding a Claude key.
+
 - (2026-11-18) Bug, Timberwolves team page (`team_page` in `pixel/slides.py`: record, standings, next game): after today's game ended, the page correctly moved on to the next game, so it knows today's game is over, but the record still shows the record from before today's game. Expected: the record includes today's result as soon as the game is final.
 
 ## Build list
