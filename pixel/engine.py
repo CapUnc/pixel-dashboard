@@ -784,6 +784,7 @@ class Engine:
             'time_offset': self.time_offset.total_seconds(),
             'samples': any(f.test_data is not None for f in self.feeds.values()),
             'spotify': {'configured': spotify.configured(), 'connected': spotify.connected()},
+            'news': [{k: n.get(k, '') for k in ('title', 'source', 'link')} for n in (self.feeds['news'].data or [])] if 'news' in self.feeds else [],
             'fantasy': self.fantasy_state(),
             'hoops': [{'id': lg['id'], 'name': lg['name']} for lg in (self.feeds['hoops'].data or {}).get('leagues', [])],
             'leagues': [{'league': l, 'name': {'ncf': 'College football'}.get(k, k.upper())}

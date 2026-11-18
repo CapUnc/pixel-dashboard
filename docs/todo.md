@@ -37,6 +37,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the Teams tab (to do 65):** two closed sections with counts; open one, and reload to see it stay open. It was built without a mock-up, so say if the look should change.
 - **Try Settings, Photos, Manage on your phone (to do 69):** the grid, tapping a photo, saving a crop, and removing one. The first visit after a restart can be slow while the small pictures are made.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
+- **Open Settings, News, Headlines on the board (to do 63):** the list should match what the board is showing, and each headline should open its article.
 
 ## Questions answered
 
@@ -203,13 +204,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 ### News and stocks
 
 Both add to a feed in `pixel/extras.py` and a setting in the console. Model: Sonnet.
-
-#### 63. Open the full news article from the console
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the console lists the headlines the board is showing on the News slide, each one a link to the full article. (Matt asked about Bring Me The News, one of the five sources; the same works for all.)
-- **Where:** `fetch_headlines` in `pixel/extras.py` keeps each RSS item's title and date, but not its link. Keep `link`. Show the list in `console/index.html` (under the News row in Settings, or on Home), from `/api/state` or a new `/api/news` in `pixel/web.py`.
-- **Done when:** the console shows the current headlines with links that open the articles.
-- **Depends on:** nothing.
 
 #### 74. Follow your own stocks
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet

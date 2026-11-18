@@ -218,6 +218,8 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="row"><span>Stocks</span><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></div>
       <div class="row"><span>This week</span><button type="button" class="switch" aria-label="This week" data-setting="agenda"></button></div>
       <div class="row"><span>News</span><button type="button" class="switch" aria-label="News" data-setting="news"></button></div>
+      <details id="newsBox" hidden><summary class="muted" style="min-height:36px;display:flex;align-items:center;gap:8px;cursor:pointer">Headlines on the board <span aria-hidden="true">▾</span></summary>
+        <div id="newsList" style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px"></div></details>
       <div class="row"><span>Spotify <span class="muted" id="spotifyStatus"></span></span><span style="display:flex;gap:12px;align-items:center"><a href="/spotify/login" class="muted" id="spotifyConnect">Connect</a><button type="button" class="switch" aria-label="Spotify" data-setting="spotify"></button></span></div>
       <div class="row"><span>This day in MN history</span><button type="button" class="switch" aria-label="This day in MN history" data-setting="mn_history"></button></div>
     </section>
@@ -294,6 +296,7 @@ function nameOf(n) {
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 let state = null;
+let newsShown = '';
 let photoOpen = null;  // the photo being adjusted on the Photos tab, or null for the grid
 
 function route() {
@@ -340,6 +343,13 @@ function render() {
   $('#seconds_per_slideVal').textContent = cfg.seconds_per_slide + ' sec';
   $('#big_beatVal').textContent = cfg.big_beat + '%';
   document.querySelectorAll('[data-setting]').forEach(b => b.setAttribute('aria-pressed', String(!!cfg[b.dataset.setting])));
+  const news = JSON.stringify(s.news);  // the headlines the News slide is showing, each a link to its article
+  if (news !== newsShown) {
+    newsShown = news;
+    $('#newsBox').hidden = !s.news.length;
+    $('#newsList').innerHTML = s.news.map(n => { const ok = /^https?:\/\//.test(n.link);
+      return `<div><span class="muted">${esc(n.source)}</span><br>${ok ? `<a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(n.title)}</a>` : esc(n.title)}</div>`; }).join('');
+  }
   const trouble = s.feeds.filter(f => f.stale || (!f.last_ok && f.error));  // collapsed: one line, all good or what isn't
   $('#feedSummary').textContent = trouble.length ? `${trouble.length} need attention: ${trouble.map(f => f.name).join(', ')}`
     : `All ${s.feeds.length} OK`;

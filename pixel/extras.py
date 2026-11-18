@@ -305,8 +305,10 @@ def fetch_headlines():
                 ts = parsedate_to_datetime(when).timestamp() if when else time.time()
             except (TypeError, ValueError):
                 ts = time.time()
+            link = (it.findtext('link') or '').strip()
             if title and time.time() - ts < 36 * 3600:
-                items.append({'title': title, 'source': source, 'kind': kind, 'time': ts})
+                items.append({'title': title, 'source': source, 'kind': kind, 'time': ts,
+                              'link': link if link.startswith(('http://', 'https://')) else ''})  # opened from the console
     return items
 
 
@@ -403,7 +405,7 @@ SAMPLE_STOCKS = [{'name': 'S+P 500', 'price': 7728.06, 'change': 0.67, 'prices':
                  {'name': 'VTI', 'price': 376.20, 'change': -0.42, 'prices': _wave(378, amp=-0.5), 'prev': 377.79, 'open': True,
                   'month': {'prices': _wave(380, n=22, amp=-1), 'prev': 381.40, 'change': -1.36}}]
 SAMPLE_NEWS = [{'title': "Children's Theatre is turning its 4th floor into a free ice skating rink",
-                'source': 'BRING ME NEWS', 'kind': 'local', 'time': time.time() - 1800},
+                'source': 'BRING ME NEWS', 'kind': 'local', 'time': time.time() - 1800, 'link': 'https://bringmethenews.com/'},
                {'title': 'Seahawks acquire eight-time Pro Bowl guard Nelson in trade with Colts', 'source': 'ESPN',
                 'kind': 'sports', 'time': time.time() - 7200}]
 SAMPLE_HISTORY = {'date': None, 'pick': {'year': '1991', 'text': 'Jack Morris throws a 10-inning shutout and the Twins win the World Series'}}

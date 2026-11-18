@@ -1003,6 +1003,20 @@ _live = live_from_scoreboard('basketball/nba', {'events': [
 assert [g['game'] for g in _live] == ['1'] and [t['abbr'] for t in _live[0]['teams']] == ['MIN', 'CLE'] and _live[0]['league_name'] == 'NBA'
 assert [t['followed'] for t in _live[0]['teams']] == [True, False]  # the Timberwolves are followed (id 16)
 
+# Headlines keep their article link, and only a web link (to do 63)
+import requests as _rq
+from pixel import extras as _X
+_rss = lambda link: (f'<rss><channel><item><title>Big news</title><link>{link}</link>'
+                     f'<pubDate>{__import__("email.utils").utils.formatdate()}</pubDate></item></channel></rss>').encode()
+_get_keep, _feeds_keep = _rq.get, _X.NEWS_FEEDS
+try:
+    _X.NEWS_FEEDS = [('A', 'local', 'x')]
+    for _link, _want in (('https://example.com/a', 'https://example.com/a'), ('javascript:alert(1)', '')):
+        _rq.get = lambda *a, _link=_link, **k: SimpleNamespace(content=_rss(_link), raise_for_status=lambda: None)
+        assert [h['link'] for h in _X.fetch_headlines()] == [_want], _link
+finally:
+    _rq.get, _X.NEWS_FEEDS = _get_keep, _feeds_keep
+
 # Add photos (to do 44): names cleaned, only real pictures saved, never over another; HEIC opens
 import io as _io
 from pixel import extras as _X
