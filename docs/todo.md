@@ -129,7 +129,7 @@ Small and quick. Model: Sonnet.
 - **Where:** `hoops_matchup` in `pixel/slides.py`: before anyone has played it draws `both` as it comes; once games start it already sorts by points. Each row's projection is `r['proj']` (`fetch_hoops` in `pixel/fantasy.py`).
 - **Done when:** a `check.py` assert on `HOOPS_SAMPLE` with every game before tip-off gives the rows in falling projection; Matt sees it on a game night.
 - **Depends on:** nothing. (Item 62 may redesign this slide later; this is a one-line sort either way.)
-- **Open questions:** a player ruled OUT still has a projection but shows OUT. Sort him by his projection like the rest, or put OUT players at the bottom?
+- **Matt's answer (2026-11-18):** a player ruled OUT shows OUT, not ranked by his projection: he goes after everyone who's playing.
 
 ### Fantasy basketball
 
@@ -184,10 +184,10 @@ Replaces the hard-coded trash night with reminders Matt sets up. Model: Opus.
 - **Where:** today's trash night: `household.trash_night` (Monday pickup, shown Sunday from 5 PM), the `trash` slide in `pixel/slides.py`, the `trash_delay` action and `trash_delayed` in `pixel/engine.py` and `data/household.json`, `#trashDelay` in `console/index.html` (Messages tab), the trash rows in `agenda` (This week), and the trash asserts in `check.py`. Reminders would live in `data/household.json` next to the countdowns; the emoji picker (`emojiPicker` in the console) and the message look (`message_card`, an emoji over the words) already exist.
 - **Done when:** `check.py` asserts the repeat rules (weekly; each 1st and 15th; the second Tuesday; the last Friday; next to last; every 2 months; an end date), Matt adds his garbage reminder in the console and sees it on the board on Sunday, and in This week.
 - **Depends on:** nothing.
-- **Open questions:**
-  - When on its day does a reminder show: all day, or from a time Matt picks? (Trash night shows only from 5 PM.)
-  - On the board, should it look like a message (the emoji over the words)?
-  - Weekly: just one day each week as asked, or Apple's full weekly choice too (every N weeks, on several days)?
+- **Matt's answers (2026-11-18):**
+  - A reminder shows all day on its day (trash night showed only from 5 PM).
+  - On the board it looks like a message: the emoji over the words (`message_card`).
+  - Weekly is Apple's full weekly choice: every N weeks, on one or more weekdays.
 - **Notes:** once it's built, the old trash reminder is gone, so Matt should add his garbage one straight away.
 
 ### Timer
@@ -205,10 +205,8 @@ A new feature that interrupts the board. Model: Opus.
 - **Where:** the console's Settings tab (`console/index.html`) and a new action in `pixel/engine.py`. The timer is held in memory only, so a restart clears it. Taking the whole screen works like New Year's Eve in `Engine.tick` (`slides.new_years_eve`). In rotation mode it's a slide in `SLIDES`; the done animation is a looping GIF (`ctx.intro` with `True`).
 - **Done when:** Matt OKs the mock-ups; it's built; `check.py` covers the end time from both ways of setting it, the 3-hour limit, the last-30-seconds takeover and the reset; Matt runs a short timer on the board.
 - **Depends on:** nothing.
-- **Open questions:**
-  - Mock-ups first (Matt asked): the running timer, the toddler-friendly picture, the last 5 minutes, the last 30 seconds and the done animation, and the console form.
-  - In quiet hours, does a running timer wake the screen?
-  - If a live-game alert comes in during the last 30 seconds or the done animation, which wins?
+- **Open questions:** mock-ups first (Matt asked): the running timer, the toddler-friendly picture, the last 5 minutes, the last 30 seconds and the done animation, and the console form.
+- **Matt's answers (2026-11-18):** a running timer wakes the screen in quiet hours, and the timer wins over a live-game alert in the last 30 seconds and the done animation.
 
 ### Parked
 
