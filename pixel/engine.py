@@ -828,7 +828,6 @@ class Engine:
             if 'nws_alerts' in self.feeds else [],
             'household': {'messages': household.live_messages(self.store, self.now()),
                           'countdowns': self.store['countdowns'], 'reminders': self.store['reminders'],
-                          'grocery': self.store['grocery'],
                           'calendars': [{'name': n, 'on': bool(self.store['calendars'].get(n))} for n in
                                         ((self.feeds['calendar'].data or {}).get('calendars') or [])]
                           if 'calendar' in self.feeds else [],

@@ -1,5 +1,5 @@
-"""Phase 5, household: severe weather (NWS alerts and radar), iCloud calendars, reminders, the grocery list,
-messages, countdowns and holidays. Matt's own entries (messages, countdowns, the grocery list, reminders)
+"""Phase 5, household: severe weather (NWS alerts and radar), iCloud calendars, reminders,
+messages, countdowns and holidays. Matt's own entries (messages, countdowns, reminders)
 live in data/household.json; the console and the iPhone Shortcut change them."""
 import io
 import json
@@ -24,8 +24,8 @@ DATA = Path(__file__).resolve().parent.parent / 'data'
 # ---------- Matt's entries ----------
 
 class Store(dict):
-    """data/household.json: messages, countdowns, grocery list, calendar switches, reminders."""
-    DEFAULTS = {'messages': [], 'countdowns': [], 'grocery': {'items': [], 'updated': None},
+    """data/household.json: messages, countdowns, calendar switches, reminders."""
+    DEFAULTS = {'messages': [], 'countdowns': [],
                 'calendars': {}, 'reminders': [],
                 'subscriptions': []}  # calendar links: {id, name, url, on}; the url is a secret, kept here only
 

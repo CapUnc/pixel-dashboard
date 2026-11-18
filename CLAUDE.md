@@ -42,7 +42,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.
 - **Self-check:** `uv run python check.py` prints `ok`. Run it before every commit. Add an assert for any new logic (it's one long file of asserts, grouped by feature).
-- **Secrets:** `.env` (see `.env.example`): `PIXOO_IP`, Gemini, iCloud, Spotify, `SHORTCUT_TOKEN`.
+- **Secrets:** `.env` (see `.env.example`): `PIXOO_IP`, Gemini, iCloud, Spotify.
 - **The Pixoo:** at 192.168.0.56. Check it's alive with `curl -s -X POST http://192.168.0.56/post -d '{"Command":"Channel/GetIndex"}'`.
 - **When the board freezes,** read the "pixoo push failed" lines in the log:
   - Connection reset or timeouts, and curl fails too: the Pixoo itself is hung. Unplug it and plug it back in.
@@ -68,7 +68,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - weather (NWS);
 - games and team info (`pixel/games.py`, ESPN);
 - Sleeper fantasy (`pixel/fantasy.py`);
-- household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, groceries, messages, countdowns, reminders);
+- household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, messages, countdowns, reminders);
 - extras (`pixel/extras.py`: photos, stocks, news, MN history);
 - Spotify (`pixel/spotify.py`).
 - **Football's missing down:** `keep_down` (`pixel/games.py`) carries the last down over for up to 4 minutes (`down_stale`, drawn dim) unless the score, the ball or the drive changed.
@@ -211,7 +211,7 @@ Matt approves every alert at https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY (
 
 ## Data and deploy
 
-- **`data/`** (git-ignored): `settings.json` (console settings, `follows`: teams added from the console, appended to `games.TEAMS` at start-up, and `my_stocks`: tickers added from the console, up to 4, fetched after the S&P 500 and VTI), `household.json` (Matt's messages, countdowns, reminders, groceries, calendar links), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
+- **`data/`** (git-ignored): `settings.json` (console settings, `follows`: teams added from the console, appended to `games.TEAMS` at start-up, and `my_stocks`: tickers added from the console, up to 4, fetched after the S&P 500 and VTI), `household.json` (Matt's messages, countdowns, reminders, calendar links), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
 - **`exports/`** (git-ignored): GIFs, mock-ups and sheets for Matt to look at. The scripts that drew mock-ups are in `exports/mockup-code/` (the Shire and clock ones are still needed for parked item 19). Move a batch's mock-ups to the Trash once it's built.
 - **`tools/shootout_replay.py`** writes two real shootouts into `data/recordings` as test replays (no live shootout has been recorded yet).
 - **The NAS move is pending:** `Dockerfile` and `compose.yaml` are ready (host networking, so the Pixoo can fetch GIFs); `docs/nas-setup.md` has the steps. Until then the Mac runs it.

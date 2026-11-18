@@ -52,19 +52,6 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 
 Taking out two features that were never used. Both are mostly deleting code in the same files (the household part and the Messages tab), so they go together. Model: Sonnet.
 
-#### 98. Remove the grocery list
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** take the grocery list out of the app, then add it to `## Long-term ideas` as a future idea, so it isn't lost (what it did: an iPhone Shortcut sent the Reminders list "Grocery List" to the console, and a GROCERY LIST slide showed it).
-- **Where:**
-  - the slide: `grocery` in `pixel/slides.py` (and its `SLIDES` line), `grocery: 'Grocery list'` in the console's `NAMES`;
-  - the endpoint: `/api/grocery` in `pixel/web.py`, and `SHORTCUT_TOKEN` (used only there) in `.env.example`, `compose.yaml`, `docs/nas-setup.md` (its Shortcut line and `.env` line) and `CLAUDE.md`'s Secrets line;
-  - the data: `'grocery'` in `Store.DEFAULTS` and the module docstring (`pixel/household.py`), `'grocery'` in `Engine.state` (`pixel/engine.py`);
-  - the console: the "Grocery list" card and `#groceryStatus` (`console/index.html`, Messages tab);
-  - `check.py` line ~189 (the sample store's `grocery=`), and `CLAUDE.md`'s household and `data/` lines.
-- **Done when:** `grep -ri grocer` finds nothing outside the changelog and the new Long-term ideas line; `check.py` prints ok; the Messages tab has no grocery card.
-- **Depends on:** nothing.
-- **Notes:** nothing is lost: Matt's grocery list is empty and `SHORTCUT_TOKEN` isn't set in `.env` (checked 2026-11-18). The old `grocery` key in `household.json` drops out by itself, since `Store` only loads keys in `DEFAULTS`.
-
 #### 99. Remove the iCloud sign-in
 - **Effort** 3/5 · **Risk** medium · **Model** Sonnet
 - **Ask:** take out everything for signing in to iCloud, including the console's line "iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env...". Calendar links (subscribed calendars) stay and keep working.
@@ -239,3 +226,4 @@ Not planned. Kept so they aren't forgotten. Moved here from the old `docs/future
   - **Needs:** his Plex token and the server's address, with the board's computer on the same network. Rough size: effort 4, risk low.
   - Sources: [Plex webhooks](https://support.plex.tv/articles/115002267687-webhooks/), [Plex forum: current playing media and its position](https://forums.plex.tv/t/return-the-current-playing-media-and-its-position/135039), [Plexopedia: listen for events](https://www.plexopedia.com/plex-media-server/api/server/listen-events/).
 - **The last play after a football score** (question 83, option 2, moved here 2026-11-18 when to do 82 was checked): after a score, a turnover or a break, the live football slide's bottom half is empty because ESPN sends no down. It could show the last play there, e.g. "TD 12 YD PASS" (ESPN sends it with the game data). Needs a mock-up first.
+- **Grocery list** (was item 98, removed 2026-11-18, never used): an iPhone Shortcut sent the Reminders list "Grocery List" as JSON `{"items": [...]}` to a `/api/grocery` address on the console (guarded by a `SHORTCUT_TOKEN` header), and a GROCERY LIST slide showed it. It was a list slide (`list_slide`) with one row per item. See git history before 2026-11-18 for the code.

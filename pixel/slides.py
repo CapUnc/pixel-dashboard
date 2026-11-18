@@ -1788,15 +1788,6 @@ def reminder(ctx):
     return message_card(text, r.get('picture') or typed)
 
 
-def grocery(ctx):
-    store = _store(ctx)
-    items = (store or {}).get('grocery', {}).get('items') or []
-    if not items:
-        return None
-    rows = [(ROW, lambda img, y, it=it: draw_text(img, (0, y), _fit(it.upper()), WHITE)) for it in items]
-    return list_slide(ctx, 'GROCERY LIST', f'{len(items)} ITEMS', rows)
-
-
 MESSAGE_SLOTS = 5
 
 
@@ -2184,7 +2175,6 @@ SLIDES = {
     'nye': (new_years_eve, ()),
     'timer': (timer_slide, ()),
     'reminder': (reminder, ()),
-    'grocery': (grocery, ()),
     'message': (message(0), ()),
     'countdown': (countdown, ()),
     'skol_cheese': (skol_cheese, ('vikings',)),

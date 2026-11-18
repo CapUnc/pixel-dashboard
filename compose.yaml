@@ -14,7 +14,6 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       ICLOUD_USER: ${ICLOUD_USER:-}
       ICLOUD_APP_PASSWORD: ${ICLOUD_APP_PASSWORD:-}
-      SHORTCUT_TOKEN: ${SHORTCUT_TOKEN:-}
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
       CONSOLE_HOST: ${CONSOLE_HOST:-}  # only if the Pixoo can't reach the auto-detected address

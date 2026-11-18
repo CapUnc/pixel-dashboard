@@ -185,8 +185,7 @@ from pixel import household as H
 from pixel import extras as X
 store = H.Store(Path('/nonexistent/household.json'))
 store.update(messages=[{'id': '1', 'text': 'Dinner at 6, pizza night!', 'picture': 'heart', 'expires': '2099-01-01T00:00:00-06:00'}],
-             countdowns=[{'id': '1', 'name': 'Emma', 'type': 'birthday', 'date': '2021-11-05'}],
-             grocery={'items': ['Milk', 'Eggs', 'Coffee beans, the good ones'], 'updated': 0})
+             countdowns=[{'id': '1', 'name': 'Emma', 'type': 'birthday', 'date': '2021-11-05'}])
 ctx = SimpleNamespace(household=store, muted=set(), now=datetime(2026, 10, 26, 12, 45, tzinfo=TZ),
                       settings={'seconds_per_slide': 30, 'tiers': {}, 'big_beat': 25},
                       feeds={'weather': SimpleNamespace(data=weather), 'fantasy': SimpleNamespace(data=fantasy_sample),

@@ -216,11 +216,6 @@ nav a[aria-current=page]{color:var(--teal)}
       <div id="remList" style="display:flex;flex-direction:column;gap:4px"></div>
     </section>
     <section>
-      <h2>Grocery list</h2>
-      <p class="muted" id="groceryStatus"></p>
-      <p class="muted">The iPhone Shortcut sends the Reminders list "Grocery List" as JSON <code>{"items": [...]}</code> to <code>/api/grocery</code> on this console's address (with an <code>X-Token</code> header if SHORTCUT_TOKEN is set).</p>
-    </section>
-    <section>
       <h2>Calendars</h2>
       <p class="muted" id="calStatus"></p>
       <div id="calList"></div>
@@ -363,7 +358,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", timer: 'Timer', reminder: 'Reminders', grocery: 'Grocery list', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", timer: 'Timer', reminder: 'Reminders', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
 const GAME_PARTS = [['_final_live', ' final (just ended)', ' result (just ended)'], ['_final', ' final', ' result'],
   ['_preview', ' game preview', ' preview'], ['_pitches', ' pitch tracker'], ['_linescore', ' line score'], ['_break', ' break summary'], ['_team', ' dashboard']];
 const gameName = k => {  // a followed team by its name; a championship by its league: 'Wild', 'MLB final'
@@ -674,7 +669,6 @@ document.querySelectorAll('.snooze').forEach(b => b.onclick = () =>
   act({do: 'snooze', minutes: b.dataset.minutes === 'until8' ? 'until8' : Number(b.dataset.minutes)}));
 let householdShown = '';
 function renderHousehold(h) {
-  $('#groceryStatus').textContent = h.grocery.items.length ? `${h.grocery.items.length} items, updated ${ago(h.grocery.updated)} ago` : 'Nothing received yet.';
   $('#calStatus').textContent = h.calendar_configured ? 'Switch on the calendars to show on the display.' : 'iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display. Calendar links below work without it.';
   const key = JSON.stringify([h.messages, h.countdowns, h.reminders, h.calendars, h.subscriptions]);
   if (key === householdShown) return;
