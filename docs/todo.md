@@ -8,7 +8,6 @@ Next number: 101 · Last docs audit: 2026-11-18, through item 97
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
-- **Run a timer on the board (to do 92):** set one for 6 minutes on Settings, Timer, and watch it switch to the sand timer at 5:00, the last 30 seconds go red, and ALL DONE! for a minute. Try Take turns once too: it should come up at once, then take turns until the last 30 seconds. I ran 1-minute and 5-minute timers on the board here, but didn't watch the board itself.
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
@@ -43,6 +42,12 @@ It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel
 ## Inbox
 
 Raw requests, not sorted yet. Run triage to turn them into items.
+
+- (2026-11-18) Move the Timer card from the console's Settings tab to the Messages tab, next to Countdowns and Reminders. Matt: "It makes sense for it to be near countdown and reminders."
+- (2026-11-18) Tidy the console's Messages tab: instead of showing every form on the page, show New message, Countdowns, Reminders and Timer as buttons. Tapping one opens its own page (like Photos, Stocks and News do now, `data-tab` pages reached by `#hash`) where you write the message, add the countdown, and so on. Grocery list and Calendars weren't mentioned (see items 98 and 99, which remove the grocery list and the iCloud sign-in).
+- (2026-11-18) Every page opened from another page gets a back arrow at the top left that returns to where you came from: the new Messages pages above, and the pages opened from Settings, Features (Photos "Manage", Stocks "Manage", News "View Articles").
+- (2026-11-18) Give each of the new Messages buttons (New message, Countdowns, Reminders, Timer) an icon that fits it. Matt says to use the Google Gemini connection (the Gemini key in `.env`) to make them.
+- (2026-11-18) Rework the timer's ALL DONE! animation (`done_frames()` in `pixel/timer.py`: a bell swinging, confetti, the words flashing, a 1-second loop played for a minute). On the board it looks like it's "moving in slow motion and looks pretty bad". Matt wants it redone (art rule: plan, frame count and contact sheets for his sign-off first).
 
 ## Build list
 
