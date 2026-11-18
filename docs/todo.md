@@ -10,6 +10,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
+- **Watch ALL DONE! on the board (to do 105):** start a 1-minute timer on Messages, Timer. When it ends, the bell should swing smoothly and ring, and the confetti tumble down without jumping. Say if it still looks slow, or if the board flickers.
 - **Look at the Messages icons (to do 104):** each button has its icon in teal; say if one should change.
 - **Look at the new Messages tab (to do 101, 102, 103):** five buttons, each opening its own page, with a back arrow at the top left; the Timer button shows the time left while one runs. The console reads its page from disk, so it's live already.
 - **Check the Messages tab after the clean-up (to do 98, 99):** after a restart, it should have no Grocery list card, and Calendars should show only your subscribed calendars and + Subscribe. With This week on, a subscribed calendar's events should still show.
@@ -50,22 +51,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Timer
-
-A fix to the timer built in item 92. Model: Opus.
-
-#### 105. Timer: redo the ALL DONE! animation
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:** on the board, ALL DONE! (a bell swinging, confetti falling, the words flashing white and yellow) looks like it's "moving in slow motion and looks pretty bad". Matt wants it redone.
-- **Where:** `_done()` and `done_frames()` in `pixel/timer.py`: 10 frames at 100 ms (`MS`), a 1-second loop, played for the minute after the timer ends (the `timer_done` intro in `timer_slide`, `pixel/slides.py`).
-- **Done when:** Matt OKs a plan (what each beat shows, the frame count) and contact sheets, then sees it on the board (the art rule in `CLAUDE.md`). `tools/sheet.py` is for alert samples; the timer's frames can be sheeted with `exports/mockup-code/timer.py` instead.
-- **Depends on:** nothing.
-- **Notes:** likely causes, not yet proven:
-  - The bell swings twice a second over only 10 frames, so each swing is 2 or 3 pictures: it jerks rather than swings.
-  - The confetti doesn't line up at the loop's end, so it jumps back every second.
-  - The Pixoo plays frames down to 40 ms (`docs/device-notes.md`), so more, faster frames and a longer loop (2 to 4 s) are possible.
-  - `docs/device-notes.md` also says a looping GIF where only a small patch changes made the whole board flicker (the book clock's candle). The sand timer's falling stream is that kind of loop: ask Matt whether he saw a flicker in the last 5 minutes.
 
 ### Fantasy basketball
 

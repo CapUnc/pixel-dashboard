@@ -623,6 +623,9 @@ assert _T.loop(20.0)[0] == _T.loop(16.0)[0] != _T.loop(15.0)[0] and len(_T.loop(
 assert len(_T.loop(2.0)[1]) == 30  # the last chunk ends at 0:00
 _tc = SimpleNamespace(now=_at(-10), timer=_t, intro=None)
 assert _S.timer_slide(_tc) is not None and _tc.intro[0][0] == 'timer_done'
+assert _tc.intro[2] == _T.DONE_MS == 50 and len(_tc.intro[1]) == 60  # ALL DONE!: a 3-second loop, 20 frames a second
+assert len({f.tobytes() for f in _T.done_frames()}) == 60  # every frame moves (no repeats that read as slow motion)
+assert _T._done(60).tobytes() == _T.done_frames()[0].tobytes()  # it loops without a jump
 assert _S.timer_slide(SimpleNamespace(now=_at(-61), timer=_t, intro=None)) is None
 assert _S.timer_slide(SimpleNamespace(now=_n0, timer=None, intro=None)) is None
 _et = _E({}, SimpleNamespace(__getitem__=lambda s, k: None))

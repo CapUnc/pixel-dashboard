@@ -13,7 +13,7 @@ MAX_MINUTES = 179  # under 3 hours
 LAST, TAKEOVER, DONE = 300, 30, 60  # seconds: the sand timer, the takeover, the done animation
 HOLD = TAKEOVER + 20  # no alert starts this close to the takeover, so none is still playing when it comes
 EARLY = 0.3  # seconds: frames are timed this far ahead to cover the trip to the Pixoo
-MS = 100  # a frame of the sand's stream and of the done animation
+MS = 100  # a frame of the sand's stream
 W = 60
 
 TEAL, ORANGE, RED, WHITE = (47, 211, 176), (255, 140, 30), (255, 50, 50), (255, 255, 255)
@@ -219,15 +219,15 @@ def _done(i):
         x = (k * 23 + round(2 * math.sin(2 * math.pi * p * (1 + k % 3) + k))) % W
         y = (k * 17 + int(W * p * (1 + k % 2))) % W
         c = [YELLOW, TEAL, CORAL, BLUE, WHITE][k % 5]
-        d.line([(x, y), (x + 1, y) if (i + k) // 4 % 2 else (x, y + 1)], fill=c)
+        d.line([(x, y), (x + 1, y) if (i + k) // 5 % 2 else (x, y + 1)], fill=c)
     swing = math.sin(2 * math.pi * t)  # one swing each way a second
     bell = _bell(18 * swing, 30 * math.sin(2 * math.pi * t - 0.7))
     img.paste(bell, (0, 0), bell)
     if abs(swing) > 0.8:  # the ring: little marks on the side it's swung to
-        sx = 29 + (17 if swing < 0 else -17)
-        step = 1 if swing < 0 else -1
+        step = 1 if swing > 0 else -1  # a positive angle turns the bell's mouth to the right
         for j in range(2):
-            d.line([(sx + step * 3 * j, 16 - j), (sx + step * 3 * j, 20 + j)], fill=YELLOW)
+            x = 29 + step * (21 + 3 * j)
+            d.line([(x, 20 - j), (x, 24 + j)], fill=YELLOW)
     word = YELLOW if (t * 2) % 1 < 0.5 else WHITE
     draw_centered(img, 38, 'ALL', word, 2)
     draw_centered(img, 49, 'DONE!', word, 2)

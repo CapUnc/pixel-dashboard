@@ -109,6 +109,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 **The timer** (to do 92, `pixel/timer.py`, the `timer` slide): set on Messages, Timer page (actions `timer_start` with `minutes` or `until`, and `stay`; `timer_stop`). One at a time, whole minutes, under 3 hours, held only in `Engine.timer`, so a restart clears it.
 - Until the last 5 minutes it shows TIMER and the time left; then a sand timer (after Matt's picture) that runs out with it.
 - "Stay on screen" takes the screen like New Year's Eve (`timer.takes_screen` in `Engine.tick`); "Take turns" is a slide in the rotation. Either way the last 30 seconds and a minute of ALL DONE! take the screen.
+- ALL DONE! (`done_frames`) is a 3-second loop of 50 ms frames (`DONE_MS`), so the bell swings smoothly; every motion fits the loop a whole number of times, so it doesn't jump back.
 - The timer wins over alerts: none starts from 50 seconds before the takeover (`timer.holds_alerts`; they wait in the queue), and one still playing (a win screen runs a minute) is cut off (`Engine.cut`, `Output.cut`).
 - It goes to the board as one looping GIF for each 5 seconds (`timer.loop`), not one a second: fewer pushes, fewer Pixoo drop-outs. A drop-out still costs 30 seconds.
 
