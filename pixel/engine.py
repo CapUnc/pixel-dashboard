@@ -835,6 +835,8 @@ class Engine:
                  'short': team['name'].upper() if len(team['name']) <= 8 else team['abbr'], 'until': None}
             if body.get('length') == 'week':  # just the next game: the end time until the game itself says
                 f['game'], start = next_game(league, team['id'])
+                if body.get('game'):  # picked from the Live games list: that game, which is on now (to do 64)
+                    f['game'], start = str(body['game']), time.time()
                 f['until'] = start + (GAME_HOURS.get(league.split('/')[0], 3) + FINAL_HOURS) * 3600
             with self.lock:
                 self.settings['follows'] = self.settings['follows'] + [f]

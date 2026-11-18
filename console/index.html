@@ -128,6 +128,11 @@ nav a[aria-current=page]{color:var(--teal)}
     <section>
       <p class="muted">Live: scores, game slides and alerts. Digest: standings and results every other rotation, live only in the playoffs or a close game late. Off: hidden. Added teams get alerts only on Live. Adding or removing a team restarts the display (about 5 seconds).</p>
     </section>
+    <section>
+      <button type="button" class="btn" id="liveBtn">Live games</button>
+      <p class="muted" id="liveStatus">See the games on right now, and follow one until it's over.</p>
+      <div id="liveList" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
     <div id="tiers" style="display:flex;flex-direction:column;gap:16px"></div>
       </div></details>
   </div>
@@ -479,6 +484,29 @@ function renderTeams(s) {
     };
   });
 }
+
+$('#liveBtn').onclick = async () => {  // every game on now; picking a side follows that team for this game only
+  const status = $('#liveStatus'), list = $('#liveList');
+  status.textContent = 'Looking for games…'; list.innerHTML = '';
+  let games;
+  try {
+    const r = await fetch('/api/live_games'), j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    games = j;
+  } catch (e) { status.textContent = String(e.message || e); return; }
+  status.textContent = games.length ? `${games.length} on now. Following one restarts the display (a few seconds), shows it as a Live team and drops it after its final.` : 'No games on right now.';
+  list.innerHTML = games.map((g, i) => `<div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
+    <div class="row" style="min-height:0"><span>${esc(g.teams.map(t => `${t.abbr} ${t.score}`).join(' – '))}</span><span class="muted">${esc(g.league_name)} · ${esc(g.status)}</span></div>
+    <div class="btns">${g.teams.map((t, j) => `<button type="button" class="btn liveFollow" data-i="${i}" data-j="${j}" ${t.followed ? 'disabled' : ''}>${t.followed ? 'Following ' : 'Follow '}${esc(t.name)}</button>`).join('')}</div></div>`).join('');
+  list.querySelectorAll('.liveFollow').forEach(b => b.onclick = async () => {
+    const g = games[b.dataset.i], t = g.teams[b.dataset.j];
+    if (!confirm(`Follow ${t.name} until this game is over? The display restarts.`)) return;
+    list.querySelectorAll('button').forEach(x => x.disabled = true);
+    status.textContent = `Following ${t.name}… the display restarts, back in a few seconds.`;
+    if (!await act({do: 'follow_add', league: g.league, id: t.id, length: 'week', game: g.game})) list.querySelectorAll('button').forEach(x => x.disabled = false);
+    else { list.innerHTML = ''; teamsShown = ''; }
+  });
+};
 
 let leaguesShown = '';
 function renderLeagues(f) {

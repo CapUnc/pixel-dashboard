@@ -36,6 +36,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
 - **Look at the Teams tab (to do 65):** two closed sections with counts; open one, and reload to see it stay open. It was built without a mock-up, so say if the look should change.
 - **Try Settings, Photos, Manage on your phone (to do 69):** the grid, tapping a photo, saving a crop, and removing one. The first visit after a restart can be slow while the small pictures are made.
+- **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 
 ## Questions answered
 
@@ -198,23 +199,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
     - Or label it "SLEEPER" so it isn't mistaken for the real number.
   - Data for Friday: `data/logs/pixel.log`, and Sleeper's matchups for that week.
 
-### Console cleanup
-
-The Teams tab, the photos page and a new Live games button, all in the console. 81 goes with 65. Model: Sonnet.
-
-#### 64. Live games button: follow one game that's on now
-- **Effort** 3/5 · **Risk** medium · **Model** Sonnet
-- **Ask:** a "Live games" button in the console. Clicking it lists the games on right now. Picking one makes the board follow that game, with its live slide (and alerts), until it's over.
-- **Where:** `pixel/engine.py`, `action`. `follow_add` with `length: 'week'` already follows a team for just its next game and drops it after its final (`follow_expired`). `league_teams` and `next_game` find teams and games.
-  - New: a list of live games from ESPN's scoreboards (a new `/api/...` in `pixel/web.py`), and a pick that follows one side of the game for this game only.
-  - Console: `console/index.html` (the Teams tab, or Home).
-- **Done when:** during a live game that isn't followed, picking it puts its live slide in the rotation within a minute, and it drops off after its final.
-- **Depends on:** nothing.
-- **Open questions:**
-  - Which leagues to list: all the board knows (`LEAGUE_SHORT` in `pixel/games.py`), or only the big ones?
-  - Should the picked game get the full live share (80% of slots) like a Live team?
-  - Should its alerts play?
-- **Notes:** `follow_add` restarts the service (a second of black). Say so in the console.
 
 ### News and stocks
 

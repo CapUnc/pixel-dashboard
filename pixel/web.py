@@ -50,6 +50,11 @@ def serve(engine, port):
                     self._send(400, {'error': str(e)})
                 except Exception as e:
                     self._send(502, {'error': f'could not get the teams: {e}'})
+            elif path == '/api/live_games':  # the games on right now, for the Live games button
+                try:
+                    self._send(200, games.live_games())
+                except Exception as e:
+                    self._send(502, {'error': f'could not get the games: {e}'})
             elif path == '/api/recordings':
                 self._send(200, engine.recordings())
             elif path == '/spotify/login':  # one-time sign-in, from a browser on the machine running the display

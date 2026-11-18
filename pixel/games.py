@@ -124,6 +124,38 @@ def next_game(league, espn_id):
     return todo[0]['id'], datetime.fromisoformat(todo[0]['date'].replace('Z', '+00:00')).timestamp()
 
 
+def live_from_scoreboard(league, board):
+    """The games on right now in one league's scoreboard, for the console's Live games list (to do 64)."""
+    out = []
+    for e in board.get('events', []):
+        comp = e['competitions'][0]
+        if comp['status']['type']['state'] != 'in':
+            continue
+        sides = sorted(comp['competitors'], key=lambda c: c['homeAway'] != 'away')  # away first, as ESPN writes it
+        out.append({'league': league, 'league_name': LEAGUE_SHORT[league].upper(), 'game': e['id'],
+                    'status': comp['status'].get('type', {}).get('shortDetail', ''),
+                    'teams': [{'id': c['team']['id'], 'abbr': c['team']['abbreviation'], 'score': str(c.get('score') or 0),
+                               'name': c['team'].get('shortDisplayName') or c['team']['displayName'],
+                               'followed': any(t.league == league and t.espn_id == c['team']['id'] for t in TEAMS)}
+                              for c in sides]})
+    return out
+
+
+def live_games():
+    """Every game on now across the leagues the board knows (ESPN's scoreboards, all asked at once)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(league):
+        try:
+            q = '?groups=80' if 'college' in league else ''  # college football: all of the FBS, not just the top 25
+            return live_from_scoreboard(league, _get(f'{ESPN}/{league}/scoreboard{q}'))
+        except Exception as e:
+            log.warning('live games: %s scoreboard failed: %s', league, e)
+            return []
+    with ThreadPoolExecutor(len(LEAGUE_SHORT)) as pool:
+        return [g for games in pool.map(one, LEAGUE_SHORT) for g in games]
+
+
 TEAMS += load_follows()  # after the championships: an added college team doesn't add its conference's title game
 
 REGULATION = {'football': 4, 'basketball': 4, 'hockey': 3, 'soccer': 2, 'baseball': 9}

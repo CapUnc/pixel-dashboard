@@ -990,6 +990,19 @@ for _name, _sc in (('wolves', (106, 113)), ('wolves', (99, 99)), ('wild', (10, 1
     # no white (score) pixel sits in the label's columns
     assert not any(_im.getpixel((x, y)) == _WHITE for x in range(_cols[0] - 1, _cols[-1] + 2) for y in range(_ly, _ly + 5)), (_name, _sc)
 
+# Live games list (to do 64): only games on now, away team first, a team already followed is marked
+from pixel.games import live_from_scoreboard
+_cp = lambda tid, abbr, ha, score: {'homeAway': ha, 'score': score, 'team': {'id': tid, 'abbreviation': abbr, 'displayName': abbr + ' Full',
+                                                                          'shortDisplayName': abbr.title()}}
+_ev = lambda eid, state, comps: {'id': eid, 'competitions': [{'status': {'type': {'state': state, 'shortDetail': 'Q3 4:12'}},
+                                                              'competitors': comps}]}
+_live = live_from_scoreboard('basketball/nba', {'events': [
+    _ev('1', 'in', [_cp('5', 'CLE', 'home', '87'), _cp('16', 'MIN', 'away', '91')]),
+    _ev('2', 'post', [_cp('1', 'ATL', 'home', '90'), _cp('2', 'BOS', 'away', '99')]),
+    _ev('3', 'pre', [_cp('3', 'NO', 'home', '0'), _cp('4', 'CHI', 'away', '0')])]})
+assert [g['game'] for g in _live] == ['1'] and [t['abbr'] for t in _live[0]['teams']] == ['MIN', 'CLE'] and _live[0]['league_name'] == 'NBA'
+assert [t['followed'] for t in _live[0]['teams']] == [True, False]  # the Timberwolves are followed (id 16)
+
 # Add photos (to do 44): names cleaned, only real pictures saved, never over another; HEIC opens
 import io as _io
 from pixel import extras as _X
