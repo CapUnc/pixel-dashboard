@@ -1,7 +1,7 @@
 ---
 name: todo
-description: The user's change workflow for every project. Use when they give a change request, bug, idea or question to log (rapid-fire feedback while testing, "add to the to-do", "inbox"), or ask to triage the inbox, show the to-do list, "do N" or "do <group>", tidy the list, audit the docs, or set a project up with docs/todo.md and docs/changelog.md.
-argument-hint: "[request | triage | list | do N | tidy | audit | setup]"
+description: The user's change workflow for every project. Use when they give a change request, bug, idea or question to log (rapid-fire feedback while testing, "add to the to-do", "inbox"), or ask what the to-do commands are (help), triage the inbox, show the to-do list, "do N" or "do <group>", tidy the list, audit the docs, or set a project up with docs/todo.md and docs/changelog.md.
+argument-hint: "[request | help | triage | list | do N | tidy | audit | setup]"
 ---
 
 # The to-do workflow
@@ -18,6 +18,7 @@ The project's `CLAUDE.md` is the map of how the code works. Where its rules diff
 
 | The user says | Mode |
 | --- | --- |
+| `help`, "what can I type?" | Help |
 | `triage`, "sort the inbox" | Triage |
 | `list`, "show the to-do list" | List |
 | `do 41`, `do 41 to 44`, `do <group name>` | Build |
@@ -27,7 +28,41 @@ The project's `CLAUDE.md` is the map of how the code works. Where its rules diff
 | "done with 41", "41 looks good" | Clear (see Waiting on you and Questions answered) |
 | anything else: a change, a bug, an idea, a question | Capture |
 
-If `docs/todo.md` is missing and the mode isn't Setup, run Setup first.
+If `docs/todo.md` is missing and the mode isn't Setup or Help, run Setup first.
+
+## Help
+
+Reply with the block below exactly as written, then stop. Don't read or change any files. If `docs/todo.md` exists, add one line at the end: the next number, and how many lines are in the Inbox.
+
+```
+/todo commands
+
+Log things (nothing gets built)
+  /todo <anything>         A change, bug, idea or question goes in the Inbox.
+                           Say "now" in it to have it built straight away.
+                           Say "future idea" to put it in Long-term ideas.
+
+Sort and look
+  /todo triage             Turn the Inbox into numbered items, answer the questions.
+  /todo list               Show what's open: waiting on you, questions, the build list.
+  /todo tidy               Regroup and reorder the build list.
+
+Build
+  /todo do 41              Build item 41: plan, build, check, docs, changelog, commit.
+  /todo do 41 to 44        Build several in a row.
+  /todo do Quick fixes     Build a whole group by its name.
+
+Clear
+  /todo 41 looks good      Clear a "Waiting on you" line.
+  /todo done with 57       Clear an answered question (decisions go to the changelog).
+
+Upkeep
+  /todo audit              Check the docs against the code and fix what's stale.
+  /todo setup              Set up a new project, or convert an old to-do list.
+  /todo help               This list.
+
+Ratings on each item: Effort 1-5, Risk low/medium/high, and the model to use.
+```
 
 ## Rules for editing docs/todo.md (every mode)
 
