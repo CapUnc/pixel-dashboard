@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 100 · Last docs audit: 2026-11-18, through item 97
+Next number: 101 · Last docs audit: 2026-11-18, through item 97
 
 ## Waiting on you
 
@@ -58,6 +58,13 @@ Small and quick. Model: Sonnet.
 - **Done when:** a `check.py` assert on `HOOPS_SAMPLE` with every game before tip-off gives the rows in falling projection; Matt sees it on a game night.
 - **Depends on:** nothing. (Item 62 may redesign this slide later; this is a one-line sort either way.)
 - **Matt's answer (2026-11-18):** a player ruled OUT shows OUT, not ranked by his projection: he goes after everyone who's playing.
+
+#### 100. Console: the Big beat or miss slider moves to the Teams tab
+- **Effort** 1/5 · **Risk** low · **Model** Sonnet or Haiku
+- **Ask:** move the "Fantasy basketball" card with the "Big beat or miss" slider (setting `big_beat`) from the Settings tab to the Teams tab, in the Fantasy section next to the league cards. Hide it when no fantasy basketball league has been added.
+- **Where:** `console/index.html`: the `<section>` holding `#big_beat` (in Settings) moves into the Fantasy fold, after `<div id="leagues">`. `renderLeagues(f)` shows or hides it: a basketball league is one whose `sport` is `'nba'` (football is `'nfl'`). The slider's wiring (`big_beat` in the lists that read and save settings) stays as it is.
+- **Done when:** on the Teams tab, Fantasy, the slider shows under the leagues and still saves; with only football leagues (or none) it's hidden; Settings no longer has it.
+- **Depends on:** nothing.
 
 ### Clean-up
 
@@ -141,7 +148,12 @@ A new feature that interrupts the board. Model: Opus.
 - **Where:** the console's Settings tab (`console/index.html`) and a new action in `pixel/engine.py`. The timer is held in memory only, so a restart clears it. Taking the whole screen works like New Year's Eve in `Engine.tick` (`slides.new_years_eve`). In rotation mode it's a slide in `SLIDES`; the done animation is a looping GIF (`ctx.intro` with `True`).
 - **Done when:** Matt OKs the mock-ups; it's built; `check.py` covers the end time from both ways of setting it, the 3-hour limit, the last-30-seconds takeover and the reset; Matt runs a short timer on the board.
 - **Depends on:** nothing.
-- **Open questions:** mock-ups first (Matt asked): the running timer, the toddler-friendly picture, the last 5 minutes, the last 30 seconds and the done animation, and the console form.
+- **Open questions:** Matt picks from the mock-ups (2026-11-18, `exports/timer-mockup/`, drawn by `exports/mockup-code/timer.py`):
+  - The picture: **A** a pie that shrinks clockwise, **B** a jar of water that drains, or **C** an hourglass. Recommended: A (the clearest "how much is left" for a toddler, and it reads at a glance from across the room).
+  - All three: teal, blue or sand while running, orange in the last 5 minutes, red in the last 30 seconds. In the last 30 seconds the seconds go big and the picture refills and empties over those 30 seconds, pulsing white each second.
+  - The done animation: a swinging bell, falling confetti and ALL DONE! flashing, looping for 1 minute.
+  - The console form (`form.html`): Run for (quick buttons 5, 10, 15, 30 min, 1 hr, or hours and minutes) or Run until (a clock time); Stay on screen or Take turns; Start. While running the card shows the time left, the end time and Stop.
+- **In progress** since 2026-11-18 (mock-ups drawn, waiting for Matt's pick).
 - **Matt's answers (2026-11-18):** a running timer wakes the screen in quiet hours, and the timer wins over a live-game alert in the last 30 seconds and the done animation.
 
 ### Spotify
