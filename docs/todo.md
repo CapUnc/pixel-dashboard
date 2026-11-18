@@ -14,7 +14,6 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
-- **Open a Bring Me The News headline from Settings, News, Headlines on the board (to do 63):** checked 2026-11-18: the list is the same feed the News slide shows, and every link opens in a new tab; NPR and ESPN articles load. Bring Me The News answers scripts and Claude's browser with a blank "403" page, so tap one of theirs on your phone to see it opens.
 
 ## Questions answered
 
@@ -127,6 +126,7 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 - (2026-11-18) Bug on the live basketball slide (`live_game` in `pixel/slides.py`, the two leader rows under the scores): a long name runs into its stat number with no gap. Seen replaying tonight's Wolves game (`exports/check-2026-11-18/replay-nba.png`, first frame): "T.SHANNON JR." touches his "4" (AST). Expected: the name is cut or scrolls so at least one empty column stays before the number (Matt's gap rule).
 - (2026-11-18) Console Settings, Features card (`console/index.html`): the Stocks row should get a "Manage" link next to its switch, styled like the Photos row's "Manage". Today the tickers sit in the "My stocks ▾" drop-down under the row (`stockBox`). Matt (2026-11-18): Manage opens everything you'd expect for managing the followed stocks (the stocks followed, adding and removing them, and so on).
 - (2026-11-18) Console Settings, Features card (`console/index.html`): the News row should get a "View Articles" link next to its switch, styled like the Photos row's "Manage". Today there's a "Headlines on the board ▾" drop-down under the row (`newsBox`). Matt (2026-11-18): View Articles lists links to the news articles behind the headlines shown on the board.
+- (2026-11-18) Console Teams tab (`console/index.html`, to do 65's one-open-at-a-time sections): put each league's logo (NFL, NBA, NHL, MLB, WNBA, MLS, and so on) next to that league's name in its section heading.
 
 ## Build list
 
