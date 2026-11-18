@@ -37,7 +37,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - **Log:** `data/logs/pixel.log`. There are always "Connection pool is full" warnings at start-up; they're harmless.
 - **Console:** http://localhost:8064 (`console/index.html` plus `pixel/web.py`).
   - Shows the live view, settings and messages, and can play any alert sample or show any slide.
-  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles). Messages is five buttons (New message, Countdowns, Reminders, Timer, Calendars), each opening its own page. Each page is a `data-tab` reached by its `#hash` (`#newmessage`, `#countdowns`, `#reminders`, `#timer`, `#calendars`).
+  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles). Messages is five buttons (New message, Countdowns, Reminders, Timer, Calendars), each opening its own page. Their icons are Gemini-drawn (`tools/gemini_icons.py`) and embedded as masks in the page's CSS (`.ic-<name>`). Each page is a `data-tab` reached by its `#hash` (`#newmessage`, `#countdowns`, `#reminders`, `#timer`, `#calendars`).
   - On Matt's phone: http://192.168.0.64:8064, or http://Matts-Mac-mini.local:8064 if the address changes.
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.

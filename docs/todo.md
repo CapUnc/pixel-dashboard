@@ -10,7 +10,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
-- **Pick the Messages icons (to do 104):** open `exports/messages-icons/sheet.png` (New message, Countdowns, Reminders, Timer, Calendars; big, and at button size underneath). Say OK, or what to change, and the buttons get them.
+- **Look at the Messages icons (to do 104):** each button has its icon in teal; say if one should change.
 - **Look at the new Messages tab (to do 101, 102, 103):** five buttons, each opening its own page, with a back arrow at the top left; the Timer button shows the time left while one runs. The console reads its page from disk, so it's live already.
 - **Check the Messages tab after the clean-up (to do 98, 99):** after a restart, it should have no Grocery list card, and Calendars should show only your subscribed calendars and + Subscribe. With This week on, a subscribed calendar's events should still show.
 - **Check the TONIGHT list and the slider (to do 93, 100):** on a game night before tip-off, TONIGHT should run from the highest projection down, with anyone OUT last. On the Teams tab, the Big beat or miss slider should show under your basketball league and still save; Settings shouldn't have it.
@@ -50,19 +50,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Messages tab
-
-Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order. Model: Sonnet.
-
-#### 104. Console: icons for the Messages buttons, made with Gemini
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** give each Messages button (New message, Countdowns, Reminders, Timer, and Calendars if it gets one) an icon that fits it. Matt says to make them with the Gemini connection (the key in `.env`).
-- **Where:** a one-off script (not part of the service) that asks a Gemini image model for each icon; the results saved under `console/` and used by the Messages buttons (built in item 102). `pixel/extras.py` (`gemini_json`) shows how the key is read; that's text only, so the image call is new. The key lists these image models (checked 2026-11-18): `gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`. Listing them doesn't prove the key may use them (they may need billing); try one first.
-- **Done when:** Matt OKs the icons (show him a sheet of them first: art needs his sign-off), and each button shows its icon, clear at phone size on the dark console.
-- **Depends on:** nothing (the Messages buttons from item 102 are built).
-- **Status (2026-11-18):** Gemini works with this key (`gemini-2.5-flash-image`). `tools/gemini_icons.py` drew the five icons (white line art, see-through) and a sheet at `exports/messages-icons/sheet.png`. **Waiting on Matt's OK before they go on the buttons.** To finish: copy the approved PNGs to `console/icons/`, show each in its button (`.menu a` in `console/index.html`, as a CSS mask so it takes the text colour, or an `<img>`), and make a before/after check at phone size. Countdowns and Calendars both look like calendars; Matt may want them told apart more.
-- **Notes:** `CLAUDE.md` says Gemini can't draw usable 16×16 icons. That was for the LED board's tiny pixel icons; these are phone-screen icons at about 24–40 px, where Gemini should do better. If they come out muddy, line icons drawn by hand in SVG (like the nav bar's) are the fallback; ask Matt.
 
 ### Timer
 

@@ -1955,8 +1955,8 @@ def timer_slide(ctx):
         return None
     if p == 'done':
         fs = timer.done_frames()
-        ctx.intro = (('timer_done', t['end']), list(fs), timer.MS, True)
-        return fs[int(time.monotonic() * 1000 / timer.MS) % len(fs)]
+        ctx.intro = (('timer_done', t['end']), list(fs), timer.DONE_MS, True)
+        return fs[int(time.monotonic() * 1000 / timer.DONE_MS) % len(fs)]
     chunk, fs = timer.loop(timer.left(t, ctx.now), min(timer.LAST, round(t['total'])))
     ctx.intro = (('timer', t['end'], chunk, getattr(ctx, 'slot', 0)), fs, timer.MS, True)  # a GIF every 5 seconds
     return fs[0]

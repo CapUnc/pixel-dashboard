@@ -189,22 +189,45 @@ BELL = ['.....OO.....', '....OYYO....', '...OYYYYO...', '..OYYWYYYO..', '..OYWYY
         '..OYYYYYYO..', '..OYYYYYYO..', '.OYYYYYYYYO.', '.OYYYYYYYYO.', 'OYYYYYYYYYYO', 'OOOOOOOOOOOO']
 
 
-def _done(t):
-    img = Image.new('RGB', (W, W))
-    d = ImageDraw.Draw(img)
-    for k in range(36):  # confetti
-        x = (k * 23 + int(4 * math.sin(t * 3 + k))) % W
-        y = (k * 17 + int(t * 30 * (0.6 + (k % 3) * 0.25))) % W
-        d.point((x, y), [YELLOW, TEAL, CORAL, BLUE, WHITE][k % 5])
-    swing = math.sin(t * 2 * math.pi * 2)  # two swings a second
+DONE_MS, DONE_LOOP = 50, 3  # the done animation: 50 ms frames (20 a second), a 3-second loop
+PIVOT = (29, 3)  # where the bell hangs from
+
+
+def _bell(angle, clapper):
+    """The bell at twice size, turned `angle` degrees about its top; the clapper swings on its own, lagging behind."""
+    layer = Image.new('RGBA', (W, W))
+    d = ImageDraw.Draw(layer)
     pal = {'O': (200, 130, 20), 'Y': YELLOW, 'W': WHITE}
-    for y, row in enumerate(BELL):  # twice size; each row slides further the lower it is, so the bell tilts
-        dx = round(swing * y * 0.7)
+    for y, row in enumerate(BELL):
         for x, c in enumerate(row):
             if c != '.':
-                d.rectangle([18 + x * 2 + dx, 4 + y * 2, 19 + x * 2 + dx, 5 + y * 2], fill=pal[c])
-    cx = 29 + round(swing * 4)  # the clapper lags behind
-    d.rectangle([cx - 1, 29, cx + 1, 31], fill=WHITE)
+                d.rectangle([18 + x * 2, 4 + y * 2, 19 + x * 2, 5 + y * 2], fill=pal[c])
+    layer = layer.rotate(angle, Image.NEAREST, center=PIVOT)
+    a = math.radians(clapper)
+    cx, cy = PIVOT[0] + 26 * math.sin(a), PIVOT[1] + 26 * math.cos(a)  # 26 px below the pivot: just out of the mouth
+    ImageDraw.Draw(layer).rectangle([round(cx) - 1, round(cy) - 1, round(cx) + 1, round(cy) + 1], fill=WHITE)
+    return layer
+
+
+def _done(i):
+    """Frame i of the loop. Every motion fits a whole number of times into the loop, so it never jumps back."""
+    t = i * DONE_MS / 1000  # seconds into the loop
+    p = t / DONE_LOOP  # 0..1 through the loop
+    img = Image.new('RGB', (W, W))
+    d = ImageDraw.Draw(img)
+    for k in range(30):  # confetti: each piece falls 1 or 2 screens a loop, swaying, and tumbles (flat, then on end)
+        x = (k * 23 + round(2 * math.sin(2 * math.pi * p * (1 + k % 3) + k))) % W
+        y = (k * 17 + int(W * p * (1 + k % 2))) % W
+        c = [YELLOW, TEAL, CORAL, BLUE, WHITE][k % 5]
+        d.line([(x, y), (x + 1, y) if (i + k) // 4 % 2 else (x, y + 1)], fill=c)
+    swing = math.sin(2 * math.pi * t)  # one swing each way a second
+    bell = _bell(18 * swing, 30 * math.sin(2 * math.pi * t - 0.7))
+    img.paste(bell, (0, 0), bell)
+    if abs(swing) > 0.8:  # the ring: little marks on the side it's swung to
+        sx = 29 + (17 if swing < 0 else -17)
+        step = 1 if swing < 0 else -1
+        for j in range(2):
+            d.line([(sx + step * 3 * j, 16 - j), (sx + step * 3 * j, 20 + j)], fill=YELLOW)
     word = YELLOW if (t * 2) % 1 < 0.5 else WHITE
     draw_centered(img, 38, 'ALL', word, 2)
     draw_centered(img, 49, 'DONE!', word, 2)
@@ -213,8 +236,9 @@ def _done(t):
 
 @lru_cache(maxsize=1)
 def done_frames():
-    """ALL DONE!: a bell swinging, confetti falling, the words flashing. A 1-second loop, played for a minute."""
-    return tuple(_done(i * MS / 1000) for i in range(1000 // MS))
+    """ALL DONE!: a bell swinging and ringing, confetti tumbling down, the words flashing. A 3-second loop of
+    50 ms frames, played for a minute."""
+    return tuple(_done(i) for i in range(DONE_LOOP * 1000 // DONE_MS))
 
 
 def state(timer, now):
