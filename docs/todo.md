@@ -160,8 +160,8 @@ Small console and slide fixes from testing, each in one file. Model: Sonnet.
 - **Where:** `console/index.html`, where `#tiers` is drawn (`s.leagues.map(...)`, `<h2>${esc(l.name)}</h2>`); the league list comes from `/api/state` (`leagues`: `football/nfl`, `basketball/nba`, `soccer/usa.1`...).
 - **Done when:** every league heading on the Teams tab shows its logo, in light and dark, at phone width.
 - **Depends on:** nothing.
-- **Open questions:** College football has no logo at ESPN's league-logo address. Show its name only, or find another logo?
-- **Notes:** ESPN has the others at `https://a.espncdn.com/i/teamlogos/leagues/500/<nfl|nba|nhl|mlb|wnba|mls>.png` (checked 2026-11-18; MLS is `soccer/usa.1` in our list).
+- **Matt's pick (2026-11-18):** college football gets a logo too, not just its name.
+- **Notes:** ESPN's scoreboard for each league (`site.api.espn.com/apis/site/v2/sports/<league>/scoreboard`) lists the league's logos in `leagues[0].logos`, a default one and a `dark` one (checked 2026-11-18). NFL: `https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png` and `.../500-dark/nfl.png`; the others follow that pattern (MLS is `soccer/usa.1` in our list, logo `mls.png`). College football: `https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png`. Fetching them from the scoreboard, or keeping the seven addresses in a table, both work.
 
 ### Fantasy basketball
 
