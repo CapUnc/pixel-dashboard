@@ -28,6 +28,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Review the last two hockey replays on the review page (to do 48):** Hockey goal and Empty-net goal. The other six are approved. Nobody has seen any of them on the board yet.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Watch a team's record after a game (to do 55):** a few minutes after a final, its team page should show the new record and the game as the last result.
+- **Look at the 3-day calendar after a game (to do 75):** the game should stay in its day with W or L where the time was, and live games show NOW.
 - **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
@@ -187,13 +188,6 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 ### Game day fixes
 
 Data around a game that is stale or missing: the team page, the 3-day calendar and the live football slide. Model: Sonnet.
-
-#### 75. Keep started and finished games on the 3-day calendar
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** on the 3-day games calendar, a game stays in its day's column after it starts and after it ends. A day that had a game never shows as empty ("-"). Live shows NOW (as today); finished shows the result in place of the time (e.g. "W 112-108").
-- **Where:** `event_calendar` in `pixel/slides.py`. Games come from `info['upcoming']` through `upcoming_now`, which drops a game once it's over. Anything that started more than 3 hours ago is also skipped (`when >= ctx.now - timedelta(hours=3)`). Finished games are in `info['results']` (after the 3-hourly refresh) and in the game feed at its final.
-- **Done when:** with a replayed game at its final, the calendar still shows it in today's column with its result. `check.py` has an assert for it.
-- **Depends on:** nothing (55 makes the results fresher).
 
 #### 82. Live football slide: don't go half blank when the down is missing
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet

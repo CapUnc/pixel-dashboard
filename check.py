@@ -653,7 +653,15 @@ _cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers'
     feeds={'info_wolves': SimpleNamespace(data=SAMPLE_INFO['wild'] | {'upcoming': [dict(_inf['upcoming'][0], date='2026-11-10T00:00Z')]}),
            'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
            [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
-assert _cal('in') is not None and _cal('post') is None
+assert _cal('in') is not None and _cal('post') is not None  # a finished game stays in its day (to do 75)
+from pixel.slides import calendar_games
+_fin = {'id': '7', 'state': 'post', 'left': {'abbr': 'DAL', 'score': 108}, 'right': {'abbr': 'MIN', 'score': 112}}
+_rows = calendar_games(dict(_inf, abbr='MIN'), _fin)  # the final from the game feed, before the schedule refreshes
+assert [(k, u.get('won'), u.get('us'), u.get('them')) for u, k in _rows] == [('post', True, 112, 108), ('pre', None, None, None)]
+assert [k for _, k in calendar_games(dict(_inf, abbr='MIN'), {'id': '7', 'state': 'in'})] == ['live', 'pre']
+_res = {'id': '6', 'date': '2026-11-08T01:00Z', 'opp': 'SAS', 'home': True, 'us': 90, 'them': 99, 'won': False, 'tie': False}
+assert [k for _, k in calendar_games(dict(_inf, abbr='MIN', results=[_res]), {})] == ['pre', 'pre', 'post']  # later from results
+assert [u['id'] for u, k in calendar_games(dict(_inf, abbr='MIN', results=[dict(_res, id='7')]), _fin) if k == 'post'] == ['7']  # no double
 # A final asks for a fresh team record now and again 10 minutes later, once each (to do 55)
 from pixel.games import info_refresh_due
 _gd, _done = {'id': '7', 'over': True, 'ended_at': 1000.0}, set()
@@ -833,7 +841,7 @@ _cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers'
     feeds={'info_wolves': SimpleNamespace(data=SAMPLE_INFO['wild'] | {'upcoming': [dict(_inf['upcoming'][0], date='2026-11-10T00:00Z')]}),
            'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
            [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
-assert _cal('in') is not None and _cal('post') is None
+assert _cal('in') is not None and _cal('post') is not None
 # Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
 _h8 = copy.deepcopy(HOOPS_SAMPLE)
 for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:

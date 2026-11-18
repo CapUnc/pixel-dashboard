@@ -879,15 +879,38 @@ def game_when(iso, now, with_day=True):
     return f'{day} {clock_short(t)}' if with_day else clock_short(t)
 
 
+def _same_game(u, game):
+    """Is this schedule row the game the feed is following? By id, else by start time."""
+    if u.get('id') and game.get('id'):
+        return u['id'] == game['id']
+    return bool(game.get('start')) and _when(u['date']) == _when(game['start'])
+
+
 def upcoming_now(info, game):
     """The team's upcoming games as (row, live), with the one its game feed is following marked live while it's on
     and dropped once it's over. The schedule only refreshes every 3 hours, so it can lag behind (to dos 20, 21)."""
-    def same(u):
-        if u.get('id') and game.get('id'):
-            return u['id'] == game['id']
-        return bool(game.get('start')) and _when(u['date']) == _when(game['start'])
-    return [(u, game.get('state') == 'in' and same(u)) for u in info['upcoming']
-            if not (game.get('state') == 'post' and same(u))]
+    return [(u, game.get('state') == 'in' and _same_game(u, game)) for u in info['upcoming']
+            if not (game.get('state') == 'post' and _same_game(u, game))]
+
+
+def calendar_games(info, game):
+    """Every game of a team for the 3-day calendar as (row, kind): 'pre', 'live' or 'post' (to do 75). A game stays
+    after it starts and after it ends: its result comes from the game feed at the final, then from the team's
+    results once the schedule has refreshed. A 'post' row has `us`, `them`, `won`, `tie` when the score is known."""
+    rows = []
+    for u in info['upcoming']:
+        if game.get('state') == 'post' and _same_game(u, game):
+            ours = next((t for t in (game.get('left'), game.get('right')) if t and t.get('abbr') == info.get('abbr')), None)
+            other = next((t for t in (game.get('left'), game.get('right')) if t and t is not ours), None)
+            if ours and other:
+                us, them = int(ours['score']), int(other['score'])
+                u = dict(u, us=us, them=them, won=us > them, tie=us == them)
+            rows.append((u, 'post'))
+        else:
+            rows.append((u, 'live' if game.get('state') == 'in' and _same_game(u, game) else 'pre'))
+    seen = {r['id'] for r, _ in rows if r.get('id')}
+    rows += [(r, 'post') for r in info.get('results', []) if r.get('id') not in seen]
+    return rows
 
 
 def _when(iso):
@@ -962,10 +985,10 @@ def event_calendar(ctx):
         info, game = ctx.feeds[f'info_{t.key}'].data, ctx.feeds[t.key].data or {}
         if not info or tier(ctx, t.key) == 'off' or not game.get('in_season', True):
             continue
-        for u, live in upcoming_now(info, game):  # a live game stays until it's over, whatever the hour
+        for u, kind in calendar_games(info, game):  # a game stays in its day while it's on and after it's over
             when = _when(u['date']).astimezone(ctx.now.tzinfo)
-            if when.date() in by_day and (live or when >= ctx.now - timedelta(hours=3)):
-                by_day[when.date()].append((when, t, info, u, live))
+            if when.date() in by_day and (kind != 'pre' or when >= ctx.now - timedelta(hours=3)):
+                by_day[when.date()].append((when, t, info, u, kind))
     if not any(by_day.values()):
         return None
     img = new()
@@ -979,13 +1002,21 @@ def event_calendar(ctx):
             continue
         size = 16 if len(games) == 1 else 12  # one game gets a bigger logo
         y = 7
-        for when, t, info, u, live in games[:2]:
+        for when, t, info, u, kind in games[:2]:
             team_mark(img, {'abbr': info['abbr'] or '', 'logo': info['logo']}, LEAGUE_FOLDER.get(t.key, 'team'), size,
                       cx - size // 2, y, team_color(info['color']))
             y += size + 1
-            hhmm = 'NOW' if live else \
-                clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
-            draw_text(img, (cx - text_width(hhmm) // 2, y), hhmm, YELLOW if live else WHITE)
+            if kind == 'post':  # the result in place of the time: W 112-108 when it fits the column, else W or L
+                mark = 'T' if u.get('tie') else 'W' if u.get('won') else 'L'
+                hhmm = f"{mark} {u['us']}-{u['them']}" if 'us' in u else 'FINAL'
+                if text_width(hhmm) > 20:
+                    hhmm = mark if 'us' in u else hhmm
+                color = (YELLOW if u.get('tie') else GREEN if u.get('won') else RED) if 'us' in u else GRAY
+            else:
+                hhmm = 'NOW' if kind == 'live' else \
+                    clock_short(when).replace('NOON', '12PM').replace('M', '') if (when.hour, when.minute) != (0, 0) else ''
+                color = YELLOW if kind == 'live' else WHITE
+            draw_text(img, (cx - text_width(hhmm) // 2, y), hhmm, color)
             opp = f"{'' if u['home'] else '@'}{u['opp']}"
             opp = _fit(opp, 20)
             draw_text(img, (cx - text_width(opp) // 2, y + 7), opp, GRAY)
