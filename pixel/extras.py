@@ -124,8 +124,9 @@ def save_upload(name, data):
 def remove_photo(name):
     if name not in photo_names():
         raise ValueError('no such photo')
+    if name in load_crops():
+        save_crop(name, None)  # before the unlink: save_crop refuses a photo that is gone
     (PHOTOS / name).unlink()
-    save_crop(name, None) if name in load_crops() else None
 
 
 def open_photo(name):

@@ -184,14 +184,6 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 
 Small separate fixes, minutes each. 80 goes first because 69 needs it. Model: Sonnet.
 
-#### 80. Removing a photo says "no such photo"
-- **Effort** 1/5 · **Risk** low · **Model** Sonnet
-- **Ask:** removing a photo from the console works, with no "no such photo" pop-up. (Matt added one from his phone, then tried to remove it on his computer.)
-- **Where:** `remove_photo` in `pixel/extras.py` deletes the file. Then, if the photo had a saved crop, it calls `save_crop(name, None)`. `save_crop` first checks that the photo exists, and it was just deleted, so it raises `ValueError('no such photo')`. It's called from the `photo_remove` action in `pixel/engine.py`.
-- **Done when:** add a photo, set a crop, remove it: no error, and both the photo and its crop are gone. An assert in `check.py` for removing a cropped photo.
-- **Depends on:** nothing.
-- **Notes:** the phone is probably not the cause (the crop is), but check a phone photo's file name anyway (a `.HEIC` turned into `.jpg`).
-
 #### 68. Centre the + next to Photos
 - **Effort** 1/5 · **Risk** low · **Model** Haiku
 - **Ask:** the + in the round "Add photos" button sits exactly in the middle of its circle.

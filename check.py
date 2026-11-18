@@ -959,6 +959,17 @@ with _tf.TemporaryDirectory() as _d:
             pass
         _X.remove_photo('a-2.png')
         assert _X.photo_names() == ['a.png']
+        _keep_crops = _X.CROPS  # removing a cropped photo (to do 80): no error, photo and crop both gone
+        _X.CROPS = Path(_d) / 'crops.json'
+        try:
+            _X.save_crop('a.png', {'x': .1, 'y': .1, 's': .5})
+            _X.remove_photo('a.png')
+            assert _X.photo_names() == [] and 'a.png' not in _X.load_crops()
+        finally:
+            _X.CROPS = _keep_crops
+        _buf = _io.BytesIO()
+        Image.new('RGB', (8, 8)).save(_buf, 'PNG')
+        _X.save_upload('a.png', _buf.getvalue())
         _buf = _io.BytesIO()
         Image.new('RGB', (8, 8)).save(_buf, 'HEIF')  # pillow-heif reads and writes HEIC
         assert _X.save_upload('c.heic', _buf.getvalue()) == 'c.heic' and _X.open_photo('c.heic').size == (8, 8)

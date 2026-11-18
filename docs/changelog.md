@@ -8,6 +8,7 @@ Entries up to 2026-11-14 came from the old `docs/spec-changes.md` table, one lin
 
 ## 2026-11-18
 
+- **80. Removing a photo no longer says "no such photo".** A photo with a saved crop could not be removed: the crop was cleared after the file was deleted, and that step refuses a photo that is gone. Now the crop goes first. `check.py` removes a cropped photo. **Why:** the phone was not the cause; the crop was.
 - **85. The to-do workflow.** (Its commit says to do 54. A chat on the Mac used 54 for the Viking slide at the same time, so this entry became 85.) Changes now go through the `todo` skill (`.claude/skills/todo/`). Requests land in an Inbox in `docs/todo.md`, triage turns them into numbered items with effort, risk and model ratings, and "do N" builds one, ending with docs, a changelog entry and one commit. `docs/spec-changes.md` became this file, newest first, with the old table's rows kept one line each. `docs/future-ideas.md` became Long-term ideas at the bottom of the to-do list. Item 19 is in the new item format, in a Parked group. **Why:** Matt fires off bugs and ideas while testing; capturing them first, in a form a fresh agent can build from, beats fixing them mid-flow. Numbers never change, so "do N" keeps working however the groups move.
 
 ## 2026-11-15
