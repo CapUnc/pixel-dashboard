@@ -110,7 +110,7 @@ Then report: each new number with one line and its ratings; any clashes; any ope
 - **Where:** the files, functions, settings and screens involved.
 - **Done when:** how to check it works: a test, a command, or what to look at.
 - **Depends on:** item numbers, or "nothing".
-- **Open questions:** what the user has to decide first (leave the line out if none).
+- **Open questions:** what the user has to decide first (leave the line out if none). While this line is there, Build asks before building the item. Delete it once the user answers, and write the answer into the item.
 - **Notes:** research findings worth keeping (optional).
 ```
 
@@ -156,6 +156,7 @@ When torn between two ratings, pick the higher one.
 1. **Read.** Read `CLAUDE.md` and `docs/todo.md`, and find the items.
    - A dependency still in the list isn't done: stop and say so.
    - An item marked In progress belongs to another chat: ask first.
+   - **An item with a decision waiting on the user is not built.** That means an `Open questions` line, a "Depends on" that names the user's pick or answer (for example "Matt's pick in question 83"), or a mock-up or sign-off the user hasn't given yet. Before building it, ask the user the question (with the options and a recommendation), wait for the answer, and record the decision: write the answer into the item, and add a changelog entry once it's built. When a build covers several items ("do <group>"), build the ones with no decision pending, ask about the rest, and say which were held. A decision the user already made in this chat counts as answered: record it and carry on. Never settle an open question with a default of your own.
 2. **Claim.** Mark each item In progress.
 3. **Plan.** Read the code and make a short plan.
    - Risk high, effort 4 or 5, or a project rule asking for sign-off: show the plan and wait for a yes.

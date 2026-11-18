@@ -162,6 +162,8 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
+- (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79 and clear question 78.
+
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
