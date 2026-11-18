@@ -975,7 +975,8 @@ assert all(('fantasy' if a['kind'] == 'fantasy_flip' else a['sport']) in
 # Live scores with three digits leave room for the stat label (to do 84)
 from pixel import games as _G
 from pixel.slides import GRAY as _GRAY, WHITE as _WHITE, text_width as _tw
-for _name, _sc in (('wolves', (106, 113)), ('wolves', (99, 99)), ('wild', (10, 11))):
+for _name, _sc in (('wolves', (106, 113)), ('wolves', (99, 99)), ('wolves', (101, 99)), ('wolves', (95, 104)),
+                    ('wolves', (120, 95)), ('wild', (10, 11))):  # one three-digit score alone must not touch the label (to do 86)
     _g = __import__('copy').deepcopy(_G.SAMPLE_GAMES[_name])
     _g['left']['score'], _g['right']['score'] = _sc
     _cx = SimpleNamespace(now=datetime(2026, 10, 26, 21, 0, tzinfo=TZ), settings={'seconds_per_slide': 30}, elapsed=0, cycle=0, slot=0, scrolls=[],

@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 86 · Last docs audit: none yet
+Next number: 87 · Last docs audit: none yet
 
 Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
@@ -19,7 +19,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Watch a live football game (to do 82):** during a timeout or review mid-drive, the down and field strip should stay up, dimmer. After a score the bottom half is still empty by design (question 83 option 2, if you want it).
 - **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
-- **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
+- **Watch a live game with three-digit scores (to dos 84 and 86):** the stat label (PTS, REB, AST) should stay clear between the scores, also when only one score has three digits. The mock-up is `exports/scores-84/sheet.png`. Nobody has seen it on the board yet.
 - **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
 - **Look at the Teams tab (to do 65):** two closed sections with counts; open one, then the other (the first should close), and reload to see it stay open. It was built without a mock-up, so say if the look should change.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
@@ -150,7 +150,6 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 Raw requests, not sorted yet. Run triage to turn them into items.
 
 - (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79 and clear question 78.
-- (2026-11-18) Bug in to do 84 (the live basketball slide's big scores): when only one score has three digits, it stays full size and touches or covers the stat label (PTS, REB, AST). Seen in the mock-up `exports/scores-84/sheet.png`: at 101-99 the 101 runs right up to PTS with no gap. Over 190 score pairs do it (95-104, 104-80, 120-95...). Expected: at least one empty column between each score and the label (Matt's gap rule). Cause: the size check in `live_game` (`pixel/slides.py`, the `for sc in (3, 2)` loop) compares the total space between the two scores with the label's width, but the label sits in the middle, so one wide score eats into it on its own side. Check each side's gap instead, and add 101-99 and 95-104 to the to do 84 test in `check.py`. Hockey and soccer's SHOTS label goes through the same check.
 
 ## Build list
 
