@@ -164,15 +164,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 
 Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 
-#### 79. Forecast slide: use the empty bottom
-- **Effort** 2/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the 3-day forecast fills its screen, instead of leaving the bottom quarter empty on dry days.
-- **Where:** `forecast` in `pixel/slides.py`; the weather data from `fetch_weather` and `_days` in `pixel/feeds.py`.
-- **Matt's pick (question 78, option 1, 2026-11-18):** always show the chance of rain or snow, as a small bar plus the number, so the bottom row is never empty, even at 0%.
-- **Mock-up pick (2026-11-18): option A** in `exports/slides-2026-11-18/79-forecast.png`: the chance as a number (blue from 30%, dim under), and under it a 16-pixel bar, a dark track filled in blue. The bottom is never empty. Show the exact number from the forecast (1% shows 1%), not rounded like the mock-up (Matt, 2026-11-18). The code is `forecast_sheet` in `exports/mockup-code/slides.py`.
-- **Done when:** it's built and Matt sees it on the board.
-- **Depends on:** nothing.
-
 #### 66. Countdowns: one look for every type
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
 - **Ask:** redo the countdown slide so any countdown Matt adds, of any type, looks good, leading up and on the day. Christmas is no longer part of it (see 91).

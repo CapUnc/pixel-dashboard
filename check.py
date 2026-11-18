@@ -500,6 +500,13 @@ assert not H.trash_night(datetime(2026, 11, 1, 12, 0, tzinfo=TZ), None)  # eveni
 assert H.countdown_text({'type': 'birthday', 'date': '2021-11-15'}, _date(2026, 10, 27)) == (19, 'TURNS 5')
 assert H.countdown_text({'type': 'anniversary', 'date': '2005-11-01'}, _date(2026, 10, 27))[1] == '21ST ANNIVERSARY'
 assert H.countdown_text({'type': 'anniversary', 'date': '2015-11-01'}, _date(2026, 10, 27))[1] == '11TH ANNIVERSARY'
+# Forecast (to do 79): the chance always shows, as the number and a bar, even at 0%
+_fd = [{'date': _date(2026, 11, 18) + timedelta(days=i), 'high': 60, 'low': 40, 'cond': 'cloudy', 'pop': p}
+       for i, p in enumerate((0, 47, 100))]
+from pixel import slides as SL
+_fc = SL.forecast(SimpleNamespace(now=datetime(2026, 11, 18, 8, tzinfo=TZ), feeds={'weather': SimpleNamespace(data={'days': _fd})}))
+assert _fc.getpixel((2, 55)) != (0, 0, 0) and _fc.getpixel((50, 55)) == SL.BLUE and _fc.getpixel((57, 55)) == SL.BLUE
+assert _fc.getpixel((2, 55)) != SL.BLUE  # 0%: the empty track only
 # Messages with emoji (to do 67): an emoji in the text becomes the picture; only one emoji is a valid picture;
 # lopsided emoji are centred by the middle of their colour; the picture and the words stay inside the screen
 from pixel import emoji as EM

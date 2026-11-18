@@ -454,7 +454,8 @@ def weather_now(ctx):
 # ---------- Forecast ----------
 
 def forecast(ctx):
-    """Next 3 days: day name, icon, big high, low, and rain/snow chance when it matters."""
+    """Next 3 days: day name, icon, big high, low, and the chance of rain or snow, always: the number (blue from 30%,
+    dim under) and a 16-pixel bar under it (to do 79), so the bottom is never empty."""
     w = ctx.feeds['weather'].data
     if not w:
         return None
@@ -477,9 +478,12 @@ def forecast(ctx):
         if day['low'] is not None:
             lo = str(day['low'])
             draw_text(img, (cx - text_width(lo) // 2, y + 13), lo, BLUE)
-        if day['pop'] >= 30:
-            pop = f"{day['pop']}%"
-            draw_text(img, (cx - text_width(pop) // 2, y + 21), pop, DIM)
+        pop = f"{day['pop']}%"  # the exact number, as the forecast gives it (Matt, 2026-11-18)
+        draw_text(img, (cx - text_width(pop) // 2, 48), pop, BLUE if day['pop'] >= 30 else DIM)
+        d = ImageDraw.Draw(img)
+        d.rectangle([cx - 8, 55, cx + 7, 56], fill=(40, 40, 52))
+        if day['pop']:
+            d.rectangle([cx - 8, 55, cx - 8 + max(1, round(16 * day['pop'] / 100)) - 1, 56], fill=BLUE)
     return img
 
 
