@@ -176,7 +176,7 @@ Each family goes storyboard (beats and timing) → contact sheet → review page
 - On the Pixoo: no loading screen, a start within about 0.4 s and no replay. That's checked on film once per family.
 - Team colours are right in every pairing on the colour sheets.
 - You've signed off on each family on the review page and on the Pixoo.
-- The old code is removed (`seg`/`beat` timelines, uploads for alerts, `DEVICE_SPEED`, `TEXT_HOLD`), and `docs/spec-changes.md` has a row per phase.
+- The old code is removed (`seg`/`beat` timelines, uploads for alerts, `DEVICE_SPEED`, `TEXT_HOLD`), and the changelog (then `docs/spec-changes.md`, now `docs/changelog.md`) has an entry per phase.
 
 ## 7. Order of work
 

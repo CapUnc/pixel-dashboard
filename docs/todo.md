@@ -1,10 +1,14 @@
 # To do
 
-Only what's still open. Finished work is in `docs/spec-changes.md` and the git history. Every new feature request is researched first and added here as a plan, then built when Matt says "do N".
+Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
+
+Next number: 55 · Last docs audit: none yet
 
 Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
-## Waiting on Matt
+## Waiting on you
+
+Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
@@ -23,14 +27,39 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 - **Review Penalty on the review page (to dos 35 and 53):** the new penalty box, and the doorway no longer covers him as he steps in.
 - **Review the last two hockey replays on the review page (to do 48):** Hockey goal and Empty-net goal. The other six are approved. Nobody has seen any of them on the board yet.
 
-## Next
+## Questions answered
 
-Build in this order, top to bottom. The numbers stay as they are, so "do N" still works.
+Read these, then say "done with N".
 
-### Later
+## Inbox
 
-19. **More clock faces, later** (Matt, 2026-11-03: the disc golf and flip clocks first, built; these wait).
+Raw requests, not sorted yet. Run triage to turn them into items.
+
+## Build list
+
+Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
+
+### Parked
+
+Planned, but Matt said to wait (2026-11-03: the disc golf and flip clocks first, now built). Model: Opus.
+
+#### 19. More clock faces
+- **Effort** 4/5 · **Risk** low · **Model** Opus
+- **Ask:** three more clock faces for the rotation, each from a mock-up Matt already picked:
     - **Golf A, the fairway:** the round 2 mock-up in `exports/clock-mockups-2.png`.
     - **The Shire, picked (2026-11-04): A3 golden hour** in `exports/shire-a3.png`. Bag End's round green door on the left third line, centred on its hill, round lit windows the same distance either side (the left one cut off by the edge), a sandy trail from the step winding off into the hills to the horizon, the chimney smoking, rolling green hills behind in a warm sunset tint, a flower bed in eight colours along the front. The drawing is `bag_end_big('gold')` in `exports/mockup-code/shire3.py` (with its helpers in `clocks.py` there); port it to the 60×60 slide (shift everything 2 px up and left). A possible intro: the smoke drifting up, played once.
     - **One more plain face:** Cool 1 neon, Cool 2 sunset or Cool 3 ice, from `exports/clock-mockups.png`.
-    - **Each:** a slide in `SLIDES` beside `disc_clock` and `flip_clock`, spaced like them (`SPREAD`). An intro if it moves (`ctx.intro`).
+- **Where:** `pixel/slides.py`: a function per face, registered in `SLIDES` beside `'clock_disc'` and `'clock_flip'`. An intro if it moves (`ctx.intro`, via `_intro`).
+- **Notes:** name each slide `clock_<name>`. `SPREAD` in `pixel/engine.py` is a name pattern, so that alone spaces it out like the other clocks.
+- **Done when:** each face shows in the rotation, spaced like the other clocks, and Matt has signed off its contact sheet (art needs his sign-off first, see `CLAUDE.md`).
+- **Depends on:** nothing.
+
+## Long-term ideas
+
+Not planned. Kept so they aren't forgotten. Moved here from the old `docs/future-ideas.md`; these were left out to get a working display first.
+
+- **Career milestones** (all sports): e.g. a player's 10,000th career point. ESPN's live game feed has no career totals, so this needs a second data source. Scrapped for now (Oct 27, 2026).
+- **Team-stat top-5 flags**: the team page flags players in their league's top 5; flagging the team itself (top 5 in points per game, etc.) needs standings-wide stats for every team.
+- **MLS top-5 flags**: ESPN has no MLS leader list.
+- **Boost**: the spec's 2-hour extra screen time for one team or league.
+- **AI-drawn message pictures**: messages take none, an icon, or an approved asset for now.

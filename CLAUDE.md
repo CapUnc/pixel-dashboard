@@ -6,16 +6,24 @@ This file is the map. Read it before changing anything, so you don't have to red
 
 ## Sources of truth
 
-- **The spec:** `/Users/Sather/Downloads/Pixel Display Spec for Claude Code.md`. `docs/spec-changes.md` overrides it, one dated row per decision. Add a row whenever behaviour changes.
-- **What's open:** `docs/todo.md` holds only open work: "Waiting on Matt", then numbered groups under "Next". Finished work is removed from it; the record is `docs/spec-changes.md` plus git.
+- **The spec:** `/Users/Sather/Downloads/Pixel Display Spec for Claude Code.md`. `docs/changelog.md` overrides it: every finished change and decision, newest first, newer entries winning. Add an entry whenever behaviour changes.
+- **What's open:** `docs/todo.md` holds only open work: Waiting on you, Questions answered, the Inbox, the build list in named groups, and Long-term ideas at the bottom. Finished work is removed from it; the record is `docs/changelog.md` plus git.
 - **Device measurements:** `docs/device-notes.md` (what the real Pixoo does, measured and filmed). `docs/alert-design-plan.md` covers the alert design that came out of them.
 - **Animation timeline:** `archive/README.md` lists every replaced alert animation, newest first, each with before and after GIFs. Nothing there is loaded. When you replace an alert's animation, add an entry: run `tools/archive.py <date>-<what> before "Sample name"` ahead of the change and again with `after` once it is built, then add the folder's README and a row in the timeline.
-- Other docs: `docs/nas-setup.md` (the pending Docker/NAS move), `docs/first-checks.md`, `docs/review-fixes-plan.md` (history), `docs/future-ideas.md`.
+- Other docs: `docs/nas-setup.md` (the pending Docker/NAS move), `docs/first-checks.md`, `docs/review-fixes-plan.md` (history).
+
+## How changes are made here
+
+This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the rules; the short version:
+
+- **Nothing is changed on the spot.** New requests, bugs, ideas and questions go in the Inbox in `docs/todo.md`. Triage turns them into numbered items.
+  - Exception: Matt says "now".
+  - Exception: it's a bug in work this session is still building.
+- **"do N" or "do <group>" builds from `docs/todo.md`:** plan, build, check, update the docs, add a changelog entry, remove the item, then one commit that names the number.
+- **`docs/todo.md` holds only open work.** `docs/changelog.md` records what was finished and why. Item numbers never change and are never reused.
 
 ## How Matt works (follow these)
 
-- **Feature requests go to the to-do list first.** Research the request (read the code, check the live data or API) and write it into `docs/todo.md` as a concrete plan in a sensible spot. Commit it and say where it went. Build it only when he says "do N". Bugs he reports during work in progress, and direct "do X now" requests, are done straight away.
-- **When he asks for the to-do list,** show only the open items.
 - **Animation and art work needs a concrete plan and his sign-off first:** what each beat shows, the frame count, and contact sheets before anything goes on the board. New or changed alerts go on the review page (below) before they count as done.
 - **Commits:** small, with plain-English messages that name the to-do number ("... (to do 17)"), and the `Co-Authored-By` line the session asks for.
 - **Writing style for docs and messages:** plain words, short sentences, no jargon. Matt reads these.
