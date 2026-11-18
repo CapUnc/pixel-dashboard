@@ -37,6 +37,8 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - **Log:** `data/logs/pixel.log`. There are always "Connection pool is full" warnings at start-up; they're harmless.
 - **Console:** http://localhost:8064 (`console/index.html` plus `pixel/web.py`).
   - Shows the live view, settings and messages, and can play any alert sample or show any slide.
+  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles), each a `data-tab` reached by its `#hash`.
+  - On Matt's phone: http://192.168.0.64:8064, or http://Matts-Mac-mini.local:8064 if the address changes.
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.
 - **Self-check:** `uv run python check.py` prints `ok`. Run it before every commit. Add an assert for any new logic (it's one long file of asserts, grouped by feature).
@@ -80,7 +82,8 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - `fn(ctx)` returns a 60×60 image (`new()`), or `None` when its data isn't there; a `None` slide is skipped.
 - `place()` puts the image 2 px in from the edge, so the 2 px border stays dark. Never draw on it.
 - Register the slide in `SLIDES` as `'name': (fn, ('feed names',))`.
-- Game slides are generated per team at the bottom of the file, and the `LIVE` set marks the ones that take live-game turns.
+- Game slides are generated per team at the bottom of the file, and the `LIVE` set marks the ones that take live-game turns. The 3-day `calendar` slide (`event_calendar`) shows followed teams' games as columns.
+- **A feature with its own switch** (This week, photos, stocks, news, Spotify, MN history, Christmas): the slide checks `_on(ctx, '<setting>')`; add the setting to `DEFAULTS` and to `Engine.FEATURE_SLIDES` (`engine.py`), so switching it on shows the slide at once, and a row in Settings, Features with `data-setting`.
 
 **What `ctx` has:**
 - `now` (Chicago time), `feeds`, `settings`;
@@ -201,5 +204,6 @@ Matt approves every alert at https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY (
 ## Data and deploy
 
 - **`data/`** (git-ignored): `settings.json` (console settings, `follows`: teams added from the console, appended to `games.TEAMS` at start-up, and `my_stocks`: tickers added from the console, up to 4, fetched after the S&P 500 and VTI), `household.json` (Matt's messages, countdowns, groceries, trash delays, calendar links), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
-- **`exports/`** (git-ignored): GIFs, mock-ups and sheets for Matt to look at.
+- **`exports/`** (git-ignored): GIFs, mock-ups and sheets for Matt to look at. The scripts that drew mock-ups are in `exports/mockup-code/` (the Shire and clock ones are still needed for parked item 19). Move a batch's mock-ups to the Trash once it's built.
+- **`tools/shootout_replay.py`** writes two real shootouts into `data/recordings` as test replays (no live shootout has been recorded yet).
 - **The NAS move is pending:** `Dockerfile` and `compose.yaml` are ready (host networking, so the Pixoo can fetch GIFs); `docs/nas-setup.md` has the steps. Until then the Mac runs it.

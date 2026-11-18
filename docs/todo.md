@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 92 · Last docs audit: none yet
+Next number: 92 · Last docs audit: 2026-11-18, through item 91
 
 ## Waiting on you
 
@@ -116,6 +116,8 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 Raw requests, not sorted yet. Run triage to turn them into items.
 
 - (2026-11-18) New feature: a timer, set from the console. Only one at a time, no label, no memory: the console's timer form resets once it finishes. Under 3 hours, set in whole minutes (no seconds). Setting it up should be clean and quick, with two choices: end at a clock time, or run for an amount of time from now; and either stay on the screen until it's done, or just take turns in the rotation. Whichever is picked, the last 30 seconds always show, interrupting whatever is on the board, then a "timer done" animation plays for 1 minute, then the board goes back to normal. While it shows, it animates the time left with a picture that looks good to adults but that a toddler can also read to see how much time is left; maybe a different colour for the last 5 minutes. Matt wants mock-ups before it's built (not needed yet).
+- (2026-11-18) Fantasy basketball TONIGHT slide, before tip-off (the list of players with a game tonight and their projections): sort the players from highest projection to lowest. Today they aren't in that order.
+- (2026-11-18) Replace the hard-coded trash night with repeating reminders Matt adds himself. Remove the console's "Trash pickup delayed this week" switch (`#trashDelay`, `trash_delayed` in `data/household.json`): "It's used too rarely to actually need a feature for it." Add a console section for reminders that repeat: Matt types the words (e.g. "Garbage pickup tomorrow"), optionally picks an emoji like the countdowns do (no emoji: just the words), picks the day it shows (e.g. Sunday), and how it repeats, then can edit or remove it later. Repeats should match Apple Calendar/Reminders (his screenshots): Repeat Weekly or Monthly, "Every N months", monthly either "Each" (pick dates 1 to 31 on a grid) or "On the [first / second / third / fourth / fifth / next to last / last] [weekday]", and End Repeat (Never, or a date). The garbage example: "Garbage pickup tomorrow", an emoji, on Sunday, repeat weekly, never ends. These reminders replace the trash slide (`trash` in `pixel/slides.py`, `household.trash_night`) and should still show in the This week slide, as trash does today.
 
 ## Build list
 
