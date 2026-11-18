@@ -202,27 +202,18 @@ Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.
 
 #### 19. Clock faces: new faces and redos of the disc golf and book clocks
 - **Effort** 5/5 · **Risk** low · **Model** Opus
-- **Ask:** one task for all the clock face art work (Matt merged 19, 60 and 61 on 2026-11-18, and parked them). Do each part from a contact sheet Matt signs off first:
+- **Ask:** one task for all the clock face art work (Matt merged 19, 60, 61 and 76 on 2026-11-18, and parked them). Do each part from a contact sheet Matt signs off first:
     1. **Disc golf clock (was 60):** redraw the basket so it looks like a real disc golf basket, give the backdrop more character (ideas: a tree line, a fairway, a tee sign, clouds), and make two looks, day and dusk (darker, orange-pink horizon, the first stars), with dusk used after sunset. Where: `disc_scene` and `disc_clock` in `pixel/slides.py`; sunset from `sun_times` in `pixel/feeds.py`; the frames are cached by `disc_frames(hm, ampm)`, so the cache key needs the look too. Keep a before-and-after sheet.
     2. **Book clock (was 61):** another pass: remove the candle, make the book look more realistic (page thickness on both sides, a curved spine, a shadow under the book, stepped page edges, a ribbon bookmark), and improve the whole picture. Where: `book_scene`, `book_page`, `book_frames` and `book_clock` in `pixel/slides.py`. CH. and the hour are on the left page, PG. and the minutes on the right; the page turns when the slide comes up and each minute. The docstring ("by candlelight") changes too.
     3. **Golf A, the fairway:** the round 2 mock-up in `exports/clock-mockups-2.png`.
     4. **The Shire, picked (2026-11-04): A3 golden hour** in `exports/shire-a3.png`. Bag End's round green door on the left third line, centred on its hill, round lit windows the same distance either side (the left one cut off by the edge), a sandy trail from the step winding off into the hills to the horizon, the chimney smoking, rolling green hills behind in a warm sunset tint, a flower bed in eight colours along the front. The drawing is `bag_end_big('gold')` in `exports/mockup-code/shire3.py` (with its helpers in `clocks.py` there); port it to the 60×60 slide (shift everything 2 px up and left). A possible intro: the smoke drifting up, played once.
-    5. **One more plain face:** Cool 1 neon, Cool 2 sunset or Cool 3 ice, from `exports/clock-mockups.png`.
-- **Where:** `pixel/slides.py`: a function per new face, registered in `SLIDES` beside `'clock_disc'` and `'clock_flip'`, with an intro if it moves (`ctx.intro`, via `_intro`). Name each new slide `clock_<name>`; `SPREAD` in `pixel/engine.py` is a name pattern, so that alone spaces it out like the other clocks.
+    5. **Minneapolis skyline clock (was 76):** a new face inspired by a pixel painting Matt saw on Reddit: a night city seen from a hill, a deep blue sky fading to lavender, a teal band on the horizon, the city as thousands of tiny lit dots with streets as lines of dots, dark green dotted trees along the bottom, and one small light-blue jet. His version: the Minneapolis skyline, a day look and a night look chosen by sunrise and sunset (`sun_times` in `pixel/feeds.py`), and a plane flying across, maybe behind the digits (question 77 covers what's possible). Name it `clock_skyline`. **Waits for Matt's skyline reference image and his go-ahead; he said no mock-ups before then.**
+    6. **One more plain face:** Cool 1 neon, Cool 2 sunset or Cool 3 ice, from `exports/clock-mockups.png`.
+- **Where:** `pixel/slides.py`: a function per new face, registered in `SLIDES` beside `'clock_disc'` and `'clock_flip'`, with an intro if it moves (`ctx.intro`, via `_intro`; the skyline plane uses it too). Name each new slide `clock_<name>`; `SPREAD` in `pixel/engine.py` is a name pattern, so that alone spaces it out like the other clocks.
 - **Done when:** each part has Matt's sign-off on its contact sheet (see `CLAUDE.md`), is built, and he has seen it on the board (disc golf by day and after sunset).
-- **Depends on:** nothing.
+- **Depends on:** part 5 needs Matt's skyline reference image.
 - **Notes:** big for one session; it can be built a part at a time ("do 19 part 2"), keeping this one item.
 
-#### 76. Minneapolis skyline clock face
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:** a new clock face inspired by a pixel painting Matt saw on Reddit. The painting: a night city seen from a hill, a deep blue sky fading to lavender, a teal band on the horizon, the city as thousands of tiny lit dots with the streets as lines of dots, dark green dotted trees along the bottom, and one small light-blue jet. His version:
-  - the Minneapolis skyline;
-  - a day look and a night look, chosen by sunrise and sunset;
-  - a plane flying across, maybe in front of the digits.
-- **Where:** a new slide named `clock_skyline` in `pixel/slides.py` (named `clock_...` so `SPREAD` spaces it like the other clocks); `sun_times` in `pixel/feeds.py`; `_intro` for the plane.
-- **Done when:** Matt OKs mock-ups; it's built and seen on the board.
-- **Depends on:** Matt's skyline reference image and his go-ahead. **He said to wait for him before any mock-ups.**
-- **Notes:** question 77 covers what's possible: sizes, the plane behind the digits, and how it can move.
 
 ## Long-term ideas
 
