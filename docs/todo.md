@@ -12,7 +12,6 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 
 - **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
-- **The NAS move:** build the Docker image once, either with Docker Desktop on the Mac or on the NAS. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys).
 - **Review group 1 on the review page:** Turnover (new card), Interception (the old Turnover, renamed), 2-point try fails, Fantasy odds flip, and every field goal and extra point (the new end zone). The failed 2-point card shows the trying team's score in yellow, like a scorer; say if that should change.
 - **Review on the review page:** Red card (the walk-off, 33), Second yellow (32), and the four shootout kicks (34). A shootout replay can be played from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN` and `nhl · 2025-11-01-DAL-at-FLA`.
 - **Try the new console pieces (to dos 41 to 45):**
@@ -61,20 +60,6 @@ Read these, then say "done with N".
 4. **His game clock (Q3 4:12) taking turns with his points.** Busy; not recommended.
 - **Data:** each row already knows his game's state (not started, on, final) from ESPN, so any option is easy.
 - **Mock-ups:** cheap and worth it. One sheet with 1, 2, and 1 and 2 together. Say which you want and it becomes an item (it fits with item 62).
-
-#### 59. How the off-season logic works, and the MNUFC page
-**How it works now.** A team's page (dashboard or digest) shows only when all three are true:
-1. Its tier isn't Off.
-2. Its league is in season: from 7 days before the league's first game to 7 days after its last, playoffs included (`in_season` in `pixel/games.py`, from ESPN's league calendar).
-3. The team itself is active: its last game was in the past 10 days, or its next game is in the next 10 days (`team_active` in `pixel/games.py`). This is the 2026-10-27 "Off-season" decision in the changelog.
-
-The same rules decide whether the team's games show on the 3-day calendar.
-
-**Why MNUFC still shows.** The MLS playoffs keep rule 2 true, so only rule 3 can hide them, and it waits 10 days after their last game. I can't reach ESPN from this machine, so I can't confirm it. The likely cause is that their last game was less than 10 days ago. A second thing to check on the Mac: when a team has no games left, the code falls back to ESPN's "next event" for the team, which might point at a wrong game.
-
-**Does it make sense?** Mostly. The 10 days after a game keep a team from vanishing during a bye week or an international break. But once a season is over there is no next game at all, and then waiting 10 days is too long.
-
-**Suggested change:** when a team has no next game scheduled, treat its season as over and hide it 2 days after its last game. Its final summary has had its 4 hours by then. Keep the 10 days when a next game exists. This changes the 2026-10-27 decision, so it's your call. Say yes and it becomes an item (effort 2, risk low).
 
 #### 70. The Vikings and Packers animation
 (Rewritten 2026-11-18: the first answer missed this slide, which was built on the Mac while this list was being triaged.)
@@ -309,3 +294,4 @@ Not planned. Kept so they aren't forgotten. Moved here from the old `docs/future
 - **Boost**: the spec's 2-hour extra screen time for one team or league.
 - **AI-drawn message pictures**: messages take none, an icon, or an approved asset for now.
 - **Make the app usable by anyone** (Matt, 2026-11-18, a future idea, possibly a big change): build it as if anyone could use it, with nothing personal to Matt hard-coded. It must behave exactly as it does now for him, but he could hand someone the code and they would set it up for themselves from the console settings: for example the Spotify sign-in, the weather location (a zip code), teams, fantasy leagues, calendars, the Pixoo's address and the like. The one exception is Claude access, since he is still developing it with Claude. **Must not make him set anything up again:** his current settings are migrated automatically, so nothing changes for him. First step when it is planned: list everything personal that is hard-coded or only in `.env` (for example the weather point, `games.TEAMS`, the Sleeper leagues, the Pixoo's IP, the Mac's name in the console address) and decide which belong in settings. Needs a plan and his sign-off before it is built; effort and risk are both high.
+- **The NAS move** (Matt, 2026-11-18, moved here from Waiting on you): build the Docker image once, either with Docker Desktop on the Mac or on the NAS, so the display can run there. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys). The photos folder is mounted writable, so uploads work there too. Until then the Mac runs it.
