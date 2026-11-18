@@ -438,9 +438,13 @@ function renderMix(s) {
   $('#mixNext').innerHTML = m.next.map(n => `<span style="font-size:12px;padding:4px 8px;border-radius:999px;border:1px solid ${n.game ? color(n.game) : 'var(--ctl)'};color:${n.game ? color(n.game) : 'var(--muted)'}">${esc(nameOf(n.name))}</span>`).join('');
 }
 
+let foldOpened = false;
 document.querySelectorAll('details.fold').forEach(d => {  // a section stays open or closed the way you left it
-  try { d.open = localStorage.getItem('fold:' + d.id) === '1'; } catch (e) {}
-  d.ontoggle = () => { try { localStorage.setItem('fold:' + d.id, d.open ? '1' : '0'); } catch (e) {} };
+  try { d.open = !foldOpened && localStorage.getItem('fold:' + d.id) === '1'; foldOpened = foldOpened || d.open; } catch (e) {}
+  d.ontoggle = () => {  // one open at a time: opening this closes the other
+    if (d.open) document.querySelectorAll('details.fold').forEach(o => { if (o !== d) o.open = false; });
+    document.querySelectorAll('details.fold').forEach(o => { try { localStorage.setItem('fold:' + o.id, o.open ? '1' : '0'); } catch (e) {} });
+  };
 });
 const CLOCK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const SHIELD = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>';

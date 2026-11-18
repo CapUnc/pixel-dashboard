@@ -33,7 +33,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
 - **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
-- **Look at the Teams tab (to do 65):** two closed sections with counts; open one, and reload to see it stay open. It was built without a mock-up, so say if the look should change.
+- **Look at the Teams tab (to do 65):** two closed sections with counts; open one, then the other (the first should close), and reload to see it stay open. It was built without a mock-up, so say if the look should change.
 - **Try Settings, Photos, Manage on your phone (to do 69):** the grid, tapping a photo, saving a crop, and removing one. The first visit after a restart can be slow while the small pictures are made.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 - **Open Settings, News, Headlines on the board (to do 63):** the list should match what the board is showing, and each headline should open its article.
