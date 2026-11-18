@@ -196,45 +196,22 @@ Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
   - Some emoji turn to mush at 20 pixels. Test the common ones (heart, cake, pizza, party, sun), and keep the hand-drawn icons as a fallback.
   - Related: "AI-drawn message pictures" in Long-term ideas.
 
-### Clock faces (mock-ups first)
-
-Art work: contact sheets and Matt's sign-off before anything goes on the board. Model: Opus.
-
-#### 60. Disc golf clock: a real basket, more character, day and dusk
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:**
-  - Redraw the basket so it looks more like a real disc golf basket.
-  - Give the backdrop more character.
-  - Make two looks, day and dusk (darker), with dusk used after sunset.
-- **Where:** `disc_scene` and `disc_clock` in `pixel/slides.py`, all drawn in code (a gradient sky, flat green ground, the pole, band, chains and tray). Sunrise and sunset come from `sun_times` in `pixel/feeds.py`. The frames are cached by `disc_frames(hm, ampm)`; the cache key needs the look as well.
-- **Done when:** Matt OKs contact sheets of the new basket and both looks. It's built, and he sees it on the board by day and after sunset.
-- **Depends on:** nothing.
-- **Notes:**
-  - Backdrop ideas: a tree line, a fairway, a tee sign, clouds. Dusk: an orange-pink horizon and the first stars.
-  - Keep a before-and-after sheet for Matt. The archive rule in `CLAUDE.md` is for alerts, but a comparison helps.
-
-#### 61. Book clock: no candle, a more realistic book
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:** another pass at the book clock. Remove the candle, make the book look more realistic, and improve the whole picture.
-- **Where:** `book_scene`, `book_page`, `book_frames` and `book_clock` in `pixel/slides.py`. CH. and the hour are on the left page, PG. and the minutes on the right. The page turns when the slide comes up and each minute.
-- **Done when:** Matt OKs contact sheets; it's built and seen on the board.
-- **Depends on:** nothing.
-- **Notes:** ideas for realism: page thickness on both sides, a curved spine, a shadow under the book, stepped page edges, a ribbon bookmark. The docstring ("by candlelight") changes too.
-
 ### Parked
 
-Planned, but Matt said to wait (2026-11-03: the disc golf and flip clocks first, now built). Model: Opus.
+Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.
 
-#### 19. More clock faces
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:** three more clock faces for the rotation, each from a mock-up Matt already picked:
-    - **Golf A, the fairway:** the round 2 mock-up in `exports/clock-mockups-2.png`.
-    - **The Shire, picked (2026-11-04): A3 golden hour** in `exports/shire-a3.png`. Bag End's round green door on the left third line, centred on its hill, round lit windows the same distance either side (the left one cut off by the edge), a sandy trail from the step winding off into the hills to the horizon, the chimney smoking, rolling green hills behind in a warm sunset tint, a flower bed in eight colours along the front. The drawing is `bag_end_big('gold')` in `exports/mockup-code/shire3.py` (with its helpers in `clocks.py` there); port it to the 60×60 slide (shift everything 2 px up and left). A possible intro: the smoke drifting up, played once.
-    - **One more plain face:** Cool 1 neon, Cool 2 sunset or Cool 3 ice, from `exports/clock-mockups.png`.
-- **Where:** `pixel/slides.py`: a function per face, registered in `SLIDES` beside `'clock_disc'` and `'clock_flip'`. An intro if it moves (`ctx.intro`, via `_intro`).
-- **Notes:** name each slide `clock_<name>`. `SPREAD` in `pixel/engine.py` is a name pattern, so that alone spaces it out like the other clocks.
-- **Done when:** each face shows in the rotation, spaced like the other clocks, and Matt has signed off its contact sheet (art needs his sign-off first, see `CLAUDE.md`).
+#### 19. Clock faces: new faces and redos of the disc golf and book clocks
+- **Effort** 5/5 · **Risk** low · **Model** Opus
+- **Ask:** one task for all the clock face art work (Matt merged 19, 60 and 61 on 2026-11-18, and parked them). Do each part from a contact sheet Matt signs off first:
+    1. **Disc golf clock (was 60):** redraw the basket so it looks like a real disc golf basket, give the backdrop more character (ideas: a tree line, a fairway, a tee sign, clouds), and make two looks, day and dusk (darker, orange-pink horizon, the first stars), with dusk used after sunset. Where: `disc_scene` and `disc_clock` in `pixel/slides.py`; sunset from `sun_times` in `pixel/feeds.py`; the frames are cached by `disc_frames(hm, ampm)`, so the cache key needs the look too. Keep a before-and-after sheet.
+    2. **Book clock (was 61):** another pass: remove the candle, make the book look more realistic (page thickness on both sides, a curved spine, a shadow under the book, stepped page edges, a ribbon bookmark), and improve the whole picture. Where: `book_scene`, `book_page`, `book_frames` and `book_clock` in `pixel/slides.py`. CH. and the hour are on the left page, PG. and the minutes on the right; the page turns when the slide comes up and each minute. The docstring ("by candlelight") changes too.
+    3. **Golf A, the fairway:** the round 2 mock-up in `exports/clock-mockups-2.png`.
+    4. **The Shire, picked (2026-11-04): A3 golden hour** in `exports/shire-a3.png`. Bag End's round green door on the left third line, centred on its hill, round lit windows the same distance either side (the left one cut off by the edge), a sandy trail from the step winding off into the hills to the horizon, the chimney smoking, rolling green hills behind in a warm sunset tint, a flower bed in eight colours along the front. The drawing is `bag_end_big('gold')` in `exports/mockup-code/shire3.py` (with its helpers in `clocks.py` there); port it to the 60×60 slide (shift everything 2 px up and left). A possible intro: the smoke drifting up, played once.
+    5. **One more plain face:** Cool 1 neon, Cool 2 sunset or Cool 3 ice, from `exports/clock-mockups.png`.
+- **Where:** `pixel/slides.py`: a function per new face, registered in `SLIDES` beside `'clock_disc'` and `'clock_flip'`, with an intro if it moves (`ctx.intro`, via `_intro`). Name each new slide `clock_<name>`; `SPREAD` in `pixel/engine.py` is a name pattern, so that alone spaces it out like the other clocks.
+- **Done when:** each part has Matt's sign-off on its contact sheet (see `CLAUDE.md`), is built, and he has seen it on the board (disc golf by day and after sunset).
 - **Depends on:** nothing.
+- **Notes:** big for one session; it can be built a part at a time ("do 19 part 2"), keeping this one item.
 
 #### 76. Minneapolis skyline clock face
 - **Effort** 4/5 · **Risk** low · **Model** Opus

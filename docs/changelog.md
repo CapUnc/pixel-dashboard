@@ -8,6 +8,7 @@ Entries up to 2026-11-14 came from the old `docs/spec-changes.md` table, one lin
 
 ## 2026-11-18
 
+- **19, 60 and 61: merged into one clock-face item, and parked.** The disc golf redo (60) and the book clock redo (61) now sit inside item 19 (More clock faces), under Parked. 76 (Minneapolis skyline) stays its own item. **Why:** Matt's call: one task for the clock art, not three; nothing to build on it for now.
 - **87. Live basketball leader names: checked, no fix needed.** Matt saw "T.SHANNON JR." touching his "4". Rendered from the same sample, that row has 7 empty columns between name and number, and a name too long to fit leaves at least 3, standing still or scrolling. `check.py` now holds every leader row to at least 2 empty columns, both ways. **Why:** the contact sheet is small and the gap is easy to misread; if it still looks tight on the board, say so and the margin can go up.
 - **88. Stocks: a Manage page.** Settings, Features: the Stocks row has a Manage link that opens a Stocks page. It lists what is on the board with its price and change (the S&P 500, VTI and yours), and holds the add and remove controls for your own tickers (up to 4). The old "My stocks" drop-down is gone. The console's state now carries the stock prices (`stocks` in `Engine.state`).
 - **89. News: a View Articles page.** The News row has a View Articles link that opens an Articles page with the headlines on the board, each a link to its article. The old "Headlines on the board" drop-down is gone.
