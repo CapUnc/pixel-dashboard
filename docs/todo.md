@@ -10,6 +10,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
+- **Check the Messages tab after the clean-up (to do 98, 99):** after a restart, it should have no Grocery list card, and Calendars should show only your subscribed calendars and + Subscribe. With This week on, a subscribed calendar's events should still show.
 - **Check the TONIGHT list and the slider (to do 93, 100):** on a game night before tip-off, TONIGHT should run from the highest projection down, with anyone OUT last. On the Teams tab, the Big beat or miss slider should show under your basketball league and still save; Settings shouldn't have it.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 
