@@ -164,20 +164,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 
 Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 
-#### 56. Redesign the This week slide
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:** redesign the This week slide so it works with what's really on Matt's calendar: today the long event titles don't fit. Make several mock-ups to choose from, then build the one he picks.
-- **Where:** `agenda` in `pixel/slides.py`. It shows one row per event (icon, day, time, the title cut to fit with `_fit`) through `list_slide`. Events come from the `calendar` and `subscribed` feeds (`pixel/household.py`), plus trash day and countdowns. The slide has its own switch (Settings, This week; off for now).
-- **Done when:** Matt picks a mock-up made from his real events (on the Mac: the console, or `data/household.json`), it's built, and he checks it on the board.
-- **Matt's pick (2026-11-18): option B** in `exports/slides-2026-11-18/56-this-week.png` (`w_b` in `exports/mockup-code/slides.py`):
-  - A strip of the next **5** days across the top (not 7), each a letter with a dot for each event; today in teal.
-  - One day is lit at a time, with its events listed under the strip: the time in yellow (nothing for all-day ones), the title on up to two lines.
-  - **Days with nothing on are skipped.** The lit day steps through the days that have something, splitting the slide's 30 s between them.
-  - A day with more events than fit (the mock-up's Sunday had 4) needs a plan at build time: scroll, or split it over two turns.
-- **Titles (question 57, Matt 2026-11-18): simple rules first, no AI.** Drop emoji, anything in brackets, and the place after a dash (`short` in the mock-up script); then filler words and short forms as in question 57. AI only if the rules aren't enough, asked again then.
-- **Depends on:** nothing.
-- **Notes:** the Local Events subscription alone gives about 12 events a week, most of the list.
-
 ### Parked
 
 Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.

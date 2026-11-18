@@ -533,6 +533,17 @@ assert SL.holiday(_xc((2026, 12, 25))) is None and SL.holiday(_xc((2026, 12, 25)
 assert CD.xmas_stage(25) == (0, 0, False, 0) and CD.xmas_stage(1) == (4, 30, True, len(CD.GIFTS))
 _xp = SimpleNamespace(**{**vars(_xc((2026, 7, 1))), 'preview_days': 12})  # the console's preview, any time of year
 assert SL.christmas(_xp) is not None
+# This week (to do 56): titles shortened by rules; 5 days; days with nothing skipped; a full day takes two turns
+assert SL.short_title('Photos with Santa – Eden Prairie Center 🍼🎒') == 'PHOTOS WITH SANTA'
+assert SL.short_title('Cirque Musica (3 PM) 🎮') == 'CIRQUE MUSICA' and SL.short_title('Doctor appointment') == 'DR APPT'
+_ev = lambda d, h, t: {'start': datetime(2026, 11, d, h or 0, tzinfo=TZ).isoformat(), 'all_day': h is None, 'title': t}
+_wk = {'subscribed': SimpleNamespace(data={'events': [_ev(18, 9, 'Donuts'), _ev(21, None, 'Dog show'), _ev(22, 10, 'Market'),
+       _ev(22, 15, 'Cirque Musica Holiday Wonderland'), _ev(22, 18, 'Chaska Firemens Park Tree Lighting'),
+       _ev(22, 19, 'Cirque Musica Holiday Wonderland evening'), _ev(24, 9, 'Day six: not shown')]})}
+_wc = lambda el: SimpleNamespace(now=datetime(2026, 11, 18, 8, tzinfo=TZ), feeds=_wk, household=None, elapsed=el,
+                                 settings={'agenda': True, 'seconds_per_slide': 30})
+_lit = lambda img: [i for i in range(5) if img.getpixel((4 + i * 11 - 2, 15)) == (25, 60, 55)]
+assert [_lit(SL.agenda(_wc(el)))[0] for el in (0, 8, 16, 23)] == [0, 3, 4, 4]  # Wed, Sat, Sun, Sun again (7.5 s each)
 # Messages with emoji (to do 67): an emoji in the text becomes the picture; only one emoji is a valid picture;
 # lopsided emoji are centred by the middle of their colour; the picture and the words stay inside the screen
 from pixel import emoji as EM

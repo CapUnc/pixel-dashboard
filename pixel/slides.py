@@ -3,6 +3,7 @@ Slides draw on an inner canvas that sits 2 pixels in from the display edges (see
 touches the border: W x FULL_H, 60 x 60."""
 import math
 import random
+import re
 import time
 import unicodedata
 from datetime import date, datetime, timedelta
@@ -1957,43 +1958,87 @@ def new_years_eve(ctx):
 EARLY = 0.3  # seconds: frames are timed this far ahead to cover the trip to the Pixoo
 
 
+SHORT_WORDS = {'APPOINTMENT': 'APPT', 'DOCTOR': 'DR', "DOCTOR'S": 'DR', 'PRACTICE': 'PRAC'}  # question 57's rules
+FILLER = {'THE'}  # not WITH: PHOTOS WITH SANTA reads badly as PHOTOS SANTA
+
+
+def short_title(title):
+    """A calendar title cut down by simple rules (question 57: no AI): no emoji, nothing in brackets, not the place
+    after a dash, short forms for long words, no filler words."""
+    t = re.sub(r'\(.*?\)|\[.*?\]', '', title)
+    t = re.split(r'\s[–—-]\s', t)[0]
+    words = [SHORT_WORDS.get(w, w) for w in _plain(t).split() if w not in FILLER]
+    return ' '.join(words) or _plain(title)
+
+
+AGENDA_DAYS, AGENDA_TOP = 5, 20  # Matt: 5 days, not 7; the list starts under the strip
+
+
 def agenda(ctx):
-    """This week, one row each: iCloud and subscribed calendar events, trash day, countdowns. Has its own switch, off for now."""
+    """This week (to do 56): a strip of the next 5 days with a dot for each event, today in teal; one day is lit at
+    a time with its events under the strip (the time in yellow, the title on up to two lines). Days with nothing on
+    are skipped, and a day with more than fits takes two turns; the slide's time is split between them. Events come
+    from the iCloud and subscribed calendars, plus trash day and countdowns. Has its own switch, off for now."""
     if not _on(ctx, 'agenda'):
         return None
     store = _store(ctx)
     today = ctx.now.date()
-    rows = []
+    end = today + timedelta(days=AGENDA_DAYS)
+    rows = []  # (day, all-day first, start, time text, title, icon)
     events = [e for f in ('calendar', 'subscribed') if f in ctx.feeds for e in (ctx.feeds[f].data or {}).get('events', [])]
     for e in events:
         when = datetime.fromisoformat(e['start'])
-        if today <= when.date() < today + timedelta(days=7):
-            rows.append((when.date(), '' if e['all_day'] else clock_short(when).replace('NOON', '12PM').replace('M', ''),
-                         e['title'], 'star'))
+        if today <= when.date() < end:
+            hhmm = '' if e['all_day'] else clock_short(when).replace('NOON', '12PM').replace('M', '')
+            rows.append((when.date(), not e['all_day'], when.timetz().isoformat(), hhmm, short_title(e['title']), None))
     if store is not None:
         monday = today + timedelta(days=(7 - today.weekday()) % 7)
         pickup = monday + timedelta(days=1) if store['trash_delayed'] == monday.isoformat() else monday
-        if pickup < today + timedelta(days=7):
-            rows.append((pickup, '', 'TRASH', 'bin'))
+        if pickup < end:
+            rows.append((pickup, False, '', '', 'TRASH', 'bin'))
         for c in store['countdowns']:
-            days, line = household.countdown_text(c, today)
-            if days is not None and days < 7:
-                rows.append((today + timedelta(days=days), '', c['name'], {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star')))
+            when, _ = countdowns.when_of(c, today)
+            if when and today <= when < end:
+                rows.append((when, False, '', '', c['name'].upper(), {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star')))
     if not rows:
         return None
-    out = []
-    for day, hhmm, title, kind in sorted(rows, key=lambda r: (r[0], r[1])):
-        def draw(img, y, day=day, hhmm=hhmm, title=title, kind=kind):
+    rows.sort(key=lambda r: r[:3])
+    steps = []  # (day, its events on this turn): a day too full for the list takes two turns or more
+    for day in sorted({r[0] for r in rows}):
+        todays = [r for r in rows if r[0] == day]
+        tx = max([text_width(r[3]) for r in todays] + [7]) + 3  # the titles' column, past the widest time or icon
+        page, y = [], AGENDA_TOP
+        for r in todays:
+            h = 6 * len(wrap(r[4], W - tx)[:2]) + 2
+            if page and y + h - 2 > FULL_H:
+                steps.append((day, page, tx))
+                page, y = [], AGENDA_TOP
+            page.append(r)
+            y += h
+        steps.append((day, page, tx))
+    day, page, tx = steps[_page(ctx, len(steps))]
+    img = new()
+    d = ImageDraw.Draw(img)
+    for i in range(AGENDA_DAYS):
+        dd = today + timedelta(days=i)
+        x = 4 + i * 11
+        if dd == day:
+            d.rectangle([x - 2, 0, x + 4, 15], fill=(25, 60, 55))
+        draw_text(img, (x, 1), dd.strftime('%a')[0], TEAL if dd == day else WHITE if i == 0 else GRAY)
+        for k, r in enumerate([r for r in rows if r[0] == dd][:4]):
+            d.point((x + (k % 2) * 2, 8 + (k // 2) * 2), fill=GREEN if r[5] == 'bin' else YELLOW)
+    d.line([(0, 17), (W - 1, 17)], fill=(40, 40, 52))
+    y = AGENDA_TOP
+    for _, _, _, hhmm, title, kind in page:
+        lines = wrap(title, W - tx)[:2]
+        if kind:
             icon(img, kind, 0, y - 1)
-            label = 'TODAY' if day == today else day.strftime('%a').upper()
-            draw_text(img, (9, y), label, TEAL if day == today else GRAY)
-            x = 9 + text_width(label) + 2
-            if hhmm:
-                draw_text(img, (x, y), hhmm, YELLOW)
-                x += text_width(hhmm) + 2
-            draw_text(img, (x, y), _fit(title.upper(), W - x), WHITE)
-        out.append((ROW + 2, draw))
-    return list_slide(ctx, 'THIS WEEK', 'NEXT 7 DAYS', out)
+        elif hhmm:
+            draw_text(img, (0, y), hhmm, YELLOW)
+        for k, line in enumerate(lines):
+            draw_text(img, (tx, y + k * 6), line, GREEN if kind == 'bin' else WHITE)
+        y += 6 * len(lines) + 2
+    return img
 
 
 # ---------- Extras (phase 6) ----------
