@@ -215,6 +215,26 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="btns"><button type="button" class="btn" id="remSave">Add reminder</button><button type="button" class="btn" id="remCancel" hidden>Cancel</button></div>
       <div id="remList" style="display:flex;flex-direction:column;gap:4px"></div>
     </section>
+    <section id="timerForm">
+      <h2>Timer</h2>
+      <div class="seg" id="timerWay"><button type="button" aria-pressed="true" data-way="for" style="flex:1">Run for</button><button type="button" aria-pressed="false" data-way="until" style="flex:1">Run until</button></div>
+      <div id="timerFor" style="display:flex;flex-direction:column;gap:8px">
+        <div class="btns" id="timerQuick"></div>
+        <div class="grid2">
+          <div><label class="muted" for="timerH">Hours</label><input id="timerH" type="number" min="0" max="2" inputmode="numeric"></div>
+          <div><label class="muted" for="timerM">Minutes</label><input id="timerM" type="number" min="0" max="59" inputmode="numeric"></div>
+        </div>
+      </div>
+      <div id="timerUntil" hidden><label class="muted" for="timerEnd">Ends at</label><input id="timerEnd" type="time"></div>
+      <div class="seg" id="timerStay"><button type="button" aria-pressed="true" data-stay="1" style="flex:1">Stay on screen</button><button type="button" aria-pressed="false" data-stay="" style="flex:1">Take turns</button></div>
+      <p class="muted">Up to 2 hours 59 minutes. Either way, the last 30 seconds and the done animation take over the board.</p>
+      <button type="button" class="btn on" id="timerStart">Start</button>
+    </section>
+    <section id="timerRun" hidden>
+      <div class="row" style="min-height:0"><h2>Timer</h2><span class="val" id="timerLeft"></span></div>
+      <p class="muted" id="timerInfo"></p>
+      <button type="button" class="btn" id="timerStop">Stop</button>
+    </section>
     <section>
       <h2>Calendars</h2>
       <div id="subList"></div>
@@ -268,26 +288,6 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Settings -->
   <div data-tab="settings" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Settings</h1></div>
-    <section id="timerForm">
-      <h2>Timer</h2>
-      <div class="seg" id="timerWay"><button type="button" aria-pressed="true" data-way="for" style="flex:1">Run for</button><button type="button" aria-pressed="false" data-way="until" style="flex:1">Run until</button></div>
-      <div id="timerFor" style="display:flex;flex-direction:column;gap:8px">
-        <div class="btns" id="timerQuick"></div>
-        <div class="grid2">
-          <div><label class="muted" for="timerH">Hours</label><input id="timerH" type="number" min="0" max="2" inputmode="numeric"></div>
-          <div><label class="muted" for="timerM">Minutes</label><input id="timerM" type="number" min="0" max="59" inputmode="numeric"></div>
-        </div>
-      </div>
-      <div id="timerUntil" hidden><label class="muted" for="timerEnd">Ends at</label><input id="timerEnd" type="time"></div>
-      <div class="seg" id="timerStay"><button type="button" aria-pressed="true" data-stay="1" style="flex:1">Stay on screen</button><button type="button" aria-pressed="false" data-stay="" style="flex:1">Take turns</button></div>
-      <p class="muted">Up to 2 hours 59 minutes. Either way, the last 30 seconds and the done animation take over the board.</p>
-      <button type="button" class="btn on" id="timerStart">Start</button>
-    </section>
-    <section id="timerRun" hidden>
-      <div class="row" style="min-height:0"><h2>Timer</h2><span class="val" id="timerLeft"></span></div>
-      <p class="muted" id="timerInfo"></p>
-      <button type="button" class="btn" id="timerStop">Stop</button>
-    </section>
     <section>
       <h2>Rotation</h2>
       <div><div class="row" style="min-height:0"><label for="live_share">Live game share</label><span class="val" id="live_shareVal"></span></div>

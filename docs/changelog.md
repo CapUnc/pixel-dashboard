@@ -8,6 +8,7 @@ Entries up to 2026-11-14 came from the old `docs/spec-changes.md` table, one lin
 
 ## 2026-11-18
 
+- **101. The Timer card is on the Messages tab.** It moved from the top of Settings to the Messages tab, after Reminders. **Why:** Matt: "It makes sense for it to be near countdown and reminders."
 - **99. The iCloud sign-in is gone.** The code that logged in to iCloud for calendars, the iCloud switches on the Messages tab (and the line "iCloud not connected: add ICLOUD_USER..."), and the `ICLOUD_USER` and `ICLOUD_APP_PASSWORD` settings are removed. Subscribed calendar links stay and still feed This week. **Why:** Matt never connected iCloud, so nothing is lost. The Calendars card now shows only the subscribed calendars and + Subscribe.
 - **98. The grocery list is gone.** The GROCERY LIST slide, the `/api/grocery` address the iPhone Shortcut posted to, the Grocery list card on the Messages tab and the `SHORTCUT_TOKEN` setting are removed. It's kept as a future idea. **Why:** Matt never used it. Nothing was lost: the list was empty and the token was never set. The old `grocery` entry in `household.json` is dropped the next time it's saved.
 - **93. Fantasy basketball TONIGHT: highest projection first.** Before tip-off the list now runs from the highest projection to the lowest, both sides mixed together. A player ruled OUT shows OUT after everyone who's playing. Once games start it still goes by points. **Why:** Matt's answer: OUT players don't rank by their projection.

@@ -53,20 +53,13 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 
 Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order. Model: Sonnet.
 
-#### 101. Console: the Timer card moves to the Messages tab
-- **Effort** 1/5 · **Risk** low · **Model** Sonnet or Haiku
-- **Ask:** move the Timer card from the top of Settings to the Messages tab, next to Countdowns and Reminders. Matt: "It makes sense for it to be near countdown and reminders."
-- **Where:** `console/index.html`: the `#timerForm` and `#timerRun` sections (now first under Settings) move into the `data-tab="messages"` block, after Reminders. Their script (`timerReset`, `showTimerLeft`, the `#timerStart` handler) works by id, so it stays as is. `CLAUDE.md`'s timer line says "set on Settings, Timer"; change it.
-- **Done when:** the Messages tab shows the Timer card after Reminders and a timer still starts and stops from it; Settings has no Timer card.
-- **Depends on:** nothing.
-
 #### 102. Console: the Messages tab as buttons, each opening its own page
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the Messages tab stops showing every form at once. It shows a button each for New message, Countdowns, Reminders and Timer. Tapping one opens its own page with that card (its list and its form), the way Photos, Stocks and News open from Settings now.
+- **Ask:** the Messages tab stops showing every form at once. It shows a button each for New message, Countdowns, Reminders, Timer and Calendars. Tapping one opens its own page with that card (its list and its form), the way Photos, Stocks and News open from Settings now.
 - **Where:** `console/index.html`: the cards in `data-tab="messages"` move into new `data-tab` blocks (for example `#message`, `#countdowns`, `#reminders`, `#timer`), reached by their `#hash` through `route()`. The Messages tab keeps a button (a link to the hash) for each. The Photos, Stocks and Articles pages show the pattern: an eyebrow linking back, an `h1`. Check that each card's script still finds its elements once moved (they're looked up by id, so it should). A running timer could show its time left on the Timer button.
-- **Done when:** the Messages tab shows the four buttons and nothing else (Calendars: see the open question); each opens its page, and adding a message, a countdown, a reminder and starting a timer still work from those pages.
-- **Depends on:** 101.
-- **Open questions:** the Calendars card (calendar links, now the only calendar kind) wasn't mentioned. A fifth button "Calendars" with its own page (recommended), or leave it as a card under the buttons, or move it to Settings?
+- **Done when:** the Messages tab shows the five buttons and nothing else; each opens its page, and adding a message, a countdown, a reminder, subscribing a calendar and starting a timer still work from those pages.
+- **Depends on:** nothing.
+- **Matt's answer (2026-11-18):** Calendars gets its own button and page too, so five buttons: New message, Countdowns, Reminders, Timer, Calendars.
 
 #### 103. Console: a back arrow on every page opened from another page
 - **Effort** 2/5 · **Risk** low · **Model** Sonnet or Haiku
