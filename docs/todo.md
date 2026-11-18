@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 95 · Last docs audit: 2026-11-18, through item 91
+Next number: 97 · Last docs audit: 2026-11-18, through item 91
 
 ## Waiting on you
 
@@ -42,15 +42,6 @@ It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
-- (2026-11-18) More from Spotify on the board (was question 72). Matt wants mock-ups before going further, but not now: he doesn't know yet what data he wants to show, so the mock-ups should show him the choices. Start with his own account; adding his wife's would branch off into its own later task (also to be shown in mock-ups first). What question 72 found:
-  - **What it can see now:** only what's playing and the player's state: two permissions, `user-read-currently-playing` and `user-read-playback-state` (`pixel/spotify.py`).
-  - **With more permissions** (signing in once more): top artists and top songs for about the last 4 weeks, 6 months or all time (ranked, no play counts); recently played (the last 50 songs, each with its time); saved songs and playlists.
-  - **Not available:** play counts, minutes listened, Wrapped. Since late 2024 Spotify has also closed recommendations, related artists and song audio features (tempo, energy) to new apps.
-  - **Play counts anyway:** the board already checks what's playing every few seconds, so it could keep its own listening log: most played this week, listening streaks, "a year ago today you were playing...".
-  - **His wife's plays (the later task):** on a Family plan each person has their own account, and Spotify only shows whoever signed in. She doesn't need her own developer app: she signs in to Matt's app once, and the board keeps both sign-ins. Since February 2026 an app in Development Mode needs its owner to have Premium (Matt does) and allows at most 5 users, each added by email on Spotify's developer dashboard first.
-  - **Caveat:** the 2026 changes took several data calls away from Development Mode apps. Top songs and recently played weren't on the lists found, but Spotify's own guide couldn't be opened, so the first step of building any of this is a test call.
-  - **Ideas:** his top artist this month with the artist's picture; "on repeat" from the board's own log; one song each, his and his wife's top song this week; Now playing saying whose account is playing.
-  - Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spotify-changes-developer-mode-api-to-require-premium-accounts-limits-test-users/), [Spotify's February 2026 migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide), [Spotify scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Get user's top items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks).
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
@@ -142,9 +133,30 @@ A new feature that interrupts the board. Model: Opus.
 - **Open questions:** mock-ups first (Matt asked): the running timer, the toddler-friendly picture, the last 5 minutes, the last 30 seconds and the done animation, and the console form.
 - **Matt's answers (2026-11-18):** a running timer wakes the screen in quiet hours, and the timer wins over a live-game alert in the last 30 seconds and the done animation.
 
+### Spotify
+
+Mock-ups first, so Matt can see what's worth showing. Model: Opus.
+
+#### 95. More from Spotify: what else to show
+- **Effort** 4/5 · **Risk** medium · **Model** Opus
+- **Ask:** show more from Matt's Spotify on the board than what's playing now. He doesn't know yet which data he wants, so start with mock-ups of the choices (top artists or songs, recently played, the board's own listening log, the ideas below); he picks from those. His account only; his wife's is item 96.
+- **Where:** `pixel/spotify.py` (sign-in and the feed; `SCOPES` asks for only `user-read-currently-playing user-read-playback-state` today), the `spotify` slide `now_playing` in `pixel/slides.py`, the console's Spotify row in Settings, Features (Connect / Reconnect).
+- **Done when:** Matt picks from the mock-ups; a test call proves Spotify still serves that data to his app; it's built and he sees it on the board.
+- **Depends on:** nothing.
+- **Open questions:** mock-ups first (Matt asked, 2026-11-18; not needed yet). Which data, and how it looks, comes from those.
+- **Notes:** a new permission means signing in once more (the console's Spotify Reconnect). What question 72 found:
+  - **What it can see now:** only what's playing and the player's state: two permissions, `user-read-currently-playing` and `user-read-playback-state` (`pixel/spotify.py`).
+  - **With more permissions** (signing in once more): top artists and top songs for about the last 4 weeks, 6 months or all time (ranked, no play counts); recently played (the last 50 songs, each with its time); saved songs and playlists.
+  - **Not available:** play counts, minutes listened, Wrapped. Since late 2024 Spotify has also closed recommendations, related artists and song audio features (tempo, energy) to new apps.
+  - **Play counts anyway:** the board already checks what's playing every few seconds, so it could keep its own listening log: most played this week, listening streaks, "a year ago today you were playing...".
+  - **His wife's plays (the later task):** on a Family plan each person has their own account, and Spotify only shows whoever signed in. She doesn't need her own developer app: she signs in to Matt's app once, and the board keeps both sign-ins. Since February 2026 an app in Development Mode needs its owner to have Premium (Matt does) and allows at most 5 users, each added by email on Spotify's developer dashboard first.
+  - **Caveat:** the 2026 changes took several data calls away from Development Mode apps. Top songs and recently played weren't on the lists found, but Spotify's own guide couldn't be opened, so the first step of building any of this is a test call.
+  - **Ideas:** his top artist this month with the artist's picture; "on repeat" from the board's own log; one song each, his and his wife's top song this week; Now playing saying whose account is playing.
+  - Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spotify-changes-developer-mode-api-to-require-premium-accounts-limits-test-users/), [Spotify's February 2026 migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide), [Spotify scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Get user's top items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks).
+
 ### Parked
 
-Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.
+Planned, but Matt said to wait (clock faces: 2026-11-18; his wife's Spotify, after 95). Model: Opus.
 
 #### 19. Clock faces: new faces and redos of the disc golf and book clocks
 - **Effort** 5/5 · **Risk** low · **Model** Opus
@@ -166,6 +178,15 @@ Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.
 - **Done when:** each part has Matt's sign-off on its contact sheet (see `CLAUDE.md`), is built, and he has seen it on the board (disc golf by day and after sunset).
 - **Depends on:** part 5 needs Matt's skyline reference image.
 - **Notes:** big for one session; it can be built a part at a time ("do 19 part 2"), keeping this one item.
+
+#### 96. Spotify: his wife's listening too
+- **Effort** 3/5 · **Risk** high · **Model** Opus
+- **Ask:** add Matt's wife's Spotify data to what item 95 shows (for example one song each: his and hers this week; Now playing saying whose account is playing). Mock-ups first. Matt expects this to come after 95, as its own task.
+- **Where:** `pixel/spotify.py` keeps one sign-in today (the refresh token in `data/spotify.json`); this needs a second one, and the console needs a way for her to sign in.
+- **Done when:** she's added as a user on Matt's Spotify developer dashboard, signs in once from the console, Matt OKs the mock-ups, and both show on the board.
+- **Depends on:** 95.
+- **Open questions:** mock-ups first. Rated high risk because it holds a second person's account.
+- **Notes:** on a Family plan each person has their own account and Spotify only shows whoever signed in. She signs in to Matt's app; no developer app of her own. A Development Mode app needs its owner on Premium (Matt is) and takes at most 5 users, each added by email on the developer dashboard first.
 
 ## Long-term ideas
 
