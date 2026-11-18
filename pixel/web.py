@@ -74,7 +74,8 @@ def serve(engine, port):
                 self._send(200, {'photos': extras.photo_list()})
             elif path.startswith('/photos/'):  # a photo, small, for picking its crop
                 try:
-                    self._send(200, extras.photo_thumb(unquote(path[len('/photos/'):])), 'image/jpeg')
+                    w = parse_qs(self.path.partition('?')[2]).get('w', ['480'])[0]
+                    self._send(200, extras.photo_thumb(unquote(path[len('/photos/'):]), min(960, max(40, int(w)))), 'image/jpeg')
                 except (ValueError, OSError):
                     self._send(404, {'error': 'not found'})
             else:

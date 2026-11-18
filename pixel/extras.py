@@ -7,6 +7,7 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
@@ -159,7 +160,15 @@ _AUTO = {}
 
 
 def photo_thumb(name, size=480):
-    """The whole photo, small, as JPEG bytes, for picking a crop in the console."""
+    """The whole photo, small, as JPEG bytes, for the console (the grid asks for 200, a crop for 480). Kept per file
+    and modification time, so a grid of 30 photos isn't decoded again on every visit."""
+    if name not in photo_names():
+        raise ValueError('no such photo')
+    return _thumb(name, (PHOTOS / name).stat().st_mtime_ns, size)
+
+
+@lru_cache(maxsize=256)
+def _thumb(name, mtime, size):
     import io
     img = open_photo(name)
     img.thumbnail((size, size))

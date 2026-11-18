@@ -193,7 +193,7 @@ nav a[aria-current=page]{color:var(--teal)}
       <input id="photoAdd" type="file" accept="image/*,.heic" multiple style="display:none">
       <p class="muted" id="photoAddStatus" style="display:none"></p>
     </section>
-    <p class="muted">Drag the square to move the crop, use the slider to zoom. The small picture is roughly how it looks on the display. Save keeps it; Automatic goes back to cropping around faces.</p>
+    <p class="muted" id="photoHelp">Tap a photo to adjust its crop or remove it.</p>
     <div id="photoList" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
 
@@ -209,7 +209,7 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <section>
       <h2>Features</h2>
-      <div class="row"><span style="display:flex;gap:10px;align-items:center">Photos <label for="photoAdd" aria-label="Add photos" title="Add photos" style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--ctl);cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></label></span><span style="display:flex;gap:12px;align-items:center"><a href="#photos" class="muted">Crops</a><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></span></div>
+      <div class="row"><span style="display:flex;gap:10px;align-items:center">Photos <label for="photoAdd" aria-label="Add photos" title="Add photos" style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--ctl);cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></label></span><span style="display:flex;gap:12px;align-items:center"><a href="#photos" class="muted">Manage</a><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></span></div>
       <div class="row"><span>Stocks</span><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></div>
       <div class="row"><span>This week</span><button type="button" class="switch" aria-label="This week" data-setting="agenda"></button></div>
       <div class="row"><span>News</span><button type="button" class="switch" aria-label="News" data-setting="news"></button></div>
@@ -289,10 +289,11 @@ function nameOf(n) {
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 let state = null;
+let photoOpen = null;  // the photo being adjusted on the Photos tab, or null for the grid
 
 function route() {
   const tab = (location.hash || '#home').slice(1);
-  if (tab === 'photos') loadPhotos();
+  if (tab === 'photos') { photoOpen = null; loadPhotos(); }
   document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('shown', el.dataset.tab === tab));
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
@@ -551,8 +552,18 @@ $('#findLeagues').onclick = async () => {
 async function loadPhotos() {
   const r = await (await fetch('/api/photos')).json();
   const list = $('#photoList');
+  const p = r.photos.find(p => p.name === photoOpen);
+  if (!p) photoOpen = null;
+  $('#photoHelp').textContent = p ? 'Drag the square to move the crop, use the slider to zoom. The small picture is roughly how it looks on the display. Save keeps it; Automatic goes back to cropping around faces.'
+    : `${r.photos.length} photos. Tap one to adjust its crop or remove it.`;
   if (!r.photos.length) { list.innerHTML = '<p class="muted">No photos in the photos folder yet.</p>'; return; }
-  list.innerHTML = r.photos.map(p => `<section data-photo="${esc(p.name)}">
+  if (!p) {  // the grid: small pictures, tap one to open it
+    list.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${r.photos.map(q => `<button type="button" class="thumb" data-name="${esc(q.name)}" aria-label="${esc(q.name)}" style="aspect-ratio:1;padding:0;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;background:#000;cursor:pointer"><img src="/photos/${encodeURIComponent(q.name)}?w=200" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block"></button>`).join('')}</div>`;
+    list.querySelectorAll('.thumb').forEach(b => b.onclick = () => { photoOpen = b.dataset.name; loadPhotos(); scrollTo(0, 0); });
+    return;
+  }
+  list.innerHTML = `<button type="button" class="btn" id="photoBack">← All photos</button>
+  <section data-photo="${esc(p.name)}">
     <div class="cropbox" style="position:relative;overflow:hidden;border-radius:10px;touch-action:none;user-select:none">
       <img src="/photos/${encodeURIComponent(p.name)}" alt="${esc(p.name)}" style="width:100%;display:block" draggable="false">
       <div class="sq" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move"></div>
@@ -563,8 +574,8 @@ async function loadPhotos() {
       <div style="display:flex;flex-direction:column;gap:8px;flex:1"><button type="button" class="btn save">Save</button><button type="button" class="btn auto">Automatic</button><button type="button" class="btn remove">Remove</button></div>
     </div>
     <p class="muted status">${p.auto ? 'Automatic crop' : 'Your crop'}</p>
-  </section>`).join('');
-  r.photos.forEach(p => {
+  </section>`;
+  {
     const card = list.querySelector(`[data-photo="${CSS.escape(p.name)}"]`);
     const img = card.querySelector('img'), sq = card.querySelector('.sq'), zoom = card.querySelector('.zoom');
     const canvas = card.querySelector('canvas'), status = card.querySelector('.status');
@@ -599,13 +610,14 @@ async function loadPhotos() {
       status.textContent = await act({do: 'photo_crop', name: p.name, crop: c}) ? 'Saved: the display uses it from the next photo' : 'Failed';
     };
     card.querySelector('.remove').onclick = async () => {
-      if (confirm(`Remove ${p.name} from the photos folder? This deletes the file.`) && await act({do: 'photo_remove', name: p.name})) loadPhotos();
+      if (confirm(`Remove ${p.name} from the photos folder? This deletes the file.`) && await act({do: 'photo_remove', name: p.name})) { photoOpen = null; loadPhotos(); }
     };
     card.querySelector('.auto').onclick = async () => {
       if (await act({do: 'photo_crop', name: p.name, crop: null})) loadPhotos();
     };
-  });
+  }
   addEventListener('resize', () => list.querySelectorAll('img').forEach(i => i.onload && i.onload()), {once: true});
+  $('#photoBack').onclick = () => { photoOpen = null; loadPhotos(); };
 }
 
 $('#photoAdd').onchange = async e => {  // each picture goes as it is; the server checks it and saves it

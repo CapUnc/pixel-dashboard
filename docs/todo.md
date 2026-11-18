@@ -35,6 +35,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
 - **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
 - **Look at the Teams tab (to do 65):** two closed sections with counts; open one, and reload to see it stay open. It was built without a mock-up, so say if the look should change.
+- **Try Settings, Photos, Manage on your phone (to do 69):** the grid, tapping a photo, saving a crop, and removing one. The first visit after a restart can be slow while the small pictures are made.
 
 ## Questions answered
 
@@ -200,13 +201,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 ### Console cleanup
 
 The Teams tab, the photos page and a new Live games button, all in the console. 81 goes with 65. Model: Sonnet.
-
-#### 69. Photos: rename Crops to Manage, and show a grid
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** in Settings, the Photos row's "Crops" link becomes "Manage", because removing is done there too. The Manage page shows the photos in use as a grid of thumbnails. Tapping one opens it to adjust its crop or remove it.
-- **Where:** `console/index.html`: the `<a href="#photos">Crops</a>` link in Settings, and the `photos` tab (`loadPhotos()`, `#photoList`). Data from `/api/photos` (`pixel/web.py`); the actions `photo_crop` and `photo_remove` (`pixel/engine.py`).
-- **Done when:** on the phone the grid shows every photo, and tapping one lets him crop or remove it. It still works with 30 or more photos.
-- **Depends on:** 80.
 
 #### 64. Live games button: follow one game that's on now
 - **Effort** 3/5 · **Risk** medium · **Model** Sonnet

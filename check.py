@@ -1025,6 +1025,13 @@ with _tf.TemporaryDirectory() as _d:
         _buf = _io.BytesIO()
         Image.new('RGB', (8, 8)).save(_buf, 'PNG')
         _X.save_upload('a.png', _buf.getvalue())
+        _t = Image.open(_io.BytesIO(_X.photo_thumb('a.png', 4)))  # small pictures for the Manage grid (to do 69)
+        assert max(_t.size) == 4 and _X.photo_thumb('a.png', 4) is _X.photo_thumb('a.png', 4)  # cached per file
+        try:
+            _X.photo_thumb('../x.png', 4)
+            raise AssertionError('thumb of a path outside the folder')
+        except ValueError:
+            pass
         _buf = _io.BytesIO()
         Image.new('RGB', (8, 8)).save(_buf, 'HEIF')  # pillow-heif reads and writes HEIC
         assert _X.save_upload('c.heic', _buf.getvalue()) == 'c.heic' and _X.open_photo('c.heic').size == (8, 8)
