@@ -11,20 +11,14 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
-- **Review on the review page:** Red card (the walk-off, 33), Second yellow (32), and the two soccer shootout kicks (34); the hockey shootout pair is approved. A soccer shootout replay can be played from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN`.
-- **Review again on the review page (to dos 29 and 30):** Soccer goal, the three penalty kicks, Own goal, Yellow card, Home run, Walk-off and Run scored. You approved them before they got the new end card, so they're back in To review.
+- **Go through To review on the review page:** everything still waiting there in one go. New: Red card (the walk-off, 33), Second yellow (32) and the two soccer shootout kicks (34; a replay plays from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN`). Back again because they got the new end card after you approved them (29, 30): Soccer goal, the three penalty kicks, Own goal, Yellow card, Home run, Walk-off and Run scored.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
-- **Watch a team's record after a game (to do 55):** a few minutes after a final, its team page should show the new record and the game as the last result.
 - **Look at the 3-day calendar after a game (to do 75):** the game should stay in its day with W or L where the time was, and live games show NOW.
 - **Watch a live football game (to do 82):** during a timeout or review mid-drive, the down and field strip should stay up, dimmer. After a score the bottom half is still empty by design (question 83 option 2, if you want it).
-- **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
-- **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to dos 84 and 86):** the stat label (PTS, REB, AST) should stay clear between the scores, also when only one score has three digits. The mock-up is `exports/scores-84/sheet.png`. Nobody has seen it on the board yet.
-- **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
-- **Look at the Teams tab (to do 65):** two closed sections with counts; open one, then the other (the first should close), and reload to see it stay open. It was built without a mock-up, so say if the look should change.
+- **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
-- **Open Settings, News, Headlines on the board (to do 63):** the list should match what the board is showing, and each headline should open its article.
-- **Add a stock in Settings, Stocks, My stocks (to do 74):** it should show on the TODAY and 1 MONTH slides after the next refresh, on a second page if there are more than two. I added and removed AAPL through the console's service to check, then took it off.
+- **Open a Bring Me The News headline from Settings, News, Headlines on the board (to do 63):** checked 2026-11-18: the list is the same feed the News slide shows, and every link opens in a new tab; NPR and ESPN articles load. Bring Me The News answers scripts and Claude's browser with a blank "403" page, so tap one of theirs on your phone to see it opens.
 
 ## Questions answered
 
