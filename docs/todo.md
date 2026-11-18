@@ -27,6 +27,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Review Penalty on the review page (to dos 35 and 53):** the new penalty box, and the doorway no longer covers him as he steps in.
 - **Review the last two hockey replays on the review page (to do 48):** Hockey goal and Empty-net goal. The other six are approved. Nobody has seen any of them on the board yet.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
+- **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 
 ## Questions answered
 
@@ -183,13 +184,6 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 ### Quick fixes
 
 Small separate fixes, minutes each. 80 goes first because 69 needs it. Model: Sonnet.
-
-#### 68. Centre the + next to Photos
-- **Effort** 1/5 · **Risk** low · **Model** Haiku
-- **Ask:** the + in the round "Add photos" button sits exactly in the middle of its circle.
-- **Where:** `console/index.html`, the Photos row in Settings. It's a `<label for="photoAdd">` styled as a 28 px circle holding a text "+" at 20 px. A text glyph sits off-centre because of the font's spacing; draw the + as a small inline SVG instead.
-- **Done when:** a screenshot shows it centred, on a phone-sized and a desktop-sized window.
-- **Depends on:** nothing.
 
 #### 73. Hide Test mode in a closed section, below Alerts
 - **Effort** 1/5 · **Risk** low · **Model** Haiku
