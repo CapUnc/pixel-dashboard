@@ -2030,7 +2030,7 @@ def sparkline(img, box, prices, prev, color):
 
 
 def stocks(month):
-    """S&P 500 and VTI: value, percent change (green up, red down) and a sparkline, for today or the last month."""
+    """S&P 500 and VTI, then Matt's own: value, percent change (green up, red down) and a sparkline, for today or the last month."""
     def slide(ctx):
         data = ctx.feeds['stocks'].data if 'stocks' in ctx.feeds else None
         if not data or not _on(ctx, 'stocks') or (month and not data[0].get('month')):
@@ -2040,7 +2040,8 @@ def stocks(month):
             return None  # no trading yet today: a weekend, a holiday, or before the open (to do 24)
         img = new()
         draw_centered(img, 0, '1 MONTH' if month else 'TODAY', GRAY)
-        for i, st in enumerate(data[:2]):
+        pages = [data[i:i + 2] for i in range(0, len(data), 2)]  # two to a page; Matt's own take turns (to do 74)
+        for i, st in enumerate(pages[_page(ctx, len(pages)) if len(pages) > 1 else 0]):
             y = 7 + i * 27
             span = st['month'] if month else st
             color = GREEN if span['change'] >= 0 else RED

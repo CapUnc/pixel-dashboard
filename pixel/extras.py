@@ -224,14 +224,42 @@ def _chart(symbol, span, interval):
     return meta, {'prices': prices, 'prev': prev, 'change': (last - prev) / prev * 100 if prev else 0.0}
 
 
-def fetch_stocks():
-    """The S&P 500 index and VTI from Yahoo's public chart data (no key): price, change since the last close with
-    today's prices, and the change over the last month with its daily closes.
+MY_STOCKS_MAX = 4
+SYMBOL = re.compile(r'[A-Z0-9^.=-]{1,12}')
+
+
+def clean_symbol(text):
+    """A ticker as Yahoo writes it (BRK-B, ^DJI, BTC-USD), or ValueError."""
+    symbol = str(text or '').strip().upper()
+    if not SYMBOL.fullmatch(symbol):
+        raise ValueError('enter a ticker symbol, like AAPL')
+    return symbol
+
+
+def check_symbol(symbol):
+    """Yahoo has prices for it? (the error says so when it doesn't)"""
+    try:
+        meta, _ = _chart(symbol, '1d', '5m')
+        meta['regularMarketPrice']
+    except Exception:
+        raise ValueError(f'no prices found for {symbol}')
+
+
+def fetch_stocks(mine=()):
+    """The S&P 500 index and VTI, then the ones Matt added in the console (`mine`: [{'symbol', 'name'}]), from Yahoo's
+    public chart data (no key): price, change since the last close with today's prices, and the change over the last
+    month with its daily closes. One of his that fails is left out this time; the first two failing fails the feed.
     ponytail: unofficial endpoint; swap in Finnhub with a key if it breaks."""
     out = []
-    for symbol, name in STOCKS:
-        meta, today = _chart(symbol, '1d', '5m')
-        _, month = _chart(symbol, '1mo', '1d')
+    for n, (symbol, name) in enumerate(STOCKS + [(m['symbol'], m['name']) for m in mine]):
+        try:
+            meta, today = _chart(symbol, '1d', '5m')
+            _, month = _chart(symbol, '1mo', '1d')
+        except Exception as e:
+            if n < len(STOCKS):
+                raise
+            log.warning('stock %s skipped: %s', symbol, e)
+            continue
         period = meta.get('currentTradingPeriod', {}).get('regular', {})
         out.append({'name': name, 'price': meta['regularMarketPrice'], **today, 'month': month,
                     'open': period.get('start', 0) <= time.time() <= period.get('end', 0),
@@ -383,9 +411,9 @@ def fetch_history(today=None):
     return {'date': time.strftime('%Y-%m-%d'), 'pick': pick}
 
 
-def feeds():
+def feeds(settings=None):
     return {'photos': Feed('Photos', scan_photos, 600, stale_after=7200),
-            'stocks': Feed('Stocks (Yahoo)', fetch_stocks, lambda d: 300 if d and any(s['open'] for s in d) else 1800,
+            'stocks': Feed('Stocks (Yahoo)', lambda: fetch_stocks((settings or {}).get('my_stocks', ())), lambda d: 300 if d and any(s['open'] for s in d) else 1800,
                            stale_after=7200),
             'news': Feed('News', fetch_news, 3600, stale_after=4 * 3600),
             'history': Feed('MN history (MNopedia)', fetch_history,

@@ -36,7 +36,7 @@ def main():
     store = household.Store()
     all_feeds = {**feeds.all_feeds(), **games.game_feeds(), **games.info_feeds(), **household.feeds(store),
                  'fantasy': fantasy.fantasy_feed(settings), 'hoops': fantasy.hoops_feed(settings)}
-    all_feeds.update(extras.feeds())
+    all_feeds.update(extras.feeds(settings))
     all_feeds['fantasy_games'] = games.FantasyGames(all_feeds['fantasy'])
     all_feeds['spotify'] = spotify.spotify_feed()
     for f in all_feeds.values():

@@ -1017,6 +1017,38 @@ try:
 finally:
     _rq.get, _X.NEWS_FEEDS = _get_keep, _feeds_keep
 
+# Own stocks (to do 74): symbols cleaned, checked against Yahoo, their fetches survive a bad one, and they take turns two to a page
+from pixel import extras as _X
+assert _X.clean_symbol(' brk-b ') == 'BRK-B' and _X.clean_symbol('^dji') == '^DJI'
+for _bad in ('', 'a b', 'AAPL;DROP', 'WAYTOOLONGSYMBOLX'):
+    try:
+        _X.clean_symbol(_bad)
+        raise AssertionError(_bad)
+    except ValueError:
+        pass
+_chart_keep = _X._chart
+def _fake_chart(symbol, span, interval):
+    if symbol == 'NOPE':
+        raise RuntimeError('404')
+    return ({'regularMarketPrice': 10.0, 'currentTradingPeriod': {}, 'regularMarketTime': 1}, {'prices': [9.0, 10.0], 'prev': 9.0, 'change': 11.1})
+try:
+    _X._chart = _fake_chart
+    _names = [x['name'] for x in _X.fetch_stocks([{'symbol': 'AAPL', 'name': 'AAPL'}, {'symbol': 'NOPE', 'name': 'NOPE'}])]
+    assert _names == ['S+P 500', 'VTI', 'AAPL'], _names  # a bad one of his is left out, not fatal
+    _X.check_symbol('AAPL')
+    try:
+        _X.check_symbol('NOPE')
+        raise AssertionError('made-up symbol accepted')
+    except ValueError as _e:
+        assert 'NOPE' in str(_e)
+finally:
+    _X._chart = _chart_keep
+_five = [dict(st, name=f'S{i}') for i, st in enumerate(_X.SAMPLE_STOCKS * 2)] + [dict(_X.SAMPLE_STOCKS[0], name='S4')]
+_pg = lambda t: _SL['stocks_month'][0](SimpleNamespace(now=datetime(2026, 11, 6, 16, 0, tzinfo=TZ), elapsed=t, settings={'stocks': True, 'seconds_per_slide': 30},
+                                                      feeds={'stocks': SimpleNamespace(data=_five)}))
+assert len({_pg(0).tobytes(), _pg(11).tobytes(), _pg(25).tobytes()}) == 3  # three pages, two to a page
+assert not _pg(25).crop((0, 34, 60, 60)).getbbox()  # the last page has one stock; the second row is empty
+
 # Add photos (to do 44): names cleaned, only real pictures saved, never over another; HEIC opens
 import io as _io
 from pixel import extras as _X

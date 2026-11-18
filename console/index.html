@@ -216,6 +216,14 @@ nav a[aria-current=page]{color:var(--teal)}
       <h2>Features</h2>
       <div class="row"><span style="display:flex;gap:10px;align-items:center">Photos <label for="photoAdd" aria-label="Add photos" title="Add photos" style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--ctl);cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></label></span><span style="display:flex;gap:12px;align-items:center"><a href="#photos" class="muted">Manage</a><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></span></div>
       <div class="row"><span>Stocks</span><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></div>
+      <details id="stockBox"><summary class="muted" style="min-height:36px;display:flex;align-items:center;gap:8px;cursor:pointer">My stocks <span id="stockCount"></span> <span aria-hidden="true">▾</span></summary>
+        <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:8px">
+          <p class="muted">The S&amp;P 500 and VTI always show. Add up to 4 of your own by ticker symbol (AAPL, BRK-B, BTC-USD); they take turns on the same slides.</p>
+          <div id="stockList" style="display:flex;flex-direction:column;gap:4px"></div>
+          <div class="grid2"><div><input id="stockSymbol" type="text" maxlength="12" placeholder="AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Ticker symbol" style="text-transform:uppercase"></div>
+            <div><button type="button" class="btn" id="stockAdd">Add</button></div></div>
+          <p class="muted" id="stockStatus"></p>
+        </div></details>
       <div class="row"><span>This week</span><button type="button" class="switch" aria-label="This week" data-setting="agenda"></button></div>
       <div class="row"><span>News</span><button type="button" class="switch" aria-label="News" data-setting="news"></button></div>
       <details id="newsBox" hidden><summary class="muted" style="min-height:36px;display:flex;align-items:center;gap:8px;cursor:pointer">Headlines on the board <span aria-hidden="true">▾</span></summary>
@@ -343,6 +351,10 @@ function render() {
   $('#seconds_per_slideVal').textContent = cfg.seconds_per_slide + ' sec';
   $('#big_beatVal').textContent = cfg.big_beat + '%';
   document.querySelectorAll('[data-setting]').forEach(b => b.setAttribute('aria-pressed', String(!!cfg[b.dataset.setting])));
+  const mine = cfg.my_stocks || [];  // the tickers added here, after the S&P 500 and VTI
+  $('#stockCount').textContent = mine.length ? `(${mine.length})` : '';
+  $('#stockList').innerHTML = mine.map(m => `<div class="row" style="min-height:36px"><span>${esc(m.symbol)}</span><button type="button" class="btn stockDel" data-symbol="${esc(m.symbol)}" style="flex:none;width:44px" aria-label="Remove ${esc(m.symbol)}">×</button></div>`).join('');
+  document.querySelectorAll('.stockDel').forEach(b => b.onclick = () => act({do: 'stock_remove', symbol: b.dataset.symbol}));
   const news = JSON.stringify(s.news);  // the headlines the News slide is showing, each a link to its article
   if (news !== newsShown) {
     newsShown = news;
@@ -516,6 +528,13 @@ $('#liveBtn').onclick = async () => {  // every game on now; picking a side foll
     if (!await act({do: 'follow_add', league: g.league, id: t.id, length: 'week', game: g.game})) list.querySelectorAll('button').forEach(x => x.disabled = false);
     else { list.innerHTML = ''; teamsShown = ''; }
   });
+};
+
+$('#stockAdd').onclick = async () => {  // the service checks Yahoo has prices before it accepts the symbol
+  const status = $('#stockStatus');
+  status.textContent = 'Checking…'; status.classList.remove('amber');
+  if (await act({do: 'stock_add', symbol: $('#stockSymbol').value})) { $('#stockSymbol').value = ''; status.textContent = 'Added. It shows on the next refresh.'; }
+  else status.textContent = '';
 };
 
 let leaguesShown = '';

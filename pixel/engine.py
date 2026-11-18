@@ -36,6 +36,7 @@ DEFAULTS = {
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
     'follows': [],  # teams added from the console (to do 41): {key, league, id, abbr, name, short, until, game}
+    'my_stocks': [],  # tickers added from the console (to do 74): {symbol, name}; changed only through actions
 }
 RANGES = {'big_beat': (10, 100), 'seconds_per_slide': (30, 120), 'live_share': (50, 95), 'brightness': (0, 100)}
 TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
@@ -53,7 +54,7 @@ class Settings(dict):
         """Apply untrusted changes from the console: known keys, right types, in range."""
         clean = {}
         for k, v in changes.items():
-            if k not in DEFAULTS or k in ('fantasy', 'tiers', 'follows') or type(v) is not type(DEFAULTS[k]):
+            if k not in DEFAULTS or k in ('fantasy', 'tiers', 'follows', 'my_stocks') or type(v) is not type(DEFAULTS[k]):
                 raise ValueError(f'bad setting {k}')
             if k in RANGES:
                 v = max(RANGES[k][0], min(RANGES[k][1], v))
@@ -844,6 +845,25 @@ class Engine:
                 self.settings['tiers'] = {**self.settings['tiers'], key: 'live'}  # an added team starts as Live
                 self.settings._save()
             threading.Timer(0.5, restart_process).start()
+            return
+        if do == 'stock_add':  # network first, outside the lock
+            symbol = extras.clean_symbol(body.get('symbol'))
+            mine = self.settings['my_stocks']
+            if symbol in [x for x, _ in extras.STOCKS] + [m['symbol'] for m in mine]:
+                raise ValueError(f'{symbol} is already on the board')
+            if len(mine) >= extras.MY_STOCKS_MAX:
+                raise ValueError(f'up to {extras.MY_STOCKS_MAX} of your own: remove one first')
+            extras.check_symbol(symbol)
+            with self.lock:
+                self.settings['my_stocks'] = self.settings['my_stocks'] + [{'symbol': symbol, 'name': symbol.lstrip('^')[:8]}]
+                self.settings._save()
+            self.feeds['stocks'].refresh()
+            return
+        if do == 'stock_remove':
+            with self.lock:
+                self.settings['my_stocks'] = [m for m in self.settings['my_stocks'] if m['symbol'] != body.get('symbol')]
+                self.settings._save()
+            self.feeds['stocks'].refresh()
             return
         if do == 'follow_remove':
             with self.lock:

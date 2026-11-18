@@ -38,6 +38,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Try Settings, Photos, Manage on your phone (to do 69):** the grid, tapping a photo, saving a crop, and removing one. The first visit after a restart can be slow while the small pictures are made.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 - **Open Settings, News, Headlines on the board (to do 63):** the list should match what the board is showing, and each headline should open its article.
+- **Add a stock in Settings, Stocks, My stocks (to do 74):** it should show on the TODAY and 1 MONTH slides after the next refresh, on a second page if there are more than two. I added and removed AAPL through the console's service to check, then took it off.
 
 ## Questions answered
 
@@ -201,21 +202,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
   - Data for Friday: `data/logs/pixel.log`, and Sleeper's matchups for that week.
 
 
-### News and stocks
-
-Both add to a feed in `pixel/extras.py` and a setting in the console. Model: Sonnet.
-
-#### 74. Follow your own stocks
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:**
-  - The S&P 500 and VTI stay exactly as they are now.
-  - In Settings, under Stocks, Matt can type a ticker symbol. The service checks it can get prices for it before accepting it, then adds it to the stocks rotation.
-  - He can remove one.
-- **Where:** `STOCKS` and `fetch_stocks` in `pixel/extras.py` (Yahoo's public chart data, `_chart`), and the `stocks` slides in `pixel/slides.py`. Settings in `console/index.html`, a new action in `pixel/engine.py`, saved in `data/settings.json` (add a default in `DEFAULTS`).
-- **Done when:** adding AAPL shows it on a stocks slide after the next refresh. A made-up symbol is refused with a clear message. Removing works.
-- **Depends on:** nothing.
-- **Open questions:** should his stocks take turns on the same TODAY and 1 MONTH slides, or get a slide of their own? How many at most?
-- **Notes:** each symbol costs two Yahoo calls per refresh, and Yahoo's endpoint is unofficial (see the note in `fetch_stocks`).
 
 ### Slide redesigns (mock-ups first)
 
