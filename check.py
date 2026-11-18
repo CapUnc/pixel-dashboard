@@ -191,7 +191,7 @@ ctx = SimpleNamespace(household=store, muted=set(), now=datetime(2026, 10, 26, 1
                       feeds={'weather': SimpleNamespace(data=weather), 'fantasy': SimpleNamespace(data=fantasy_sample),
                              'hoops': SimpleNamespace(data=HOOPS_SAMPLE),
                              'nws_alerts': SimpleNamespace(data=H.SAMPLE_ALERTS), 'radar': SimpleNamespace(data=H.sample_radar()),
-                             'calendar': SimpleNamespace(data={'events': [{'title': 'Dentist', 'start': '2026-10-27T15:30:00-05:00', 'all_day': False}]}),
+                             'subscribed': SimpleNamespace(data={'events': [{'title': 'Dentist', 'start': '2026-10-27T15:30:00-05:00', 'all_day': False}]}),
                              'photos': SimpleNamespace(data=X.sample_photos()), 'stocks': SimpleNamespace(data=X.SAMPLE_STOCKS),
                              'news': SimpleNamespace(data=X.SAMPLE_NEWS),
                              'history': SimpleNamespace(data=dict(X.SAMPLE_HISTORY, date='2026-10-26')),

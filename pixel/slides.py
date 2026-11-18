@@ -1982,14 +1982,14 @@ def agenda(ctx):
     """This week (to do 56): a strip of the next 5 days with a dot for each event, today in teal; one day is lit at
     a time with its events under the strip (the time in yellow, the title on up to two lines). Days with nothing on
     are skipped, and a day with more than fits takes two turns; the slide's time is split between them. Events come
-    from the iCloud and subscribed calendars, plus Matt's reminders (in green, with their emoji) and countdowns. Has its own switch, off for now."""
+    from the subscribed calendars, plus Matt's reminders (in green, with their emoji) and countdowns. Has its own switch, off for now."""
     if not _on(ctx, 'agenda'):
         return None
     store = _store(ctx)
     today = ctx.now.date()
     end = today + timedelta(days=AGENDA_DAYS)
     rows = []  # (day, all-day first, start, time text, title, icon, a reminder's emoji)
-    events = [e for f in ('calendar', 'subscribed') if f in ctx.feeds for e in (ctx.feeds[f].data or {}).get('events', [])]
+    events = (ctx.feeds['subscribed'].data or {}).get('events', []) if 'subscribed' in ctx.feeds else []
     for e in events:
         when = datetime.fromisoformat(e['start'])
         if today <= when.date() < end:
@@ -2180,7 +2180,7 @@ SLIDES = {
     'skol_cheese': (skol_cheese, ('vikings',)),
     'holiday': (holiday, ()),
     'christmas': (christmas, ()),
-    'agenda': (agenda, ('calendar', 'subscribed')),
+    'agenda': (agenda, ('subscribed',)),
     'photo': (photo, ('photos',)),
     'spotify': (now_playing, ('spotify',)),
     'stocks': (stocks(False), ('stocks',)),

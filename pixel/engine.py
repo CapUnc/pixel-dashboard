@@ -828,15 +828,10 @@ class Engine:
             if 'nws_alerts' in self.feeds else [],
             'household': {'messages': household.live_messages(self.store, self.now()),
                           'countdowns': self.store['countdowns'], 'reminders': self.store['reminders'],
-                          'calendars': [{'name': n, 'on': bool(self.store['calendars'].get(n))} for n in
-                                        ((self.feeds['calendar'].data or {}).get('calendars') or [])]
-                          if 'calendar' in self.feeds else [],
                           'subscriptions': [{'id': c['id'], 'name': c['name'], 'on': c['on'],  # never the link
                                              'error': ((self.feeds['subscribed'].data or {}).get('errors') or {}).get(c['id'])
                                              if 'subscribed' in self.feeds else None}
-                                            for c in self.store['subscriptions']],
-                          'calendar_configured': bool((self.feeds['calendar'].data or {}).get('configured'))
-                          if 'calendar' in self.feeds else False},
+                                            for c in self.store['subscriptions']]},
             'timer': timer.state(self.timer, self.now()),
             'snooze_until': self.snooze_until.isoformat(timespec='minutes') if self.snooze_until and
             self.snooze_until > self.now() else None,
@@ -1023,10 +1018,6 @@ class Engine:
                 extras.remove_photo(str(body.get('name')))
                 if 'photos' in self.feeds:
                     self.feeds['photos'].refresh()
-            elif do == 'calendar_toggle':
-                self.store['calendars'][str(body.get('name'))] = bool(body.get('on'))
-                self.store.save()
-                self.feeds['calendar'].refresh()
             elif do == 'cal_subscribe':
                 name = str(body.get('name', '')).strip()[:40]
                 if not name:

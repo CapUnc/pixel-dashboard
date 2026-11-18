@@ -42,7 +42,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.
 - **Self-check:** `uv run python check.py` prints `ok`. Run it before every commit. Add an assert for any new logic (it's one long file of asserts, grouped by feature).
-- **Secrets:** `.env` (see `.env.example`): `PIXOO_IP`, Gemini, iCloud, Spotify.
+- **Secrets:** `.env` (see `.env.example`): `PIXOO_IP`, Gemini, Spotify.
 - **The Pixoo:** at 192.168.0.56. Check it's alive with `curl -s -X POST http://192.168.0.56/post -d '{"Command":"Channel/GetIndex"}'`.
 - **When the board freezes,** read the "pixoo push failed" lines in the log:
   - Connection reset or timeouts, and curl fails too: the Pixoo itself is hung. Unplug it and plug it back in.
@@ -68,7 +68,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - weather (NWS);
 - games and team info (`pixel/games.py`, ESPN);
 - Sleeper fantasy (`pixel/fantasy.py`);
-- household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, messages, countdowns, reminders);
+- household (`pixel/household.py`: NWS alerts, radar, subscribed calendars, messages, countdowns, reminders);
 - extras (`pixel/extras.py`: photos, stocks, news, MN history);
 - Spotify (`pixel/spotify.py`).
 - **Football's missing down:** `keep_down` (`pixel/games.py`) carries the last down over for up to 4 minutes (`down_stale`, drawn dim) unless the score, the ball or the drive changed.

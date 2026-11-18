@@ -1,14 +1,12 @@
-"""Phase 5, household: severe weather (NWS alerts and radar), iCloud calendars, reminders,
+"""Phase 5, household: severe weather (NWS alerts and radar), reminders,
 messages, countdowns and holidays. Matt's own entries (messages, countdowns, reminders)
 live in data/household.json; the console and the iPhone Shortcut change them."""
 import io
 import json
 import logging
-import os
 import re
 import threading
 import time
-import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -24,9 +22,9 @@ DATA = Path(__file__).resolve().parent.parent / 'data'
 # ---------- Matt's entries ----------
 
 class Store(dict):
-    """data/household.json: messages, countdowns, calendar switches, reminders."""
+    """data/household.json: messages, countdowns, reminders."""
     DEFAULTS = {'messages': [], 'countdowns': [],
-                'calendars': {}, 'reminders': [],
+                'reminders': [],
                 'subscriptions': []}  # calendar links: {id, name, url, on}; the url is a secret, kept here only
 
     def __init__(self, path=DATA / 'household.json'):
@@ -288,91 +286,6 @@ def clean_reminder(body):
     return r
 
 
-# ---------- iCloud calendars (CalDAV) ----------
-
-DAV = {'d': 'DAV:', 'c': 'urn:ietf:params:xml:ns:caldav'}
-
-
-def _dav(method, url, body, auth, depth='0'):
-    r = requests.request(method, url, data=body, auth=auth, timeout=30,
-                         headers={'Depth': depth, 'Content-Type': 'application/xml; charset=utf-8'})
-    r.raise_for_status()
-    return ET.fromstring(r.content)
-
-
-def _href(root, path):
-    el = root.find(f'.//{path}/d:href', DAV)
-    return el.text if el is not None else None
-
-
-_dav_cache = {}
-
-
-def icloud_calendars(auth):
-    """[(name, url)] of the account's calendars. ponytail: discovery cached until restart."""
-    if 'calendars' not in _dav_cache:
-        base = 'https://caldav.icloud.com'
-        prop = lambda p: f'<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>{p}</d:prop></d:propfind>'
-        principal = _href(_dav('PROPFIND', base + '/', prop('<d:current-user-principal/>'), auth), 'd:current-user-principal')
-        home = _href(_dav('PROPFIND', base + principal, prop('<c:calendar-home-set/>'), auth), 'c:calendar-home-set')
-        home = home if home.startswith('http') else base + home
-        root = _dav('PROPFIND', home, prop('<d:displayname/><d:resourcetype/>'), auth, depth='1')
-        cals = []
-        for resp in root.findall('d:response', DAV):
-            if resp.find('.//c:calendar', DAV) is None:
-                continue
-            name = resp.find('.//d:displayname', DAV)
-            href = resp.find('d:href', DAV).text
-            cals.append((name.text if name is not None else href, href if href.startswith('http') else
-                         home.split('/', 3)[0] + '//' + home.split('/', 3)[2] + href))
-        _dav_cache['calendars'] = cals
-    return _dav_cache['calendars']
-
-
-def _ics_events(text):
-    """SUMMARY and DTSTART of each VEVENT in server-expanded iCalendar text."""
-    text = re.sub(r'\r?\n[ \t]', '', text)  # unfold long lines
-    for block in re.findall(r'BEGIN:VEVENT(.*?)END:VEVENT', text, re.S):
-        summary = re.search(r'^SUMMARY[^:]*:(.*)$', block, re.M)
-        start = re.search(r'^DTSTART([^:]*):(\d{8})(T(\d{6})(Z?))?', block, re.M)
-        if not start:
-            continue
-        d = datetime.strptime(start[2], '%Y%m%d')
-        all_day = not start[3]
-        if not all_day:
-            d = datetime.strptime(start[2] + start[4], '%Y%m%d%H%M%S')
-            d = d.replace(tzinfo=timezone.utc).astimezone(CENTRAL) if start[5] else d.replace(tzinfo=CENTRAL)
-        else:
-            d = d.replace(tzinfo=CENTRAL)
-        yield {'title': (summary[1] if summary else 'EVENT').replace('\\,', ','), 'start': d.isoformat(),
-               'all_day': all_day}
-
-
-def fetch_calendar(store):
-    """The next 7 days of events from the iCloud calendars Matt switched on. Needs ICLOUD_USER and
-    ICLOUD_APP_PASSWORD (an app-specific password) in the environment; without them there are no events.
-    ponytail: untested against iCloud until those are set."""
-    user, pw = os.environ.get('ICLOUD_USER'), os.environ.get('ICLOUD_APP_PASSWORD')
-    if not user or not pw:
-        return {'calendars': [], 'events': [], 'configured': False}
-    auth = (user, pw)
-    cals = icloud_calendars(auth)
-    now = datetime.now(timezone.utc)
-    span = f'start="{now:%Y%m%dT000000Z}" end="{now + timedelta(days=8):%Y%m%dT000000Z}"'
-    body = ('<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data>'
-            f'<c:expand {span}/></c:calendar-data></d:prop><c:filter><c:comp-filter name="VCALENDAR">'
-            f'<c:comp-filter name="VEVENT"><c:time-range {span}/></c:comp-filter></c:comp-filter></c:filter>'
-            '</c:calendar-query>')
-    events = []
-    for name, url in cals:
-        if not store['calendars'].get(name):
-            continue  # switched off (the default) in the console
-        root = _dav('REPORT', url, body, auth, depth='1')
-        for data in root.findall('.//c:calendar-data', DAV):
-            events += [dict(e, calendar=name) for e in _ics_events(data.text or '')]
-    return {'calendars': [n for n, _ in cals], 'events': sorted(events, key=lambda e: e['start']), 'configured': True}
-
-
 # ---------- Subscribed calendars (any .ics link, like a Google calendar's secret address) ----------
 
 def ics_between(text, start, end):
@@ -427,7 +340,6 @@ def feeds(store):
         return fetch_radar() if any(wants_radar(a) for a in alerts_feed.data or []) else None
     return {'nws_alerts': alerts_feed,
             'radar': Feed('Radar (NOAA)', radar, lambda d: 300 if d else 120, stale_after=1800),
-            'calendar': Feed('iCloud calendars', lambda: fetch_calendar(store), 900, stale_after=7200),
             'subscribed': Feed('Subscribed calendars', lambda: fetch_subscriptions(store), 1800, stale_after=4 * 3600)}
 
 

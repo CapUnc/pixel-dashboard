@@ -12,8 +12,6 @@ services:
       PIXOO_IP: ${PIXOO_IP}
       NWS_CONTACT: ${NWS_CONTACT:-home display, Shakopee MN}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-      ICLOUD_USER: ${ICLOUD_USER:-}
-      ICLOUD_APP_PASSWORD: ${ICLOUD_APP_PASSWORD:-}
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
       CONSOLE_HOST: ${CONSOLE_HOST:-}  # only if the Pixoo can't reach the auto-detected address

@@ -48,27 +48,9 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 
-### Clean-up
-
-Taking out two features that were never used. Both are mostly deleting code in the same files (the household part and the Messages tab), so they go together. Model: Sonnet.
-
-#### 99. Remove the iCloud sign-in
-- **Effort** 3/5 · **Risk** medium · **Model** Sonnet
-- **Ask:** take out everything for signing in to iCloud, including the console's line "iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env...". Calendar links (subscribed calendars) stay and keep working.
-- **Where:**
-  - `pixel/household.py`: the "iCloud calendars (CalDAV)" section (`DAV`, `_dav`, `_href`, `icloud_calendars`, `fetch_calendar`), the `'calendar'` feed ("iCloud calendars"), `'calendars'` in `Store.DEFAULTS`, and the docstrings that name iCloud. Keep whatever the subscribed-calendar code still uses (check before deleting: the event parsing may be shared);
-  - `pixel/engine.py`: `calendars` and `calendar_configured` in `Engine.state`, and the `calendar_toggle` action;
-  - `pixel/slides.py`: `agenda` reads the `'calendar'` and `'subscribed'` feeds; drop `'calendar'` there and in its `SLIDES` line. The 3-day `calendar` slide (`event_calendar`, team games) is something else; leave it alone;
-  - `console/index.html`: `#calStatus`'s iCloud wording, `#calList` and the `.cal` switches (Messages tab, Calendars card);
-  - `ICLOUD_USER`/`ICLOUD_APP_PASSWORD` in `.env.example`, `compose.yaml`, `docs/nas-setup.md`; "iCloud" in `CLAUDE.md` (the Secrets line, the household feed line) and the `agenda` docstring;
-  - `check.py`: the sample `'calendar'` feed (~line 195): move its event to `'subscribed'` so the slide test still covers an event.
-- **Done when:** `grep -ri "icloud\|caldav\|calendar_configured"` finds nothing outside the changelog; `check.py` prints ok; on the Messages tab the Calendars card shows only the subscribed calendars and + Subscribe; with This week switched on, a subscribed calendar's events still show.
-- **Depends on:** nothing.
-- **Notes:** iCloud was never connected (`ICLOUD_USER` isn't in `.env`, and the saved calendar switches are empty), so nothing is lost. Risk is medium only because This week reads the same feeds: a missed reference would break that slide.
-
 ### Messages tab
 
-Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order, best after Clean-up (98 and 99 take the grocery list and the iCloud part of Calendars off this tab). Model: Sonnet.
+Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order. Model: Sonnet.
 
 #### 101. Console: the Timer card moves to the Messages tab
 - **Effort** 1/5 · **Risk** low · **Model** Sonnet or Haiku
@@ -82,8 +64,8 @@ Matt's redo of the console's Messages tab: the timer joins it, each form gets it
 - **Ask:** the Messages tab stops showing every form at once. It shows a button each for New message, Countdowns, Reminders and Timer. Tapping one opens its own page with that card (its list and its form), the way Photos, Stocks and News open from Settings now.
 - **Where:** `console/index.html`: the cards in `data-tab="messages"` move into new `data-tab` blocks (for example `#message`, `#countdowns`, `#reminders`, `#timer`), reached by their `#hash` through `route()`. The Messages tab keeps a button (a link to the hash) for each. The Photos, Stocks and Articles pages show the pattern: an eyebrow linking back, an `h1`. Check that each card's script still finds its elements once moved (they're looked up by id, so it should). A running timer could show its time left on the Timer button.
 - **Done when:** the Messages tab shows the four buttons and nothing else (Calendars: see the open question); each opens its page, and adding a message, a countdown, a reminder and starting a timer still work from those pages.
-- **Depends on:** 101. Best after 98 and 99, which remove the grocery card and shrink the Calendars card.
-- **Open questions:** the Calendars card (calendar links, kept after item 99) wasn't mentioned. A fifth button "Calendars" with its own page (recommended), or leave it as a card under the buttons, or move it to Settings?
+- **Depends on:** 101.
+- **Open questions:** the Calendars card (calendar links, now the only calendar kind) wasn't mentioned. A fifth button "Calendars" with its own page (recommended), or leave it as a card under the buttons, or move it to Settings?
 
 #### 103. Console: a back arrow on every page opened from another page
 - **Effort** 2/5 · **Risk** low · **Model** Sonnet or Haiku

@@ -217,8 +217,6 @@ nav a[aria-current=page]{color:var(--teal)}
     </section>
     <section>
       <h2>Calendars</h2>
-      <p class="muted" id="calStatus"></p>
-      <div id="calList"></div>
       <div id="subList"></div>
       <details id="subBox"><summary class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none">+ Subscribe</summary>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
@@ -669,8 +667,7 @@ document.querySelectorAll('.snooze').forEach(b => b.onclick = () =>
   act({do: 'snooze', minutes: b.dataset.minutes === 'until8' ? 'until8' : Number(b.dataset.minutes)}));
 let householdShown = '';
 function renderHousehold(h) {
-  $('#calStatus').textContent = h.calendar_configured ? 'Switch on the calendars to show on the display.' : 'iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display. Calendar links below work without it.';
-  const key = JSON.stringify([h.messages, h.countdowns, h.reminders, h.calendars, h.subscriptions]);
+  const key = JSON.stringify([h.messages, h.countdowns, h.reminders, h.subscriptions]);
   if (key === householdShown) return;
   householdShown = key;
   const day = iso => new Date(iso).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
@@ -679,14 +676,12 @@ function renderHousehold(h) {
   reminders = h.reminders;
   $('#remList').innerHTML = h.reminders.map(r => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(r.picture)}</span><span style="flex:1">${esc(r.text)}<br><span class="muted">${remDetail(r)}</span></span><button type="button" class="btn remEdit" data-id="${esc(r.id)}" style="flex:none;width:64px">Edit</button><button type="button" class="btn del" data-do="reminder_delete" data-id="${esc(r.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   document.querySelectorAll('.remEdit').forEach(b => b.onclick = () => remLoad(reminders.find(r => r.id === b.dataset.id)));
-  $('#calList').innerHTML = h.calendars.map(c => `<div class="row"><span>${esc(c.name)}</span><button type="button" class="switch cal" data-name="${esc(c.name)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button></div>`).join('');
   $('#subList').innerHTML = h.subscriptions.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted${c.error ? ' amber' : ''}">${c.error ? 'Not loading: ' + esc(c.error) : 'Subscribed'}</span></span>
     <button type="button" class="switch sub" data-id="${esc(c.id)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button>
     <button type="button" class="btn subDel" data-id="${esc(c.id)}" style="flex:none;width:44px" aria-label="Remove ${esc(c.name)}">×</button></div>`).join('');
   document.querySelectorAll('.sub').forEach(b => b.onclick = () => act({do: 'cal_sub_toggle', id: b.dataset.id, on: b.getAttribute('aria-pressed') !== 'true'}));
   document.querySelectorAll('.subDel').forEach(b => b.onclick = () => confirm('Remove this calendar?') && act({do: 'cal_unsubscribe', id: b.dataset.id}));
   document.querySelectorAll('.del').forEach(b => b.onclick = () => act({do: b.dataset.do, id: b.dataset.id}));
-  document.querySelectorAll('.cal').forEach(b => b.onclick = () => act({do: 'calendar_toggle', name: b.dataset.name, on: b.getAttribute('aria-pressed') !== 'true'}));
 }
 $('#msgKeep').onchange = () => $('#msgHours').style.display = $('#msgKeep').value === 'custom' ? '' : 'none';
 // Emoji pictures (to do 67): tap a common one, or type any into the box; the preview is the real slide.
