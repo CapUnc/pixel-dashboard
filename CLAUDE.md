@@ -136,7 +136,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 
 **ESPN quirks that bit us:**
 - Plays get relabelled minutes later (a layup becomes a dunk), so dunks are re-checked every poll.
-- Sleeper has no basketball lock status; Matt marks locks in the console.
+- Sleeper has no basketball lock status, and its mid-week points don't follow Matt's locks (item 62 is working this out). The console's Locks panel was removed on 2026-10-28.
 - ESPN has no win probability for the NHL or MLS.
 
 ## Drawing animations

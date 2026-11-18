@@ -8,12 +8,11 @@ Next number: 95 · Last docs audit: 2026-11-18, through item 91
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
-- **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
+- **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It's live on the board since the restarts on 2026-11-18, so it comes up on the next Vikings–Packers day. Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
 - **Look at the slide redesigns on the board (to do 79, 67, 66, 91, 56):** built 2026-11-18 and running. Forecast: the chance and its bar under each day. Messages: send one with an emoji from your phone (check the preview, and that an emoji typed from the phone's keyboard works). Countdowns: the 12 days / 1 day / On the day preview in the form; on the board, Mommy's comes up from Dec 27. Christmas: Settings, Features, Christmas countdown, Preview, then Show on the board (it starts by itself on Nov 30). This week: switch it on in Settings to see it (it's still off). I checked each in the console and the self-check, not on the real board.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
-
 - **Look at the new console pages (to do 88, 89, 90):** Settings, Features: Stocks has Manage (prices, add and remove) and News has View Articles. On the Teams tab each league heading has its logo. I checked Stocks and the logos in the browser; the Articles page was empty just after the restart, so check it has headlines. Add and remove a ticker once, on your phone.
 
 ## Questions answered
@@ -109,7 +108,7 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 - **How it moves:**
   - **Once per showing:** the clock faces play a short animation when they come up, then hold a still picture (`ctx.intro`). A plane crossing once each time the slide comes up works today, like the disc golf throw.
   - **Always flying:** a plane flying the whole time would be one looping animation, the way scrolling text works now. It has to be remade each minute as the time changes, which the flip clock already does.
-- **Next:** no mock-ups yet, as you asked. Item 76 starts when you send the skyline reference.
+- **Next:** no mock-ups yet, as you asked. It's now part 5 of item 19 (parked), and starts when you send the skyline reference.
 
 ## Inbox
 
@@ -165,9 +164,7 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
   - **C. Sleeper's private app service**, using his login token. It could get both teams' locks, but: the token is his whole account (lineups, drops, chat, any money on Sleeper), it sits in `.env`, the service can change without notice, it's likely against Sleeper's terms, tokens expire, and it isn't confirmed to report locks. Not recommended; only if nothing else gives a total he can trust.
   - **D. Keep the number, labelled "SLEEPER".** The smallest change, but not useful.
   - **Recommended:** prove the cause first, then B, plus A's tap only to quiet LOCK? for players he's already locked.
-- **Stale docs, fix in the build:** the console Locks panel was removed on 2026-10-28, but `CLAUDE.md` ("Matt marks locks in the console") and the comment at the top of the basketball part of `pixel/fantasy.py` still say locks are marked in the console.
-
-
+- **Stale comment, fix in the build:** the console Locks panel was removed on 2026-10-28, but the comment at the top of the basketball part of `pixel/fantasy.py` still says locks are marked in the console. (`CLAUDE.md` was fixed 2026-11-18.)
 
 ### Reminders
 
@@ -226,7 +223,6 @@ Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.
 - **Depends on:** part 5 needs Matt's skyline reference image.
 - **Notes:** big for one session; it can be built a part at a time ("do 19 part 2"), keeping this one item.
 
-
 ## Long-term ideas
 
 Not planned. Kept so they aren't forgotten. Moved here from the old `docs/future-ideas.md`; these were left out to get a working display first.
@@ -235,7 +231,7 @@ Not planned. Kept so they aren't forgotten. Moved here from the old `docs/future
 - **Team-stat top-5 flags**: the team page flags players in their league's top 5; flagging the team itself (top 5 in points per game, etc.) needs standings-wide stats for every team.
 - **MLS top-5 flags**: ESPN has no MLS leader list.
 - **Boost**: the spec's 2-hour extra screen time for one team or league.
-- **AI-drawn message pictures**: messages take none, an icon, or an approved asset for now.
+- **AI-drawn message pictures**: messages take an emoji since to do 67 (2026-11-18); a picture drawn to order would be the next step.
 - **Make the app usable by anyone** (Matt, 2026-11-18, a future idea, possibly a big change): build it as if anyone could use it, with nothing personal to Matt hard-coded. It must behave exactly as it does now for him, but he could hand someone the code and they would set it up for themselves from the console settings: for example the Spotify sign-in, the weather location (a zip code), teams, fantasy leagues, calendars, the Pixoo's address and the like. The one exception is Claude access, since he is still developing it with Claude. **Must not make him set anything up again:** his current settings are migrated automatically, so nothing changes for him. First step when it is planned: list everything personal that is hard-coded or only in `.env` (for example the weather point, `games.TEAMS`, the Sleeper leagues, the Pixoo's IP, the Mac's name in the console address) and decide which belong in settings. Needs a plan and his sign-off before it is built; effort and risk are both high.
 - **The NAS move** (Matt, 2026-11-18, moved here from Waiting on you): build the Docker image once, either with Docker Desktop on the Mac or on the NAS, so the display can run there. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys). The photos folder is mounted writable, so uploads work there too. Until then the Mac runs it.
 - **The last play after a football score** (question 83, option 2, moved here 2026-11-18 when to do 82 was checked): after a score, a turnover or a break, the live football slide's bottom half is empty because ESPN sends no down. It could show the last play there, e.g. "TD 12 YD PASS" (ESPN sends it with the game data). Needs a mock-up first.
