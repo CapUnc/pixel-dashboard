@@ -10,19 +10,9 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
-- **Watch the scrolling on the board:** long song titles and names now scroll as one looping GIF, a pixel at a time (to do 13). The Pixoo fetches it fine, but nobody has seen it yet. Say if it looks smooth, or film it in slow motion.
 - **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
-- **Review Fantasy odds flip on the review page (to do 40):** the new wording, FAVORED! or UNDERDOG, then ODDS FLIPPED. The rest of group 1 is approved.
 - **Review on the review page:** Red card (the walk-off, 33), Second yellow (32), and the two soccer shootout kicks (34); the hockey shootout pair is approved. A soccer shootout replay can be played from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN`.
 - **Review again on the review page (to dos 29 and 30):** Soccer goal, the three penalty kicks, Own goal, Yellow card, Home run, Walk-off and Run scored. You approved them before they got the new end card, so they're back in To review.
-- **Try the new console pieces (to dos 41 to 45):**
-  - Teams: follow a team for a week, and watch it drop off by itself after its final.
-  - Photos: the + beside Photos in Settings, from your phone (http://Matts-Mac-mini.local:8064).
-  - On the NAS move, the photos folder is now mounted writable, so uploads work there too.
-- **Check the 2026-11-14 fixes on the board:**
-  - Anything you switch on or add in the console (a feature, a calendar, a message, a countdown) should go up on the board straight away.
-  - Up next on Home should only list slides that really show.
-  - Fantasy standings should start at the bottom and scroll up to first place. They show only on days without NFL games, so nobody has seen it on the board yet.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Watch a team's record after a game (to do 55):** a few minutes after a final, its team page should show the new record and the game as the last result.
 - **Look at the 3-day calendar after a game (to do 75):** the game should stay in its day with W or L where the time was, and live games show NOW.
@@ -32,7 +22,6 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
 - **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
 - **Look at the Teams tab (to do 65):** two closed sections with counts; open one, then the other (the first should close), and reload to see it stay open. It was built without a mock-up, so say if the look should change.
-- **Try Settings, Photos, Manage on your phone (to do 69):** the grid, tapping a photo, saving a crop, and removing one. The first visit after a restart can be slow while the small pictures are made.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 - **Open Settings, News, Headlines on the board (to do 63):** the list should match what the board is showing, and each headline should open its article.
 - **Add a stock in Settings, Stocks, My stocks (to do 74):** it should show on the TODAY and 1 MONTH slides after the next refresh, on a second page if there are more than two. I added and removed AAPL through the console's service to check, then took it off.
@@ -161,6 +150,7 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 Raw requests, not sorted yet. Run triage to turn them into items.
 
 - (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79 and clear question 78.
+- (2026-11-18) Live game with three-digit scores (to do 84, the stat label such as PTS, REB or AST between the two scores on a live basketball slide): Matt hasn't seen it on the board and asks: "Mock one up and show me what it would look like." Make a mock-up of the live slide with three-digit scores on both sides and show it to him; the Waiting on you line for to do 84 stays until he's seen it.
 
 ## Build list
 
