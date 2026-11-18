@@ -651,6 +651,33 @@ def _plays(abbr):
     return lambda e: abbr in (c['team']['abbreviation'] for c in e['competitions'][0]['competitors'])
 
 
+DOWN_KEEP_SECONDS = 240  # how long the last down and field strip stay up while ESPN sends none
+NEW_DRIVE = ('INTERCEPT', 'FUMBLE', 'PUNT', 'KICK', 'TOUCHDOWN', 'FIELD GOAL', 'SAFETY', 'TURNOVER', 'ON DOWNS')
+
+
+def keep_down(prev, game, last_play, now):
+    """ESPN leaves the down out after a score, on kickoffs, timeouts, reviews and TV breaks, and the football slide went
+    half blank (to do 82). Carry the last down, distance and field strip over for a few minutes, marked `down_stale` so
+    the slide draws them dim. They are dropped when the score or the team with the ball changes, when the last play
+    ended a drive (turnover, punt, kick, score), and when a break starts, since then the down belongs to a drive that
+    is over."""
+    if game.get('sport') != 'football' or game.get('state') != 'in' or game.get('break'):
+        return
+    if game.get('down'):
+        game['down_at'] = now  # when a real down was last seen
+        return
+    if not prev or prev.get('id') != game.get('id') or not prev.get('down'):
+        return
+    same_score = all(prev[s]['score'] == game[s]['score'] for s in ('left', 'right'))
+    same_ball = game.get('possession') in (None, prev.get('possession'))
+    text = ' '.join(str(x) for x in ((last_play or {}).get('text'), ((last_play or {}).get('type') or {}).get('text'))).upper()
+    if same_score and same_ball and not any(w in text for w in NEW_DRIVE) and now - prev['down_at'] < DOWN_KEEP_SECONDS:
+        for k in ('down', 'distance', 'goal', 'spot', 'ball', 'red_zone', 'down_at'):
+            game[k] = prev[k]
+        game['possession'] = prev.get('possession')
+        game['down_stale'] = True
+
+
 class GameFeed(Feed):
     """One game today (a team's, or a league's championship). Every poll while it's live, and the first one
     after, is recorded for replay."""
@@ -678,6 +705,8 @@ class GameFeed(Feed):
     def parse(self, raw):
         game = parse_game(raw, self.ours, self.sport)
         prev = self._prev
+        keep_down(prev, game, (((raw.get('event') or {}).get('competitions') or [{}])[0].get('situation') or {}).get('lastPlay'),
+                  time.time())
         try:
             found = alerts.detect(self._prev, game, raw, self._memory)
             for a in found:

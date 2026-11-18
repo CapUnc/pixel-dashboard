@@ -699,9 +699,13 @@ def live_game(feed_name):
         row = top + 17
         if game['sport'] == 'football' and game.get('down'):
             down = f"{ORDINAL.get(game['down'], '')} {'GOAL' if game['goal'] else game['distance']}"
-            draw_text(img, (0, row), down, WHITE)
-            draw_right(img, W - 1, row, game['spot'], GRAY)
-            field_strip(img, d, game, lc, rc, row + 8, flash=ctx.now.second % 2 == 0)
+            stale = game.get('down_stale')  # ESPN sent no down for now: the last one stays, dim (to do 82)
+            draw_text(img, (0, row), down, DIM if stale else WHITE)
+            draw_right(img, W - 1, row, game['spot'], DIM if stale else GRAY)
+            field_strip(img, d, game, lc, rc, row + 8, flash=ctx.now.second % 2 == 0 and not stale)
+            if stale:
+                box = (0, row + 8, W, row + 13)
+                img.paste(img.crop(box).point(lambda v: v // 2), box)
         elif game['sport'] == 'baseball' and game['label'].startswith(('MID', 'END')) and game.get('due_up'):
             # between innings: who's due up for the team coming to bat (the home team after MID, away after END)
             home = 'left' if left['home'] else 'right'

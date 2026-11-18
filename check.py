@@ -669,6 +669,28 @@ assert not info_refresh_due({'id': '7', 'over': False, 'ended_at': 1000.0}, _don
 assert info_refresh_due(_gd, _done, 1000.0) and not info_refresh_due(_gd, _done, 1300.0)
 assert info_refresh_due(_gd, _done, 1700.0) and not info_refresh_due(_gd, _done, 1800.0)
 assert not info_refresh_due(dict(_gd, id='8', ended_at=0.0), set(), 100000.0)  # an old final after a restart: no refresh
+# Football: when ESPN sends no down, the last one stays dim for a few minutes, unless the drive is over (to do 82)
+from pixel.games import keep_down
+_fb = lambda **k: dict({'id': 'g', 'sport': 'football', 'state': 'in', 'left': {'score': 7}, 'right': {'score': 0}, 'possession': 'left',
+                        'down': None}, **k)
+_d1 = _fb(down=2, distance=7, goal=False, spot='GB 34', ball=66, red_zone=False)
+keep_down(None, _d1, None, 1000.0)
+assert _d1['down_at'] == 1000.0 and 'down_stale' not in _d1
+_d2 = _fb()
+keep_down(_d1, _d2, {'text': 'timeout', 'type': {'text': 'Official Timeout'}}, 1100.0)
+assert _d2['down'] == 2 and _d2['spot'] == 'GB 34' and _d2['down_stale'] and _d2['down_at'] == 1000.0
+_d3 = _fb()
+keep_down(_d2, _d3, None, 1200.0)  # still blank: carried on again
+assert _d3['down_stale']
+for _why, _g, _lp in (('too long', _fb(), None), ('score', _fb(left={'score': 10}), None), ('ball changed', _fb(possession='right'), None),
+                      ('punt', _fb(), {'type': {'text': 'Punt'}}), ('kickoff', _fb(), {'text': 'J.Smith kicks off'}),
+                      ('break', _fb(**{'break': True}), None)):
+    keep_down(_d1, _g, _lp, 1000.0 + (300 if _why == 'too long' else 60))
+    assert not _g.get('down'), _why
+_img = _SL['vikings'][0](SimpleNamespace(now=datetime(2026, 11, 15, 13, 0, tzinfo=TZ), settings={'seconds_per_slide': 30}, elapsed=0,
+                                         scrolls=[], cycle=0, slot=0, feeds={'vikings': SimpleNamespace(data=dict(
+                                             G.SAMPLE_GAMES['vikings'], down_stale=True))}))
+assert _img.crop((0, 38, 60, 52)).getbbox()  # the strip is still drawn, dim
 # Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
 _h8 = copy.deepcopy(HOOPS_SAMPLE)
 for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:

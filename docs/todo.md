@@ -29,6 +29,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Watch a team's record after a game (to do 55):** a few minutes after a final, its team page should show the new record and the game as the last result.
 - **Look at the 3-day calendar after a game (to do 75):** the game should stay in its day with W or L where the time was, and live games show NOW.
+- **Watch a live football game (to do 82):** during a timeout or review mid-drive, the down and field strip should stay up, dimmer. After a score the bottom half is still empty by design (question 83 option 2, if you want it).
 - **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
@@ -166,17 +167,6 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 
 **My pick:** 1 and 2 together. Item 79 holds the change; it needs your pick from a mock-up.
 
-#### 83. Football: what to show when the down and distance go missing
-**Why it happens** (item 82): ESPN leaves the down out while nothing is being played: after a score and during the kickoff, timeouts, reviews and TV breaks. The slide then draws nothing in the bottom half.
-
-**Options:**
-1. **Keep the last down and field strip, dimmed,** until a new one arrives (for a few minutes at most). No mock-up needed. But after a score or a turnover the old down belongs to the other team's drive, so it has to be dropped then.
-2. **Show the last play in that space,** e.g. "TD 12 YD PASS". ESPN sends the last play with the game data; the board already reads it for the win chance. It fills the gap with something true. Needs a mock-up.
-3. **Show timeouts left for each team.** ESPN should send these too (to be checked in a recording). Good during breaks.
-4. **Switch to a bigger-score layout** while there's no down. Clean, but the slide would jump between two layouts often.
-
-**My pick:** 1 for short gaps, and 2 after a score, a turnover or a break. Option 1 can be built straight away; 2 needs a quick mock-up.
-
 ## Inbox
 
 Raw requests, not sorted yet. Run triage to turn them into items.
@@ -184,18 +174,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Game day fixes
-
-Data around a game that is stale or missing: the team page, the 3-day calendar and the live football slide. Model: Sonnet.
-
-#### 82. Live football slide: don't go half blank when the down is missing
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** when ESPN's data has no down and distance (after a score, kickoffs, timeouts, reviews, TV breaks), the live football slide doesn't sit with an empty bottom half. Build the option Matt picks in question 83. Seen in Indiana vs USC (college), Q1 8:18, 7-0.
-- **Where:** `live_game` in `pixel/slides.py`, the football part: it draws the down line and `field_strip` only when `game.get('down')`. `pixel/games.py` (around line 464) sets `down` to `None` when ESPN's situation has no down or no `possessionText`. The last play is in the situation as `lastPlay`.
-- **Done when:** replaying a recorded game through a score and a timeout never shows an empty bottom half. `check.py` replays one and checks.
-- **Depends on:** Matt's pick in question 83.
-- **Notes:** first check that game's recording (`data/recordings/`) and `data/logs/pixel.log`, to confirm ESPN left the down out rather than the feed failing (a failing feed shows the stale-data frame instead).
 
 ### Fantasy basketball
 
