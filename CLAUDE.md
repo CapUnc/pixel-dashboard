@@ -37,7 +37,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - **Log:** `data/logs/pixel.log`. There are always "Connection pool is full" warnings at start-up; they're harmless.
 - **Console:** http://localhost:8064 (`console/index.html` plus `pixel/web.py`).
   - Shows the live view, settings and messages, and can play any alert sample or show any slide.
-  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles), each a `data-tab` reached by its `#hash`.
+  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles). Messages is five buttons (New message, Countdowns, Reminders, Timer, Calendars), each opening its own page. Each page is a `data-tab` reached by its `#hash` (`#newmessage`, `#countdowns`, `#reminders`, `#timer`, `#calendars`).
   - On Matt's phone: http://192.168.0.64:8064, or http://Matts-Mac-mini.local:8064 if the address changes.
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.
@@ -106,7 +106,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 **Countdowns** (`pixel/countdowns.py`, the `countdown` slide): one look for every type. A calendar page from 30 days to 2; at 1 day the page hops (a looping GIF); on the day a cake (birthday), linked rings (anniversary) or fireworks with TODAY! and the countdown's emoji (Other). `frames()` returns one still or `N` looping frames; the slide hands loops to the board with `ctx.intro = (..., True)`.
 - **Christmas** is its own slide (`christmas`, switch `christmas` in Settings, Features), drawn in the same file: from 25 days out the scene fills in (`xmas_stage`), and on the day it loops and takes the day from the `holiday` slide. The console's preview can force any day for one turn (`{"do":"show","slide":"christmas","days":N}`).
 
-**The timer** (to do 92, `pixel/timer.py`, the `timer` slide): set on Messages, Timer (actions `timer_start` with `minutes` or `until`, and `stay`; `timer_stop`). One at a time, whole minutes, under 3 hours, held only in `Engine.timer`, so a restart clears it.
+**The timer** (to do 92, `pixel/timer.py`, the `timer` slide): set on Messages, Timer page (actions `timer_start` with `minutes` or `until`, and `stay`; `timer_stop`). One at a time, whole minutes, under 3 hours, held only in `Engine.timer`, so a restart clears it.
 - Until the last 5 minutes it shows TIMER and the time left; then a sand timer (after Matt's picture) that runs out with it.
 - "Stay on screen" takes the screen like New Year's Eve (`timer.takes_screen` in `Engine.tick`); "Take turns" is a slide in the rotation. Either way the last 30 seconds and a minute of ALL DONE! take the screen.
 - The timer wins over alerts: none starts from 50 seconds before the takeover (`timer.holds_alerts`; they wait in the queue), and one still playing (a win screen runs a minute) is cut off (`Engine.cut`, `Output.cut`).

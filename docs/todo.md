@@ -53,27 +53,19 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 
 Matt's redo of the console's Messages tab: the timer joins it, each form gets its own page, pages get a back arrow, the buttons get icons. Built in this order. Model: Sonnet.
 
-#### 102. Console: the Messages tab as buttons, each opening its own page
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the Messages tab stops showing every form at once. It shows a button each for New message, Countdowns, Reminders, Timer and Calendars. Tapping one opens its own page with that card (its list and its form), the way Photos, Stocks and News open from Settings now.
-- **Where:** `console/index.html`: the cards in `data-tab="messages"` move into new `data-tab` blocks (for example `#message`, `#countdowns`, `#reminders`, `#timer`), reached by their `#hash` through `route()`. The Messages tab keeps a button (a link to the hash) for each. The Photos, Stocks and Articles pages show the pattern: an eyebrow linking back, an `h1`. Check that each card's script still finds its elements once moved (they're looked up by id, so it should). A running timer could show its time left on the Timer button.
-- **Done when:** the Messages tab shows the five buttons and nothing else; each opens its page, and adding a message, a countdown, a reminder, subscribing a calendar and starting a timer still work from those pages.
-- **Depends on:** nothing.
-- **Matt's answer (2026-11-18):** Calendars gets its own button and page too, so five buttons: New message, Countdowns, Reminders, Timer, Calendars.
-
 #### 103. Console: a back arrow on every page opened from another page
 - **Effort** 2/5 · **Risk** low · **Model** Sonnet or Haiku
-- **Ask:** every page opened from another page gets a back arrow at the top left that returns to where you came from: the new Messages pages (item 102), and Photos ("Manage"), Stocks ("Manage") and Articles ("View Articles") from Settings, Features.
+- **Ask:** every page opened from another page gets a back arrow at the top left that returns to where you came from: the five Messages pages (built in item 102), and Photos ("Manage"), Stocks ("Manage") and Articles ("View Articles") from Settings, Features.
 - **Where:** `console/index.html`: those pages' headers, now `<p class="eyebrow"><a href="#settings">Settings</a></p><h1>…</h1>`. An arrow link to the parent tab's hash (`#settings`, `#messages`) is enough, since each page has one parent; it should look like the nav's line icons (inline SVG, at least 44 px to tap).
 - **Done when:** each of those pages has the arrow at the top left, and tapping it goes back to Settings or Messages.
-- **Depends on:** 102 (for the Messages pages; the Settings pages can be done first).
+- **Depends on:** nothing.
 
 #### 104. Console: icons for the Messages buttons, made with Gemini
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
 - **Ask:** give each Messages button (New message, Countdowns, Reminders, Timer, and Calendars if it gets one) an icon that fits it. Matt says to make them with the Gemini connection (the key in `.env`).
-- **Where:** a one-off script (not part of the service) that asks a Gemini image model for each icon; the results saved under `console/` and used by the buttons from item 102. `pixel/extras.py` (`gemini_json`) shows how the key is read; that's text only, so the image call is new. The key lists these image models (checked 2026-11-18): `gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`. Listing them doesn't prove the key may use them (they may need billing); try one first.
+- **Where:** a one-off script (not part of the service) that asks a Gemini image model for each icon; the results saved under `console/` and used by the Messages buttons (built in item 102). `pixel/extras.py` (`gemini_json`) shows how the key is read; that's text only, so the image call is new. The key lists these image models (checked 2026-11-18): `gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`. Listing them doesn't prove the key may use them (they may need billing); try one first.
 - **Done when:** Matt OKs the icons (show him a sheet of them first: art needs his sign-off), and each button shows its icon, clear at phone size on the dark console.
-- **Depends on:** 102.
+- **Depends on:** nothing (the Messages buttons from item 102 are built).
 - **Notes:** `CLAUDE.md` says Gemini can't draw usable 16×16 icons. That was for the LED board's tiny pixel icons; these are phone-screen icons at about 24–40 px, where Gemini should do better. If they come out muddy, line icons drawn by hand in SVG (like the nav bar's) are the fallback; ask Matt.
 
 ### Timer
