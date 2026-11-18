@@ -2,9 +2,9 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 91 · Last docs audit: none yet
+Next number: 92 · Last docs audit: none yet
 
-Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
+Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`. Mock-ups for the Slide redesigns group are in `exports/slides-2026-11-18/` (made by `exports/mockup-code/slides.py`).
 
 ## Waiting on you
 
@@ -20,14 +20,6 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 ## Questions answered
 
 Read these, then say "done with N".
-
-#### 57. Should an AI (Haiku) shorten the This week event titles?
-**Short answer: not first.** Try simple rules plus a short name you set for repeating events. Add AI only if that isn't enough, and only if you're happy for calendar titles to leave the house.
-- **The real problem is room.** After the icon, day and time, a row has about 8 to 10 letters left. `agenda` in `pixel/slides.py` cuts the title to fit (`_fit`).
-- **Rules do most of it:** drop filler words ("appointment", "the", "with"), use short forms (DR, APPT, PRAC), and let you give a repeating event a nickname once in the console (Soccer practice → SOCCER).
-- **AI would do it well:** ask for a 2-word label for each new title and keep the answer. Titles rarely change, so that's a handful of calls a week and costs next to nothing. If the AI is down, the rules take over.
-- **Which AI:** Gemini is already wired in (`gemini_json` in `pixel/extras.py`, with a cheaper fallback model). A Claude model like Haiku would do the job just as well, but it means a second account and key for no gain.
-- **A decision for you:** `gemini_json` is written to send out only public text (headlines, history). Calendar titles are private (names, doctors, places). Sending them to Google or Anthropic changes that rule.
 
 #### 58. TONIGHT slide: how to tell a live player from a finished one
 **Today:** each row is a name (teal is yours, coral is theirs) and points. The points are white while his game is on. When it's final they turn green (your player) or red (theirs) (`_hoops_value` in `pixel/slides.py`). So colour is doing three jobs at once, which is why it doesn't read. (Earlier, green and red meant beat or missed projection: changelog 2026-11-02, "Tonight list".)
@@ -138,15 +130,31 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 - **Where:** `hoops_versus` (the matchup slide, "SO FAR") shows `my_pts` straight from Sleeper's matchup `points` (`fetch_hoops` in `pixel/fantasy.py`). Also `hoops_matchup` (TONIGHT), HOT and LOCK? in `pixel/slides.py`.
 - **Done when:** first, a written cause backed by that night's data; then a plan and mock-ups Matt OKs; then the build.
 - **Depends on:** nothing. The TONIGHT colours (question 58) can be folded in.
-- **Notes:**
-  - Known cause, from the changelog (2026-10-28, "Locks"): Sleeper's public data ignores Lock-In. It counts each unlocked starter's latest game and says nothing about locks. That day it said 424.3 when his real locked total was 411.1. So the board's total goes wrong whenever his locks differ from his players' latest games, in either direction.
-  - An older entry (2026-10-28, "Fantasy basketball, simpler") says totals leave out tonight's points while games are on. Check whether that's still true: it alone would make a Friday-night total low.
-  - Stale docs: the console Locks panel was removed then, but `CLAUDE.md` ("Matt marks locks in the console") and a comment at the top of the basketball part of `pixel/fantasy.py` still say locks are marked in the console. Fix both here.
-  - Ideas for the redesign:
-    - Bring back a simple "I locked him" tap in the console, so the board can work out the real total.
-    - Or drop the total and show what he can act on: who's still to play, who's worth locking.
-    - Or label it "SLEEPER" so it isn't mistaken for the real number.
-  - Data for Friday: `data/logs/pixel.log`, and Sleeper's matchups for that week.
+- **Status (2026-11-18):** cause found but not yet proven live. Waiting on the live test below. **No redesign decision until it's in (Matt's call).**
+- **Next steps:**
+  1. Morning of Thu 11-19 ("check 62"): read week 5's Sleeper matchup for roster 10 and compare Walter and Thomas with their Wednesday box scores (method below).
+  2. Fri 11-20: the same for Dosunmu after his Thursday game.
+  3. Tell Matt the result, then he picks a direction (options below). Then the plan and mock-ups for his sign-off, then the build.
+- **Live test, week 5** (set up with Matt, 2026-11-18). Sleeper at 3 pm Wed 11-18, total 252.3:
+  - Ja'Kobe Walter (TOR): locked at 32.2 from Tuesday; plays Wed 11-18, 6:30 pm CT. **The test:** if Sleeper shows his Wednesday game instead of 32.2, the cause is proven. If it stays 32.2, Sleeper follows locks live and Friday's low number has another cause.
+  - Meleek Thomas (CLE): not locked, 26.7 from Monday; plays Wed 11-18, 6 pm CT. **The control:** his number should switch to Wednesday's game either way.
+  - Ayo Dosunmu (MIN): locked at 41.3 from Tuesday; plays Thu 11-19 vs the Knicks (Matt thought Wednesday). A second test.
+  - The games don't need watching live: mid-week the next morning is enough, as long as the new game's score isn't the same as the locked one.
+- **Method:** league `1411492642612600832`, Matt is roster 10. Sleeper `matchups/<week>` gives `starters` and `starters_points`. Each game's points come from ESPN box scores scored with the league's `scoring_settings` (`nba_today` and `hoops_points` in `pixel/fantasy.py`). Weeks run Monday to Sunday (week 4 = Nov 9 to 15, week 5 = Nov 16 to 22).
+- **Findings so far** (checked 2026-11-18):
+  - The board shows Sleeper's `points` as is. The old "leave out tonight's points" rule is gone.
+  - The log holds no Sleeper numbers, so Friday's exact figure can't be read back.
+  - Sleeper's *final* week-4 numbers do follow his locks: Flagg counts 74.0 from Monday (he played 3 more games), Wembanyama 83.7 from Monday, VanVleet 38.4 and Thomas 25.3 from Tuesday, SGA 52.3 from Thursday. Final total 451.1.
+  - **Likely cause:** mid-week, Sleeper's public numbers show each starter's latest game, and only apply his locks when the week settles. On Friday night that would have shown Wembanyama 45.4 (not 83.7), VanVleet 26.9 (not 38.4), and Flagg and Thomas at whatever their Friday games had reached (not 74.0 and 25.3). That's about 90 to 120 points low. It fits the 2026-10-28 check too (424.3 shown, 411.1 real).
+  - The opponent's number has the same problem, so UP/DOWN can't be trusted mid-week either.
+  - Lineup moves count at once: Collier and Watson count 0 in week 4 despite 3 games each, and Wolf counted 0 this week until he was moved in (his 6.9 showed by 3 pm on 11-18).
+- **Options discussed with Matt (no pick yet):**
+  - **A. Tap to lock in the console.** The board works out his real total from box scores (locked games, plus the latest game for the rest). It's right for his side, but quietly wrong if he forgets a tap. It still can't know the opponent's locks.
+  - **B. Show only what he can act on.** No totals mid-week. Show tonight's players against their projections, each starter's best game so far, games left, and LOCK? when a game beats his best. The total comes back once the week is final. LOCK? may nag about a player he's already locked.
+  - **C. Sleeper's private app service**, using his login token. It could get both teams' locks, but: the token is his whole account (lineups, drops, chat, any money on Sleeper), it sits in `.env`, the service can change without notice, it's likely against Sleeper's terms, tokens expire, and it isn't confirmed to report locks. Not recommended; only if nothing else gives a total he can trust.
+  - **D. Keep the number, labelled "SLEEPER".** The smallest change, but not useful.
+  - **Recommended:** prove the cause first, then B, plus A's tap only to quiet LOCK? for players he's already locked.
+- **Stale docs, fix in the build:** the console Locks panel was removed on 2026-10-28, but `CLAUDE.md` ("Matt marks locks in the console") and the comment at the top of the basketball part of `pixel/fantasy.py` still say locks are marked in the console.
 
 
 
@@ -159,28 +167,50 @@ Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 - **Ask:** the 3-day forecast fills its screen, instead of leaving the bottom quarter empty on dry days.
 - **Where:** `forecast` in `pixel/slides.py`; the weather data from `fetch_weather` and `_days` in `pixel/feeds.py`.
 - **Matt's pick (question 78, option 1, 2026-11-18):** always show the chance of rain or snow, as a small bar plus the number, so the bottom row is never empty, even at 0%.
-- **Done when:** a mock-up of option 1 is signed off, it's built, and Matt sees it on the board.
-- **Depends on:** nothing (the pick is made; the mock-up still needs his yes).
-
-#### 66. Birthday countdowns: mock-ups
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** show Matt mock-ups of how the countdown slide could look for birthdays (3 or 4 looks, for the days before and for the day itself), then build the one he picks. Nothing changes on the board until he picks.
-- **Where:** `countdown` in `pixel/slides.py` (today: an icon, the name and the days left; on the day, falling confetti and TODAY!). The text comes from `household.countdown_text`; the cake icon is in `pixel/icons.py`.
-- **Done when:** the mock-up sheet is made, Matt picks one, and it's built and seen on the board.
+- **Mock-up pick (2026-11-18): option A** in `exports/slides-2026-11-18/79-forecast.png`: the chance as a number (blue from 30%, dim under), and under it a 16-pixel bar, a dark track filled in blue. The bottom is never empty. Show the exact number from the forecast (1% shows 1%), not rounded like the mock-up (Matt, 2026-11-18). The code is `forecast_sheet` in `exports/mockup-code/slides.py`.
+- **Done when:** it's built and Matt sees it on the board.
 - **Depends on:** nothing.
-- **Notes:** countdowns show for the 30 days before. Christmas uses the same slide.
+
+#### 66. Countdowns: one look for every type
+- **Effort** 3/5 · **Risk** low · **Model** Sonnet
+- **Ask:** redo the countdown slide so any countdown Matt adds, of any type, looks good, leading up and on the day. Christmas is no longer part of it (see 91).
+- **Where:** `countdown` in `pixel/slides.py` (today: an icon, the name and the days left; on the day, falling confetti and TODAY!). The text comes from `household.countdown_text`. The console's countdown types are Birthday, Anniversary and Other (`#cdType` in `console/index.html`).
+- **Matt's picks (2026-11-18):** see `exports/slides-2026-11-18/66-round4-every-countdown.png` and the `66-anniversary-rings-big`, `66-other-day` and `66-birthday-day-B2` GIFs. The code is `any_countdown`, `b_b2`, `anniv_big` and `other_day` in `exports/mockup-code/slides.py`.
+  - **Leading up, every type:** the name on top (it scrolls if too wide), then a tear-off calendar page: a red band with the month, the days left at the 20-pixel size, centred between the band and DAYS (DAY at 1), which sits inside the page under it: 2 empty rows either side of the number. Under the page, two lines: what it is, then the detail. Birthday: BIRTHDAY / TURNS 4. Anniversary: ANNIVERSARY / 9 YEARS. Other: the weekday / the date (SATURDAY / MARCH 6).
+  - **Birthday, on the day:** a cake with a candle for each year (flames flicker, confetti), no TODAY: HAPPY 4TH / BIRTHDAY on top, the cake, the name big under it.
+  - **Anniversary, on the day:** two linked gold rings with a diamond, bigger than round 3, small hearts floating up the sides, HAPPY 9TH / ANNIVERSARY on top, the names under. The rings sit at rows 20 to 42 so the diamond (16 to 20) clears ANNIVERSARY (Matt, 2026-11-18).
+  - **Any other type, on the day (the default):** fireworks over the name, big (two lines if needed), and TODAY! big under it.
+  - **An optional emoji for any countdown** (Matt, 2026-11-18), picked like a message's emoji (item 67): on the day the emoji sits in the middle, about 30 pixels, with fireworks bursting around it, the name small on top and TODAY! big under it. This needs an emoji field in the console's countdown form, saved in `data/household.json`.
+  - **Console (Matt OK'd, 2026-11-18, `exports/slides-2026-11-18/console-mockup.html`):** the countdown form gains an optional emoji row like the message one, shown only for Other (birthdays have the cake and anniversaries the rings), and a preview with three buttons: 12 days, 1 day, On the day. Each saved countdown shows its picture, type, date and the detail (turns 4, 9 years). The help text says 9 YEARS instead of 10TH ANNIVERSARY.
+  - **1 day to go, every type (Matt, 2026-11-18):** the full-size page hops (2 pixels, so its rings clear the name) and shakes a pixel side to side, two hops a second, with DAY inside. Under it: BIRTHDAY / TOMORROW! or ANNIVERSARY / TOMORROW!; for Other, just TOMORROW! (the name on top says what it is). No sparkles. Mock-up: `66-round6-one-day.png` and the `66-one-day-birthday`, `-anniversary` and `-other` GIFs; the code is `one_day` in the mock-up script.
+- **Done when:** it's built and seen on the board.
+- **Mock-ups:** `66-round4-every-countdown.png`, `66-other-day.gif` and `66-other-day-emoji.gif`. Matt OK'd the layout on 2026-11-18, asking for the number centred and TODAY! with an optional emoji; the sheet now shows those.
+- **Depends on (soft):** item 67 for the emoji drawing (shrinking Apple's emoji to LED size). Build 67 first, or share the code.
+- **Notes:** countdowns show for the 30 days before.
+
+#### 91. Christmas: its own countdown slide that fills in
+- **Effort** 3/5 · **Risk** low · **Model** Sonnet
+- **Ask:** take Christmas out of the countdowns and give it its own slide, with its own switch in Settings, Features. It builds a scene day by day: 25 days out an empty snowy night, then the tree grows in, gains lights, then its star, and presents pile up until the day before is the full sparkly tree with presents all over. On Christmas Day: the tree full of twinkling lights, and presents of different shapes and sizes raining down behind it.
+- **Where:** `countdown` in `pixel/slides.py` (drop the Christmas entry), a new slide in `SLIDES`, a feature switch next to the others (`engine.py`'s defaults and `FEATURE_SLIDES`, the console's Features list). Christmas Day is today's `holiday` slide (`HAPPY CHRISTMAS` with confetti); it gives way to this one.
+- **Mock-up:** `exports/slides-2026-11-18/91-christmas.png`, `91-christmas-25-days.gif` (every day from 25 to 1) and `91-christmas-day.gif`. The code is `xmas_countdown`, `xmas_stage` and `xmas_day` in `exports/mockup-code/slides.py`. The schedule in the mock-up: the tree a layer a day from 24 days out, two lights a day from 20 days, the star from 8 days, a present a day from 14 days (faster near the end), 15 by the day before.
+- **Console (Matt OK'd, 2026-11-18, `exports/slides-2026-11-18/console-mockup.html`):** a Christmas countdown row in Settings, Features (Nov 30 to Christmas Day, on by default) with a Preview link. It opens a Christmas preview card: the slide, a slider through the 25 days, and Show on the board, which puts that day up for one turn.
+- **Done when:** it's built, the switch turns it on and off, and he sees it on the board (it can be checked early by forcing the slide with a date from the console).
+- **Depends on:** nothing.
+- **Matt OK'd the mock-up (2026-11-18).** Christmas Day says MERRY (red) / CHRISTMAS (green) on two lines, with the tree 3 rows lower than in the countdown: MERRY CHRISTMAS is 62 pixels wide in the small font, 2 more than the screen.
 
 #### 56. Redesign the This week slide
 - **Effort** 4/5 · **Risk** low · **Model** Opus
 - **Ask:** redesign the This week slide so it works with what's really on Matt's calendar: today the long event titles don't fit. Make several mock-ups to choose from, then build the one he picks.
 - **Where:** `agenda` in `pixel/slides.py`. It shows one row per event (icon, day, time, the title cut to fit with `_fit`) through `list_slide`. Events come from the `calendar` and `subscribed` feeds (`pixel/household.py`), plus trash day and countdowns. The slide has its own switch (Settings, This week; off for now).
 - **Done when:** Matt picks a mock-up made from his real events (on the Mac: the console, or `data/household.json`), it's built, and he checks it on the board.
-- **Depends on:** Matt's answer to question 57 (how to shorten titles).
-- **Open questions:** may calendar titles be sent to an AI (question 57)?
-- **Notes:** mock-up ideas:
-  - one day per page (TODAY, then each day) with bigger text;
-  - a week strip with dots on busy days, and today's events listed under it;
-  - nicknames for repeating events.
+- **Matt's pick (2026-11-18): option B** in `exports/slides-2026-11-18/56-this-week.png` (`w_b` in `exports/mockup-code/slides.py`):
+  - A strip of the next **5** days across the top (not 7), each a letter with a dot for each event; today in teal.
+  - One day is lit at a time, with its events listed under the strip: the time in yellow (nothing for all-day ones), the title on up to two lines.
+  - **Days with nothing on are skipped.** The lit day steps through the days that have something, splitting the slide's 30 s between them.
+  - A day with more events than fit (the mock-up's Sunday had 4) needs a plan at build time: scroll, or split it over two turns.
+- **Titles (question 57, Matt 2026-11-18): simple rules first, no AI.** Drop emoji, anything in brackets, and the place after a dash (`short` in the mock-up script); then filler words and short forms as in question 57. AI only if the rules aren't enough, asked again then.
+- **Depends on:** nothing.
+- **Notes:** the Local Events subscription alone gives about 12 events a week, most of the list.
 
 #### 67. Messages: better pictures, always centred, emoji
 - **Effort** 4/5 · **Risk** low · **Model** Opus
@@ -188,6 +218,9 @@ Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
   - The pictures look good.
   - The picture and the text are centred together, however much text there is.
   - He can add an emoji to a message, and it's drawn as the biggest picture that still fits with the text.
+- **Matt's pick (2026-11-18): option A** in `exports/slides-2026-11-18/67-messages.png` (`msg(..., cap=40)` in `exports/mockup-code/slides.py`): the emoji as big as fits, up to 40 pixels, with the words under it, the two centred together as one block. Big letters when every line fits in two lines, small ones otherwise.
+- **Console (Matt OK'd, 2026-11-18, `exports/slides-2026-11-18/console-mockup.html`):** the Picture list (`#msgPic`) becomes a row of common emoji to tap (None, heart, cake, star, party, pizza, sun, football, hockey, dog, thumbs up) plus an Any emoji box for the phone's emoji keyboard. An emoji typed in the message itself is pulled out and used as the picture. A live preview of the real slide (drawn by the service) sits under it, and each saved message shows its emoji in the list.
+- **Centring (Matt's pick, 2026-11-18): A, by weight.** An emoji is centred across by the middle of its colour (brightness-weighted average column), not its box, kept inside the screen. It fixes lopsided ones like the pizza (about 2 pixels). Sheet: `exports/slides-2026-11-18/67-emoji-centring.png`; code: `weight_x` and `centred_x` in the mock-up script. Countdown emoji (66) use the same rule.
 - **Where:** `_message` in `pixel/slides.py`. Today a 7×8 icon is blown up 3 times to 21×24 at the top, with the text under it, starting from the top. The console's message form is in `console/index.html` (`#msgText`, `#msgPic`); messages are stored in `data/household.json` (`pixel/household.py`).
 - **Done when:** Matt OKs mock-ups of a short, a medium and a long message with an emoji. It's built, and an emoji typed on his phone shows on the board.
 - **Depends on:** nothing.
