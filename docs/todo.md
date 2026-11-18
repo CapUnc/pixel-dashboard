@@ -4,8 +4,6 @@ Open work only. Finished work is in `docs/changelog.md`. This file is kept by th
 
 Next number: 92 · Last docs audit: none yet
 
-Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`. Mock-ups for the Slide redesigns group are in `exports/slides-2026-11-18/` (made by `exports/mockup-code/slides.py`).
-
 ## Waiting on you
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
@@ -13,6 +11,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
+- **Look at the slide redesigns on the board (to do 79, 67, 66, 91, 56):** built 2026-11-18 and running. Forecast: the chance and its bar under each day. Messages: send one with an emoji from your phone (check the preview, and that an emoji typed from the phone's keyboard works). Countdowns: the 12 days / 1 day / On the day preview in the form; on the board, Mommy's comes up from Dec 27. Christmas: Settings, Features, Christmas countdown, Preview, then Show on the board (it starts by itself on Nov 30). This week: switch it on in Settings to see it (it's still off). I checked each in the console and the self-check, not on the real board.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 
 - **Look at the new console pages (to do 88, 89, 90):** Settings, Features: Stocks has Manage (prices, add and remove) and News has View Articles. On the Teams tab each league heading has its logo. I checked Stocks and the logos in the browser; the Articles page was empty just after the restart, so check it has headlines. Add and remove a ticker once, on your phone.
@@ -159,10 +158,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 - **Stale docs, fix in the build:** the console Locks panel was removed on 2026-10-28, but `CLAUDE.md` ("Matt marks locks in the console") and the comment at the top of the basketball part of `pixel/fantasy.py` still say locks are marked in the console.
 
 
-
-### Slide redesigns (mock-ups first)
-
-Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 
 ### Parked
 
