@@ -8,12 +8,8 @@ Next number: 95 · Last docs audit: 2026-11-18, through item 91
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
-- **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It's live on the board since the restarts on 2026-11-18, so it comes up on the next Vikings–Packers day. Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
-- **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
-- **Look at the slide redesigns on the board (to do 79, 67, 66, 91, 56):** built 2026-11-18 and running. Forecast: the chance and its bar under each day. Messages: send one with an emoji from your phone (check the preview, and that an emoji typed from the phone's keyboard works). Countdowns: the 12 days / 1 day / On the day preview in the form; on the board, Mommy's comes up from Dec 27. Christmas: Settings, Features, Christmas countdown, Preview, then Show on the board (it starts by itself on Nov 30). This week: switch it on in Settings to see it (it's still off). I checked each in the console and the self-check, not on the real board.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
-- **Look at the new console pages (to do 88, 89, 90):** Settings, Features: Stocks has Manage (prices, add and remove) and News has View Articles. On the Teams tab each league heading has its logo. I checked Stocks and the logos in the browser; the Articles page was empty just after the restart, so check it has headlines. Add and remove a ticker once, on your phone.
 
 ## Questions answered
 
@@ -42,78 +38,19 @@ It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel
 - **You can also show it any time** from the console (Settings, Test mode, Show a slide now: `skol_cheese`), but only on a Vikings–Packers day, because on other days the slide has nothing to show.
 - **Separately, the football alerts** (touchdowns, field goals, turnovers, the win screen) play over any slide when something happens in the Vikings' or Packers' games. They're drawn as Vikings vs Packers in every sample, which may be why they come to mind too.
 
-#### 71. Plex
-**Yes, it's possible, and it works without paying for anything extra.**
-- **What Plex gives:** your Plex server has a local web API. Asking it what's playing (`/status/sessions`, with your Plex token) returns:
-  - the title, the show, season and episode, and the year;
-  - the poster;
-  - the length, and how far in you are (`viewOffset`). Time left is length minus position.
-  - whether it's playing or paused.
-- **How fast:** asking every 5 seconds catches a play or pause within a few seconds. Plex can also push each play, pause, resume and stop the moment it happens (webhooks), but webhooks need Plex Pass on the server owner's account. Asking every 5 seconds is enough.
-- **Dimming:** the board already sends a brightness with every picture (the `brightness` setting). "Dim while playing, back to normal on pause" is a small change.
-- **What it could show:**
-  - the poster: posters are tall, so about 40×60 beside the info, or cropped to fill the screen;
-  - the title, S2 E5, a progress bar and "1:12 LEFT";
-  - when paused: full brightness, maybe PAUSED over the poster.
-- **Other ideas:**
-  - Hold alerts, or keep only the big ones, while a movie plays.
-  - A "Recently added" slide: new movies and episodes on your server, with posters.
-  - "Up next": the next episode of what you're watching.
-  - If others stream from your server: who's watching what.
-- **What it needs:**
-  - your Plex token (copied once from Plex) and the server's address;
-  - the board's computer on the same network as the server.
-- **Rough size:** effort 4, risk low.
-- Sources: [Plex webhooks](https://support.plex.tv/articles/115002267687-webhooks/), [Plex forum: current playing media and its position](https://forums.plex.tv/t/return-the-current-playing-media-and-its-position/135039), [Plexopedia: listen for events](https://www.plexopedia.com/plex-media-server/api/server/listen-events/).
-
-#### 72. Spotify
-**What it can see now:** only what's playing and the player's state. It asks for just two permissions (`user-read-currently-playing` and `user-read-playback-state` in `pixel/spotify.py`).
-
-**With more permissions** (you'd sign in once more):
-- **Top artists and top songs** for about the last 4 weeks, 6 months, or all time. Spotify ranks them but gives no play counts.
-- **Recently played:** your last 50 songs, with the time each was played.
-- **Saved songs and your playlists.**
-
-**What isn't there:** play counts, minutes listened, or Wrapped. Since late 2024, Spotify has also closed recommendations, related artists and song "audio features" (tempo, energy) to new apps.
-
-**A way to get play counts anyway:** the board already checks what's playing every few seconds. It could keep its own listening log. After a few weeks it could show your most played songs this week, listening streaks, or "a year ago today you were playing...".
-
-**Your wife's plays:**
-- Each person on a Family plan has their own account, and Spotify only shows the data of whoever signed in.
-- She doesn't need her own developer app. She signs in to your app once, and the board keeps both sign-ins.
-- Since February 2026, an app in Development Mode (yours) needs its owner to have Premium, which you do. It also allows at most 5 users, each added by email in the app's settings on Spotify's developer dashboard. So you'd add her there first.
-
-**A caveat:** those 2026 changes took several data calls away from Development Mode apps. Top songs and recently played weren't on the lists I found, but I couldn't open Spotify's own guide from here. So the first step of building any of this is a test call.
-
-**Ideas:**
-- Your top artist this month, with the artist's picture.
-- "On repeat", from the board's own log.
-- One song each: yours and your wife's top song this week.
-- Now playing says whose account is playing.
-
-Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spotify-changes-developer-mode-api-to-require-premium-accounts-limits-test-users/), [Spotify's February 2026 migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide), [Spotify scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Get user's top items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks).
-
-#### 77. Minneapolis skyline clock: what's possible
-**Yes, it's possible, and the style suits the board.** The painting is made of single dots of light, which is exactly what LEDs are.
-- **Skyline:** about 15 to 25 pixels tall along the bottom fits under big digits. The tall towers (IDS Center, Capella Tower, Wells Fargo Center) can be told apart by their roof shapes. Your reference image will decide which buildings, seen from which side.
-- **Day and night:** the board already works out sunrise and sunset for home (`sun_times` in `pixel/feeds.py`), so picking the look needs no new data.
-  - **Night:** a dark blue sky fading to purple, lit windows as single dots, maybe a few twinkling.
-  - **Day:** a light sky and the buildings in colour.
-  - A short dusk look around sunset could come later.
-  - Quiet hours blank the board from 1 AM to 8 AM, so you'll mostly see the night look in the evening.
-- **The plane:** at this size a plane is about 10 pixels long and 3 tall. That's enough for a clear jet shape with a line of lit windows.
-- **In front of the digits?** The digits are the biggest thing on the clock, so a plane crossing over them would hide part of the time for a second. Two ways look better:
-  - **Behind the digits:** the digits are drawn on top with a dark edge, and the plane slips behind them. It looks layered and the time stays readable. **My pick.**
-  - **Its own lane** above the skyline.
-- **How it moves:**
-  - **Once per showing:** the clock faces play a short animation when they come up, then hold a still picture (`ctx.intro`). A plane crossing once each time the slide comes up works today, like the disc golf throw.
-  - **Always flying:** a plane flying the whole time would be one looping animation, the way scrolling text works now. It has to be remade each minute as the time changes, which the flip clock already does.
-- **Next:** no mock-ups yet, as you asked. It's now part 5 of item 19 (parked), and starts when you send the skyline reference.
-
 ## Inbox
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
+- (2026-11-18) More from Spotify on the board (was question 72). Matt wants mock-ups before going further, but not now: he doesn't know yet what data he wants to show, so the mock-ups should show him the choices. Start with his own account; adding his wife's would branch off into its own later task (also to be shown in mock-ups first). What question 72 found:
+  - **What it can see now:** only what's playing and the player's state: two permissions, `user-read-currently-playing` and `user-read-playback-state` (`pixel/spotify.py`).
+  - **With more permissions** (signing in once more): top artists and top songs for about the last 4 weeks, 6 months or all time (ranked, no play counts); recently played (the last 50 songs, each with its time); saved songs and playlists.
+  - **Not available:** play counts, minutes listened, Wrapped. Since late 2024 Spotify has also closed recommendations, related artists and song audio features (tempo, energy) to new apps.
+  - **Play counts anyway:** the board already checks what's playing every few seconds, so it could keep its own listening log: most played this week, listening streaks, "a year ago today you were playing...".
+  - **His wife's plays (the later task):** on a Family plan each person has their own account, and Spotify only shows whoever signed in. She doesn't need her own developer app: she signs in to Matt's app once, and the board keeps both sign-ins. Since February 2026 an app in Development Mode needs its owner to have Premium (Matt does) and allows at most 5 users, each added by email on Spotify's developer dashboard first.
+  - **Caveat:** the 2026 changes took several data calls away from Development Mode apps. Top songs and recently played weren't on the lists found, but Spotify's own guide couldn't be opened, so the first step of building any of this is a test call.
+  - **Ideas:** his top artist this month with the artist's picture; "on repeat" from the board's own log; one song each, his and his wife's top song this week; Now playing saying whose account is playing.
+  - Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spotify-changes-developer-mode-api-to-require-premium-accounts-limits-test-users/), [Spotify's February 2026 migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide), [Spotify scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Get user's top items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks).
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
@@ -217,6 +154,13 @@ Planned, but Matt said to wait (clock faces: 2026-11-18). Model: Opus.
     3. **Golf A, the fairway:** the round 2 mock-up in `exports/clock-mockups-2.png`.
     4. **The Shire, picked (2026-11-04): A3 golden hour** in `exports/shire-a3.png`. Bag End's round green door on the left third line, centred on its hill, round lit windows the same distance either side (the left one cut off by the edge), a sandy trail from the step winding off into the hills to the horizon, the chimney smoking, rolling green hills behind in a warm sunset tint, a flower bed in eight colours along the front. The drawing is `bag_end_big('gold')` in `exports/mockup-code/shire3.py` (with its helpers in `clocks.py` there); port it to the 60×60 slide (shift everything 2 px up and left). A possible intro: the smoke drifting up, played once.
     5. **Minneapolis skyline clock (was 76):** a new face inspired by a pixel painting Matt saw on Reddit: a night city seen from a hill, a deep blue sky fading to lavender, a teal band on the horizon, the city as thousands of tiny lit dots with streets as lines of dots, dark green dotted trees along the bottom, and one small light-blue jet. His version: the Minneapolis skyline, a day look and a night look chosen by sunrise and sunset (`sun_times` in `pixel/feeds.py`), and a plane flying across, maybe behind the digits (question 77 covers what's possible). Name it `clock_skyline`. **Waits for Matt's skyline reference image and his go-ahead; he said no mock-ups before then.**
+       What's possible (from question 77, answered 2026-11-18; Matt: "Noted"):
+       - **Style:** the painting is single dots of light, which is what LEDs are, so it suits the board.
+       - **Skyline:** about 15 to 25 pixels tall along the bottom fits under big digits. The tall towers (IDS Center, Capella Tower, Wells Fargo Center) can be told apart by their roof shapes. The reference image decides which buildings, seen from which side.
+       - **Day and night** from `sun_times`, no new data. Night: a dark blue sky fading to purple, lit windows as single dots, maybe a few twinkling. Day: a light sky and the buildings in colour. A short dusk look around sunset could come later. Quiet hours blank the board from 1 AM to 8 AM, so the night look shows mostly in the evening.
+       - **The plane:** about 10 pixels long and 3 tall: a clear jet shape with a line of lit windows.
+       - **Where it flies:** over the digits would hide part of the time for a second. Better: **behind the digits** (digits drawn on top with a dark edge; the recommended one), or **its own lane** above the skyline.
+       - **How it moves:** either once each time the slide comes up (an intro, like the disc golf throw), or always flying as one looping animation remade each minute as the time changes (the flip clock already remakes itself each minute).
     6. **One more plain face:** Cool 1 neon, Cool 2 sunset or Cool 3 ice, from `exports/clock-mockups.png`.
 - **Where:** `pixel/slides.py`: a function per new face, registered in `SLIDES` beside `'clock_disc'` and `'clock_flip'`, with an intro if it moves (`ctx.intro`, via `_intro`; the skyline plane uses it too). Name each new slide `clock_<name>`; `SPREAD` in `pixel/engine.py` is a name pattern, so that alone spaces it out like the other clocks.
 - **Done when:** each part has Matt's sign-off on its contact sheet (see `CLAUDE.md`), is built, and he has seen it on the board (disc golf by day and after sunset).
@@ -234,4 +178,11 @@ Not planned. Kept so they aren't forgotten. Moved here from the old `docs/future
 - **AI-drawn message pictures**: messages take an emoji since to do 67 (2026-11-18); a picture drawn to order would be the next step.
 - **Make the app usable by anyone** (Matt, 2026-11-18, a future idea, possibly a big change): build it as if anyone could use it, with nothing personal to Matt hard-coded. It must behave exactly as it does now for him, but he could hand someone the code and they would set it up for themselves from the console settings: for example the Spotify sign-in, the weather location (a zip code), teams, fantasy leagues, calendars, the Pixoo's address and the like. The one exception is Claude access, since he is still developing it with Claude. **Must not make him set anything up again:** his current settings are migrated automatically, so nothing changes for him. First step when it is planned: list everything personal that is hard-coded or only in `.env` (for example the weather point, `games.TEAMS`, the Sleeper leagues, the Pixoo's IP, the Mac's name in the console address) and decide which belong in settings. Needs a plan and his sign-off before it is built; effort and risk are both high.
 - **The NAS move** (Matt, 2026-11-18, moved here from Waiting on you): build the Docker image once, either with Docker Desktop on the Mac or on the NAS, so the display can run there. Steps are in `docs/nas-setup.md`. The compose file is ready (host networking so the Pixoo can fetch GIFs, Spotify keys). The photos folder is mounted writable, so uploads work there too. Until then the Mac runs it.
+- **Plex** (was question 71; Matt moved it here 2026-11-18): show what's playing on his Plex server, and dim the board while something plays. Possible with nothing extra to pay for.
+  - **Data:** the server's local API, asked every 5 seconds (`/status/sessions` with his Plex token): title, show, season and episode, year, poster, length, position (`viewOffset`; time left is length minus position), playing or paused. Webhooks would push each play and pause at once but need Plex Pass.
+  - **Dimming:** the board already sends a brightness with every picture (the `brightness` setting), so "dim while playing, back to normal on pause" is small.
+  - **What it could show:** the poster (tall: about 40×60 beside the info, or cropped to fill); the title, S2 E5, a progress bar and "1:12 LEFT"; PAUSED at full brightness when paused.
+  - **Other ideas:** hold alerts (or keep only big ones) during a movie; "Recently added" with posters; "Up next"; who's watching what, if others stream from his server.
+  - **Needs:** his Plex token and the server's address, with the board's computer on the same network. Rough size: effort 4, risk low.
+  - Sources: [Plex webhooks](https://support.plex.tv/articles/115002267687-webhooks/), [Plex forum: current playing media and its position](https://forums.plex.tv/t/return-the-current-playing-media-and-its-position/135039), [Plexopedia: listen for events](https://www.plexopedia.com/plex-media-server/api/server/listen-events/).
 - **The last play after a football score** (question 83, option 2, moved here 2026-11-18 when to do 82 was checked): after a score, a turnover or a break, the live football slide's bottom half is empty because ESPN sends no down. It could show the last play there, e.g. "TD 12 YD PASS" (ESPN sends it with the game data). Needs a mock-up first.
