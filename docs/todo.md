@@ -34,6 +34,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
 - **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
+- **Look at the Teams tab (to do 65):** two closed sections with counts; open one, and reload to see it stay open. It was built without a mock-up, so say if the look should change.
 
 ## Questions answered
 
@@ -199,14 +200,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 ### Console cleanup
 
 The Teams tab, the photos page and a new Live games button, all in the console. 81 goes with 65. Model: Sonnet.
-
-#### 65. Teams tab: two click-open sections with counts
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** the console's Teams tab gets two sections, Fantasy and Teams, each closed until clicked. Closed, each shows how many it follows (leagues, teams). Teams added "this week only" show as a second count with a different icon (e.g. a clock), hidden when there are none.
-- **Where:** `console/index.html`, the Teams tab (`data-tab="teams"`): the Fantasy (Sleeper) section and `#leagues`, then the Teams section and `#tiers`. `/api/state` has each team's `week` flag (`pixel/engine.py`, around line 781).
-- **Done when:** Matt OKs a mock-up (a screenshot of a quick draft), then the tab works on his phone and Mac.
-- **Depends on:** nothing.
-- **Open questions:** should a section stay open once he opens it?
 
 #### 69. Photos: rename Crops to Manage, and show a grid
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet

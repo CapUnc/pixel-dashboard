@@ -37,6 +37,14 @@ input[type=time],input[type=datetime-local],input[type=text],select{min-height:4
 .feed{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px}
 .feed span:nth-child(2){flex:1}
 .amber{color:var(--amber)} .amber .dot,.dot.amber{background:var(--amber)}
+.fold>summary{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 16px;min-height:56px;display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary .arrow{color:var(--muted);transition:transform .15s}
+.fold[open]>summary .arrow{transform:rotate(180deg)}
+.fold>.body{display:flex;flex-direction:column;gap:16px;margin-top:16px}
+.counts{margin-left:auto;display:flex;gap:12px;align-items:center;color:var(--muted);font-size:13px}
+.counts span{display:flex;align-items:center;gap:4px}
+.counts span[hidden]{display:none}
 .seg{display:flex;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;flex-shrink:0}
 .seg button{min-height:40px;padding:0 12px;border:none;background:transparent;color:var(--muted);font:500 13px Inter,sans-serif}
 .seg button[aria-pressed=true]{background:var(--teal);color:#062A22}
@@ -102,8 +110,10 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Teams -->
   <div data-tab="teams" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Teams</h1></div>
+    <details class="fold" id="fantasyBox"><summary><h2>Fantasy</h2><span class="counts"><span id="fantasyCount" title="Leagues followed"></span></span><span class="arrow" aria-hidden="true">▾</span></summary>
+      <div class="body">
     <section>
-      <h2>Fantasy (Sleeper)</h2>
+      <h2>Sleeper account</h2>
       <label class="muted" for="sleeperUser">Username</label>
       <div class="grid2">
         <div><input id="sleeperUser" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
@@ -112,11 +122,14 @@ nav a[aria-current=page]{color:var(--teal)}
       <p class="muted" id="findStatus"></p>
     </section>
     <div id="leagues" style="display:flex;flex-direction:column;gap:16px"></div>
+      </div></details>
+    <details class="fold" id="teamsBox"><summary><h2>Teams</h2><span class="counts"><span id="teamsCount" title="Teams followed"></span><span id="weekCount" title="Teams followed this week only" hidden></span></span><span class="arrow" aria-hidden="true">▾</span></summary>
+      <div class="body">
     <section>
-      <h2>Teams</h2>
       <p class="muted">Live: scores, game slides and alerts. Digest: standings and results every other rotation, live only in the playoffs or a close game late. Off: hidden. Added teams get alerts only on Live. Adding or removing a team restarts the display (about 5 seconds).</p>
     </section>
     <div id="tiers" style="display:flex;flex-direction:column;gap:16px"></div>
+      </div></details>
   </div>
 
   <!-- Messages -->
@@ -397,12 +410,21 @@ function renderMix(s) {
   $('#mixNext').innerHTML = m.next.map(n => `<span style="font-size:12px;padding:4px 8px;border-radius:999px;border:1px solid ${n.game ? color(n.game) : 'var(--ctl)'};color:${n.game ? color(n.game) : 'var(--muted)'}">${esc(nameOf(n.name))}</span>`).join('');
 }
 
+document.querySelectorAll('details.fold').forEach(d => {  // a section stays open or closed the way you left it
+  try { d.open = localStorage.getItem('fold:' + d.id) === '1'; } catch (e) {}
+  d.ontoggle = () => { try { localStorage.setItem('fold:' + d.id, d.open ? '1' : '0'); } catch (e) {} };
+});
+const CLOCK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const SHIELD = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>';
 let teamsShown = '';
 const leagueTeams = {};  // league -> ESPN's team list, fetched once
 function renderTeams(s) {
   const key = JSON.stringify([s.teams, s.leagues]);
   if (key === teamsShown || document.querySelector('#tiers .picker:not([hidden])')) return;  // not under the user's fingers
   teamsShown = key;
+  const followed = s.teams.filter(t => t.tier !== 'off'), week = followed.filter(t => t.week).length;
+  $('#teamsCount').innerHTML = `${SHIELD} ${followed.length - week}`;  // whole-season teams; this-week ones count apart
+  $('#weekCount').innerHTML = `${CLOCK} ${week}`; $('#weekCount').hidden = !week;
   const badge = t => t.added ? ` <span style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ctl);color:var(--amber)">${t.week ? 'THIS WEEK' : 'SEASON'}</span>` : '';
   $('#tiers').innerHTML = s.leagues.map(l => `<section data-league="${esc(l.league)}">
     <h2>${esc(l.name)}</h2>
@@ -460,6 +482,7 @@ function renderTeams(s) {
 let leaguesShown = '';
 function renderLeagues(f) {
   if (document.activeElement !== $('#sleeperUser')) $('#sleeperUser').value = f.username;
+  $('#fantasyCount').textContent = f.leagues.length === 1 ? '1 league' : `${f.leagues.length} leagues`;
   const key = JSON.stringify(f.leagues);
   if (key === leaguesShown || document.activeElement?.closest('#leagues')) return;  // don't redraw under the user's fingers
   leaguesShown = key;
