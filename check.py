@@ -654,6 +654,13 @@ _cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers'
            'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
            [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
 assert _cal('in') is not None and _cal('post') is None
+# A final asks for a fresh team record now and again 10 minutes later, once each (to do 55)
+from pixel.games import info_refresh_due
+_gd, _done = {'id': '7', 'over': True, 'ended_at': 1000.0}, set()
+assert not info_refresh_due({'id': '7', 'over': False, 'ended_at': 1000.0}, _done, 1100.0) and not info_refresh_due(None, _done, 1100.0)
+assert info_refresh_due(_gd, _done, 1000.0) and not info_refresh_due(_gd, _done, 1300.0)
+assert info_refresh_due(_gd, _done, 1700.0) and not info_refresh_due(_gd, _done, 1800.0)
+assert not info_refresh_due(dict(_gd, id='8', ended_at=0.0), set(), 100000.0)  # an old final after a restart: no refresh
 # Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
 _h8 = copy.deepcopy(HOOPS_SAMPLE)
 for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:

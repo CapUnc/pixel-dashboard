@@ -69,6 +69,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, trash night, groceries, messages, countdowns);
 - extras (`pixel/extras.py`: photos, stocks, news, MN history);
 - Spotify (`pixel/spotify.py`).
+- **After a final** the game's `info_<key>` feed (record, results, schedule) is refreshed at once and again 10 minutes later (`Engine.refresh_info_after_finals`, `info_refresh_due`), not left for its 3-hour poll.
 
 **Quiet hours** (settings `quiet_on`/`quiet_off`) blank the screen. Severe weather and a live "live-tier" game keep it on.
 

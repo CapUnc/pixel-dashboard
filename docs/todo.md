@@ -27,6 +27,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Review Penalty on the review page (to dos 35 and 53):** the new penalty box, and the doorway no longer covers him as he steps in.
 - **Review the last two hockey replays on the review page (to do 48):** Hockey goal and Empty-net goal. The other six are approved. Nobody has seen any of them on the board yet.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
+- **Watch a team's record after a game (to do 55):** a few minutes after a final, its team page should show the new record and the game as the last result.
 - **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
@@ -186,18 +187,6 @@ Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
 ### Game day fixes
 
 Data around a game that is stale or missing: the team page, the 3-day calendar and the live football slide. Model: Sonnet.
-
-#### 55. A team's record updates when its game ends
-- **Effort** 2/5 · **Risk** medium · **Model** Sonnet
-- **Ask:** when a followed team's game ends, its team page shows the result straight away: the new record (e.g. 9-5 becomes 10-5), and tonight's game as the last result. Seen on the Timberwolves page: the next game was right, but the record was from before the game.
-- **Where:** the team info feed (`info_feeds` and `fetch_team_info` in `pixel/games.py`) refreshes only every 3 hours. `team_page` in `pixel/slides.py` reads `info['record']` and `info['results']` from it. The next game looked right because `upcoming_now` uses the live game feed. Feeds have a `refresh()` (`pixel/feeds.py`).
-- **Done when:**
-  - Replaying a recorded game to its final (Settings, Test mode) makes the info feed fetch again soon after the final, and the page shows the new record.
-  - `check.py` asserts that a game going final asks for an info refresh.
-- **Depends on:** nothing.
-- **Notes:**
-  - ESPN can take a few minutes to update a team's record, so refresh at the final and again about 10 minutes later.
-  - The game feed itself carries each team's record at the final (`record` in `parse_game`), which could be used at once.
 
 #### 75. Keep started and finished games on the 3-day calendar
 - **Effort** 2/5 · **Risk** low · **Model** Sonnet

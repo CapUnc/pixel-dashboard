@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from . import alerts, anim, extras, gif, fantasy, household, recorder, slides, spotify
-from .games import GAME_HOURS, LEAGUE_SHORT, SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed, league_teams, next_game
+from .games import GAME_HOURS, LEAGUE_SHORT, SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed, info_refresh_due, league_teams, next_game
 from .font import text_width
 from .slides import DEFAULT_TIER, FINAL_HOURS, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
 
@@ -580,6 +580,7 @@ class Engine:
         self.intro = None  # (key, frames, ms a frame) a slide plays once when it comes up (a clock face's motion)
         self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
+        self._info_done = set()  # (game id, seconds after the final) marks when a team's info was refreshed
     def now(self):
         return datetime.now(TZ) + self.time_offset
 
@@ -600,6 +601,7 @@ class Engine:
                 img = img or blank()
             self.take_alerts()
             self.expire_follows()
+            self.refresh_info_after_finals()
             self.fantasy_flips()
             self.severe_overlay()
             img = self.play_alert(img)
@@ -622,6 +624,13 @@ class Engine:
         for k, v in changes.items():
             if v is True and k in self.FEATURE_SLIDES:
                 self.scheduler.show_soon(self.FEATURE_SLIDES[k])
+
+    def refresh_info_after_finals(self):
+        """A team's record and last result change when its game ends, so fetch its schedule again then (to do 55)."""
+        for key, feed in self.feeds.items():
+            if isinstance(feed, GameFeed) and f'info_{key}' in self.feeds and info_refresh_due(feed.data, self._info_done, time.time()):
+                log.info('%s is final: refreshing its record', key)
+                self.feeds[f'info_{key}'].refresh()
 
     def expire_follows(self):
         """Once a minute: unfollow a "this week only" team whose game is done, and restart to drop its feeds."""

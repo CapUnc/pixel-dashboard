@@ -978,6 +978,23 @@ def team_active(info, now, days=10):
     return any(abs(datetime.fromisoformat(d.replace('Z', '+00:00')) - now) <= timedelta(days=days) for d in dates)
 
 
+INFO_REFRESH_AFTER = (0, 600)  # seconds after a final: the team's record, now and again once ESPN has caught up
+
+
+def info_refresh_due(game, done, now):
+    """True once at each mark after this game went final, so the team's schedule feed (record, results, upcoming)
+    fetches again soon instead of up to 3 hours later (to do 55). `done` remembers the marks already used; a final
+    that is old (a restart long after the game) uses them up without asking, since start-up fetches anyway."""
+    if not (game and game.get('over') and game.get('ended_at') and game.get('id')):
+        return False
+    age, due = now - game['ended_at'], False
+    for mark in INFO_REFRESH_AFTER:
+        if (game['id'], mark) not in done and age >= mark:
+            done.add((game['id'], mark))
+            due = due or age < mark + 1800
+    return due
+
+
 def info_feeds():
     return {f'info_{t.key}': Feed(f'{t.name} schedule (ESPN)', lambda t=t: fetch_team_info(t), 3 * 3600,
                                   stale_after=12 * 3600) for t in TEAMS}
