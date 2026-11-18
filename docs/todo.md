@@ -35,6 +35,8 @@ Read these, then say "done with N".
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
+- (2026-11-18) Bug, Timberwolves team page (`team_page` in `pixel/slides.py`: record, standings, next game): after today's game ended, the page correctly moved on to the next game, so it knows today's game is over, but the record still shows the record from before today's game. Expected: the record includes today's result as soon as the game is final.
+
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
