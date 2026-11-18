@@ -37,7 +37,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - **Log:** `data/logs/pixel.log`. There are always "Connection pool is full" warnings at start-up; they're harmless.
 - **Console:** http://localhost:8064 (`console/index.html` plus `pixel/web.py`).
   - Shows the live view, settings and messages, and can play any alert sample or show any slide.
-  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles). Messages is five buttons (New message, Countdowns, Reminders, Timer, Calendars), each opening its own page. Their icons are Gemini-drawn (`tools/gemini_icons.py`) and embedded as masks in the page's CSS (`.ic-<name>`). Each page is a `data-tab` reached by its `#hash` (`#newmessage`, `#countdowns`, `#reminders`, `#timer`, `#calendars`).
+  - Tabs: Home, Teams, Messages, Settings. Pages opened from Settings, Features: Photos (Manage), Stocks (Manage), News (View Articles). Messages is five buttons (New message, Countdowns, Reminders, Timer, Calendars), each opening its own page. Their icons are Gemini-drawn (`tools/gemini_icons.py`) and embedded as masks in the page's CSS (`.ic-<name>`). Each page is a `data-tab` reached by its `#hash` (`#newmessage`, `#countdowns`, `#reminders`, `#timer`, `#calendars`). Pages opened from another page have a back arrow (`.back`) to it.
   - On Matt's phone: http://192.168.0.64:8064, or http://Matts-Mac-mini.local:8064 if the address changes.
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.
@@ -113,7 +113,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - The timer wins over alerts: none starts from 50 seconds before the takeover (`timer.holds_alerts`; they wait in the queue), and one still playing (a win screen runs a minute) is cut off (`Engine.cut`, `Output.cut`).
 - It goes to the board as one looping GIF for each 5 seconds (`timer.loop`), not one a second: fewer pushes, fewer Pixoo drop-outs. A drop-out still costs 30 seconds.
 
-**Reminders** (to do 94, the `reminder` slide; they replaced the old trash night): Matt's repeating reminders, set up on the Messages tab and kept in `household.json`. Each shows all day on its days in the message look (`message_card`), and in green on This week. The repeat rules copy Apple's (`household.reminder_on`): every N weeks on some weekdays (weeks start on Sunday), or every N months on dates or the n-th weekday, with an optional end date. `clean_reminder` checks the console's form; the actions are `reminder_save` (an edit when it has an id) and `reminder_delete`.
+**Reminders** (to do 94, the `reminder` slide; they replaced the old trash night): Matt's repeating reminders, set up on the Messages tab's Reminders page and kept in `household.json`. Each shows all day on its days in the message look (`message_card`), and in green on This week. The repeat rules copy Apple's (`household.reminder_on`): every N weeks on some weekdays (weeks start on Sunday), or every N months on dates or the n-th weekday, with an optional end date. `clean_reminder` checks the console's form; the actions are `reminder_save` (an edit when it has an id) and `reminder_delete`.
 
 **The rotation** (`Scheduler` in `engine.py`):
 - Each pass is shuffled.

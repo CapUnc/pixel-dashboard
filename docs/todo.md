@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 106 · Last docs audit: 2026-11-18, through item 97
+Next number: 106 · Last docs audit: 2026-11-18, through item 105
 
 ## Waiting on you
 
