@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 92 · Last docs audit: 2026-11-18, through item 91
+Next number: 95 · Last docs audit: 2026-11-18, through item 91
 
 ## Waiting on you
 
@@ -115,13 +115,21 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
-- (2026-11-18) New feature: a timer, set from the console. Only one at a time, no label, no memory: the console's timer form resets once it finishes. Under 3 hours, set in whole minutes (no seconds). Setting it up should be clean and quick, with two choices: end at a clock time, or run for an amount of time from now; and either stay on the screen until it's done, or just take turns in the rotation. Whichever is picked, the last 30 seconds always show, interrupting whatever is on the board, then a "timer done" animation plays for 1 minute, then the board goes back to normal. While it shows, it animates the time left with a picture that looks good to adults but that a toddler can also read to see how much time is left; maybe a different colour for the last 5 minutes. Matt wants mock-ups before it's built (not needed yet).
-- (2026-11-18) Fantasy basketball TONIGHT slide, before tip-off (the list of players with a game tonight and their projections): sort the players from highest projection to lowest. Today they aren't in that order.
-- (2026-11-18) Replace the hard-coded trash night with repeating reminders Matt adds himself. Remove the console's "Trash pickup delayed this week" switch (`#trashDelay`, `trash_delayed` in `data/household.json`): "It's used too rarely to actually need a feature for it." Add a console section for reminders that repeat: Matt types the words (e.g. "Garbage pickup tomorrow"), optionally picks an emoji like the countdowns do (no emoji: just the words), picks the day it shows (e.g. Sunday), and how it repeats, then can edit or remove it later. Repeats should match Apple Calendar/Reminders (his screenshots): Repeat Weekly or Monthly, "Every N months", monthly either "Each" (pick dates 1 to 31 on a grid) or "On the [first / second / third / fourth / fifth / next to last / last] [weekday]", and End Repeat (Never, or a date). The garbage example: "Garbage pickup tomorrow", an emoji, on Sunday, repeat weekly, never ends. These reminders replace the trash slide (`trash` in `pixel/slides.py`, `household.trash_night`) and should still show in the This week slide, as trash does today.
-
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
+
+### Quick fixes
+
+Small and quick. Model: Sonnet.
+
+#### 93. Fantasy basketball TONIGHT: highest projection first
+- **Effort** 1/5 · **Risk** low · **Model** Sonnet
+- **Ask:** on the TONIGHT slide before tip-off (the list of both sides' starters with a game today and their projections), list the players from highest projection to lowest. Today they come in roster order: all of Matt's, then all of his opponent's.
+- **Where:** `hoops_matchup` in `pixel/slides.py`: before anyone has played it draws `both` as it comes; once games start it already sorts by points. Each row's projection is `r['proj']` (`fetch_hoops` in `pixel/fantasy.py`).
+- **Done when:** a `check.py` assert on `HOOPS_SAMPLE` with every game before tip-off gives the rows in falling projection; Matt sees it on a game night.
+- **Depends on:** nothing. (Item 62 may redesign this slide later; this is a one-line sort either way.)
+- **Open questions:** a player ruled OUT still has a projection but shows OUT. Sort him by his projection like the rest, or put OUT players at the bottom?
 
 ### Fantasy basketball
 
@@ -160,6 +168,47 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 - **Stale docs, fix in the build:** the console Locks panel was removed on 2026-10-28, but `CLAUDE.md` ("Matt marks locks in the console") and the comment at the top of the basketball part of `pixel/fantasy.py` still say locks are marked in the console.
 
 
+
+### Reminders
+
+Replaces the hard-coded trash night with reminders Matt sets up. Model: Opus.
+
+#### 94. Repeating reminders, instead of trash night
+- **Effort** 4/5 · **Risk** high · **Model** Opus
+- **Ask:** Matt sets up his own repeating reminders in the console, instead of the built-in trash night.
+  - Remove the "Trash pickup delayed this week" switch: "It's used too rarely to actually need a feature for it."
+  - A new console section to add, edit and remove reminders. Each has the words (e.g. "Garbage pickup tomorrow"), an optional emoji picked like the countdowns' (no emoji: just the words), the day it shows, and how it repeats.
+  - Repeats match Apple Calendar and Reminders (Matt's screenshots): weekly; or monthly, "Every N months", either "Each" (dates 1 to 31 picked on a grid) or "On the [first / second / third / fourth / fifth / next to last / last] [weekday]"; and End Repeat: Never, or on a date.
+  - Matt's example: "Garbage pickup tomorrow", an emoji, on Sunday, repeat weekly, never ends.
+  - Reminders show in the This week slide on their days, as trash does today.
+- **Where:** today's trash night: `household.trash_night` (Monday pickup, shown Sunday from 5 PM), the `trash` slide in `pixel/slides.py`, the `trash_delay` action and `trash_delayed` in `pixel/engine.py` and `data/household.json`, `#trashDelay` in `console/index.html` (Messages tab), the trash rows in `agenda` (This week), and the trash asserts in `check.py`. Reminders would live in `data/household.json` next to the countdowns; the emoji picker (`emojiPicker` in the console) and the message look (`message_card`, an emoji over the words) already exist.
+- **Done when:** `check.py` asserts the repeat rules (weekly; each 1st and 15th; the second Tuesday; the last Friday; next to last; every 2 months; an end date), Matt adds his garbage reminder in the console and sees it on the board on Sunday, and in This week.
+- **Depends on:** nothing.
+- **Open questions:**
+  - When on its day does a reminder show: all day, or from a time Matt picks? (Trash night shows only from 5 PM.)
+  - On the board, should it look like a message (the emoji over the words)?
+  - Weekly: just one day each week as asked, or Apple's full weekly choice too (every N weeks, on several days)?
+- **Notes:** once it's built, the old trash reminder is gone, so Matt should add his garbage one straight away.
+
+### Timer
+
+A new feature that interrupts the board. Model: Opus.
+
+#### 92. A timer
+- **Effort** 4/5 · **Risk** medium · **Model** Opus
+- **Ask:** a timer set from the console (Settings).
+  - One at a time, no label, under 3 hours, set in whole minutes (no seconds). Setting it should be clean and quick.
+  - Two choices when setting it: end at a clock time, or run for an amount of time from now; and either stay on the screen until it's done, or just take turns in the rotation.
+  - Either way, the last 30 seconds always show, interrupting whatever is on the board. Then a "timer done" animation plays for 1 minute, then the board goes back to normal.
+  - While it shows: the time left, animated, with a picture that looks good to adults but that a toddler can read to see how much time is left. Maybe a different colour for the last 5 minutes.
+  - No memory: the console's timer form resets once the timer finishes.
+- **Where:** the console's Settings tab (`console/index.html`) and a new action in `pixel/engine.py`. The timer is held in memory only, so a restart clears it. Taking the whole screen works like New Year's Eve in `Engine.tick` (`slides.new_years_eve`). In rotation mode it's a slide in `SLIDES`; the done animation is a looping GIF (`ctx.intro` with `True`).
+- **Done when:** Matt OKs the mock-ups; it's built; `check.py` covers the end time from both ways of setting it, the 3-hour limit, the last-30-seconds takeover and the reset; Matt runs a short timer on the board.
+- **Depends on:** nothing.
+- **Open questions:**
+  - Mock-ups first (Matt asked): the running timer, the toddler-friendly picture, the last 5 minutes, the last 30 seconds and the done animation, and the console form.
+  - In quiet hours, does a running timer wake the screen?
+  - If a live-game alert comes in during the last 30 seconds or the done animation, which wins?
 
 ### Parked
 
