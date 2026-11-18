@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 98 · Last docs audit: 2026-11-18, through item 91
+Next number: 100 · Last docs audit: 2026-11-18, through item 91
 
 ## Waiting on you
 
@@ -43,9 +43,6 @@ It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
-- (2026-11-18) Remove the grocery list from the app: the "Grocery list" card on the console's Messages tab ("Nothing received yet", with the note about the iPhone Shortcut sending the Reminders list "Grocery List" to `/api/grocery` with an X-Token header), the `/api/grocery` endpoint (`pixel/web.py`), the grocery data in `household.json` and `pixel/household.py`, and the grocery slide or This week use (`pixel/slides.py`, `pixel/engine.py`). Then add the grocery list to `## Long-term ideas` as a future idea, so it isn't lost.
-- (2026-11-18) Remove the iCloud account connection: the console's calendar status line "iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display. Calendar links below work without it." (`#calStatus`, `console/index.html`), and all code for signing in to iCloud (`ICLOUD_USER`, `ICLOUD_APP_PASSWORD`, `calendar_configured` in `pixel/household.py`, `.env.example`, and the docs that mention it, such as `CLAUDE.md`'s Secrets line). The calendar links keep working without it.
-
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
@@ -61,6 +58,37 @@ Small and quick. Model: Sonnet.
 - **Done when:** a `check.py` assert on `HOOPS_SAMPLE` with every game before tip-off gives the rows in falling projection; Matt sees it on a game night.
 - **Depends on:** nothing. (Item 62 may redesign this slide later; this is a one-line sort either way.)
 - **Matt's answer (2026-11-18):** a player ruled OUT shows OUT, not ranked by his projection: he goes after everyone who's playing.
+
+### Clean-up
+
+Taking out two features that were never used. Both are mostly deleting code in the same files (the household part and the Messages tab), so they go together. Model: Sonnet.
+
+#### 98. Remove the grocery list
+- **Effort** 3/5 · **Risk** low · **Model** Sonnet
+- **Ask:** take the grocery list out of the app, then add it to `## Long-term ideas` as a future idea, so it isn't lost (what it did: an iPhone Shortcut sent the Reminders list "Grocery List" to the console, and a GROCERY LIST slide showed it).
+- **Where:**
+  - the slide: `grocery` in `pixel/slides.py` (and its `SLIDES` line), `grocery: 'Grocery list'` in the console's `NAMES`;
+  - the endpoint: `/api/grocery` in `pixel/web.py`, and `SHORTCUT_TOKEN` (used only there) in `.env.example`, `compose.yaml`, `docs/nas-setup.md` (its Shortcut line and `.env` line) and `CLAUDE.md`'s Secrets line;
+  - the data: `'grocery'` in `Store.DEFAULTS` and the module docstring (`pixel/household.py`), `'grocery'` in `Engine.state` (`pixel/engine.py`);
+  - the console: the "Grocery list" card and `#groceryStatus` (`console/index.html`, Messages tab);
+  - `check.py` line ~189 (the sample store's `grocery=`), and `CLAUDE.md`'s household and `data/` lines.
+- **Done when:** `grep -ri grocer` finds nothing outside the changelog and the new Long-term ideas line; `check.py` prints ok; the Messages tab has no grocery card.
+- **Depends on:** nothing.
+- **Notes:** nothing is lost: Matt's grocery list is empty and `SHORTCUT_TOKEN` isn't set in `.env` (checked 2026-11-18). The old `grocery` key in `household.json` drops out by itself, since `Store` only loads keys in `DEFAULTS`.
+
+#### 99. Remove the iCloud sign-in
+- **Effort** 3/5 · **Risk** medium · **Model** Sonnet
+- **Ask:** take out everything for signing in to iCloud, including the console's line "iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env...". Calendar links (subscribed calendars) stay and keep working.
+- **Where:**
+  - `pixel/household.py`: the "iCloud calendars (CalDAV)" section (`DAV`, `_dav`, `_href`, `icloud_calendars`, `fetch_calendar`), the `'calendar'` feed ("iCloud calendars"), `'calendars'` in `Store.DEFAULTS`, and the docstrings that name iCloud. Keep whatever the subscribed-calendar code still uses (check before deleting: the event parsing may be shared);
+  - `pixel/engine.py`: `calendars` and `calendar_configured` in `Engine.state`, and the `calendar_toggle` action;
+  - `pixel/slides.py`: `agenda` reads the `'calendar'` and `'subscribed'` feeds; drop `'calendar'` there and in its `SLIDES` line. The 3-day `calendar` slide (`event_calendar`, team games) is something else; leave it alone;
+  - `console/index.html`: `#calStatus`'s iCloud wording, `#calList` and the `.cal` switches (Messages tab, Calendars card);
+  - `ICLOUD_USER`/`ICLOUD_APP_PASSWORD` in `.env.example`, `compose.yaml`, `docs/nas-setup.md`; "iCloud" in `CLAUDE.md` (the Secrets line, the household feed line) and the `agenda` docstring;
+  - `check.py`: the sample `'calendar'` feed (~line 195): move its event to `'subscribed'` so the slide test still covers an event.
+- **Done when:** `grep -ri "icloud\|caldav\|calendar_configured"` finds nothing outside the changelog; `check.py` prints ok; on the Messages tab the Calendars card shows only the subscribed calendars and + Subscribe; with This week switched on, a subscribed calendar's events still show.
+- **Depends on:** nothing.
+- **Notes:** iCloud was never connected (`ICLOUD_USER` isn't in `.env`, and the saved calendar switches are empty), so nothing is lost. Risk is medium only because This week reads the same feeds: a missed reference would break that slide.
 
 ### Fantasy basketball
 
