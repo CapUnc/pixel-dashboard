@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 97 · Last docs audit: 2026-11-18, through item 91
+Next number: 98 · Last docs audit: 2026-11-18, through item 91
 
 ## Waiting on you
 
@@ -42,6 +42,9 @@ It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel
 ## Inbox
 
 Raw requests, not sorted yet. Run triage to turn them into items.
+
+- (2026-11-18) Remove the grocery list from the app: the "Grocery list" card on the console's Messages tab ("Nothing received yet", with the note about the iPhone Shortcut sending the Reminders list "Grocery List" to `/api/grocery` with an X-Token header), the `/api/grocery` endpoint (`pixel/web.py`), the grocery data in `household.json` and `pixel/household.py`, and the grocery slide or This week use (`pixel/slides.py`, `pixel/engine.py`). Then add the grocery list to `## Long-term ideas` as a future idea, so it isn't lost.
+- (2026-11-18) Remove the iCloud account connection: the console's calendar status line "iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display. Calendar links below work without it." (`#calStatus`, `console/index.html`), and all code for signing in to iCloud (`ICLOUD_USER`, `ICLOUD_APP_PASSWORD`, `calendar_configured` in `pixel/household.py`, `.env.example`, and the docs that mention it, such as `CLAUDE.md`'s Secrets line). The calendar links keep working without it.
 
 ## Build list
 

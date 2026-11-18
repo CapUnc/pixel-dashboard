@@ -192,7 +192,8 @@ nav a[aria-current=page]{color:var(--teal)}
           <div style="display:flex;gap:6px"><input id="remEvery" type="number" min="1" max="99" value="1" style="width:64px">
             <select id="remUnit" aria-label="Weeks or months"><option value="week">week</option><option value="month">month</option></select></div></div>
       </div>
-      <div class="chips" id="remDays" style="display:grid;grid-template-columns:repeat(7,1fr)"></div>
+      <div id="remWeek"><span class="muted">On</span>
+        <div class="chips" id="remDays" style="display:grid;grid-template-columns:repeat(7,1fr);margin-top:6px"></div></div>
       <div id="remMonth" hidden style="display:flex;flex-direction:column;gap:8px">
         <div class="seg" id="remMode"><button type="button" aria-pressed="true" data-mode="each" style="flex:1">Each</button><button type="button" aria-pressed="false" data-mode="on" style="flex:1">On the…</button></div>
         <div class="chips" id="remDates" style="display:grid;grid-template-columns:repeat(7,1fr)"></div>
@@ -725,7 +726,7 @@ $('#subAdd').onclick = async () => {
 // Weekdays are 0 = Monday, as on the server; the buttons run Sunday first, as in Apple's.
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const NTH = {1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', '-2': 'next to last', '-1': 'last'};
-let reminders = [], remId = null;
+let reminders = [], remId = null, remTouched = false;  // touched: days picked by hand, so the start date leaves them be
 const ord = n => n + ([, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 const isoToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 $('#remDays').innerHTML = [6, 0, 1, 2, 3, 4, 5].map(d => `<button type="button" class="word" aria-pressed="false" data-v="${d}">${WEEKDAYS[d].slice(0, 3)}</button>`).join('');
@@ -733,11 +734,18 @@ $('#remDates').innerHTML = Array.from({length: 31}, (_, i) => `<button type="but
 $('#remWeekday').innerHTML = [6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}">${WEEKDAYS[d]}</option>`).join('');
 const picked = box => [...box.querySelectorAll('[aria-pressed=true]')].map(b => Number(b.dataset.v));
 const pick = (box, vals) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', vals.includes(Number(b.dataset.v))));
-['#remDays', '#remDates'].forEach(id => $(id).querySelectorAll('button').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
+['#remDays', '#remDates'].forEach(id => $(id).querySelectorAll('button').forEach(b => b.onclick = () => { remTouched = true; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); }));
+['#remNth', '#remWeekday'].forEach(id => $(id).addEventListener('change', () => remTouched = true));
+function remFromStart() {  // as in Apple's form: the start date picks the weekday, the date and which weekday of the month
+  const d = new Date(($('#remStart').value || isoToday()) + 'T12:00'), wd = (d.getDay() + 6) % 7;
+  pick($('#remDays'), [wd]); pick($('#remDates'), [d.getDate()]);
+  $('#remWeekday').value = wd; $('#remNth').value = Math.min(5, Math.ceil(d.getDate() / 7));
+}
+$('#remStart').addEventListener('change', () => remTouched || remFromStart());
 const remMode = () => document.querySelector('#remMode [aria-pressed=true]').dataset.mode;
 function remShow() {
   const week = $('#remUnit').value === 'week';
-  $('#remDays').hidden = !week; $('#remMonth').hidden = week;
+  $('#remWeek').hidden = !week; $('#remMonth').hidden = week;
   $('#remDates').hidden = remMode() !== 'each';
   $('#remOn').hidden = remMode() !== 'on';
   $('#remUntil').hidden = !$('#remEnd').value;
@@ -757,13 +765,14 @@ const remPreview = () => showPreview($('#remPreview'), {kind: 'message', text: $
 emojiPicker($('#remPics'), ['🗑️', '♻️', '💊', '🐶', '🌱', '💡', '🧹', '📬'], remPreview);
 $('#remText').oninput = remPreview;
 function remLoad(r) {  // r: a reminder to edit, or nothing for a fresh form
-  const today = new Date(), wd = (today.getDay() + 6) % 7;
-  r = r || {text: '', picture: '', start: isoToday(), every: 1, unit: 'week', days: [wd], mode: 'each', dates: [today.getDate()], nth: 1, weekday: wd, until: null};
-  remId = r.id || null;
+  r = r || {text: '', picture: '', start: isoToday(), every: 1, unit: 'week', until: null};
+  remId = r.id || null; remTouched = !!remId;
   $('#remText').value = r.text; $('#remStart').value = r.start; $('#remEvery').value = r.every; $('#remUnit').value = r.unit;
-  pick($('#remDays'), r.days || [wd]); pick($('#remDates'), r.dates || [today.getDate()]);
+  remFromStart();  // an edited reminder then puts back its own picks
+  if (r.days) pick($('#remDays'), r.days);
+  if (r.dates) pick($('#remDates'), r.dates);
   document.querySelectorAll('#remMode button').forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === (r.mode || 'each')));
-  $('#remNth').value = r.nth || 1; $('#remWeekday').value = r.weekday ?? wd;
+  if (r.nth) { $('#remNth').value = r.nth; $('#remWeekday').value = r.weekday; }
   $('#remEnd').value = r.until ? 'date' : ''; $('#remUntil').value = r.until || '';
   $('#remPics').reset();
   const chip = [...$('#remPics').querySelectorAll('button')].find(b => b.dataset.e === r.picture), any = $('#remPics').querySelector('input');
