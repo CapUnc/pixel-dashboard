@@ -12,9 +12,8 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 
 - **Go through To review on the review page:** everything still waiting there in one go. New: Red card (the walk-off, 33), Second yellow (32) and the two soccer shootout kicks (34; a replay plays from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN`). Back again because they got the new end card after you approved them (29, 30): Soccer goal, the three penalty kicks, Own goal, Yellow card, Home run, Walk-off and Run scored.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
-- **Look at the 3-day calendar after a game (to do 75):** the game should stay in its day with W or L where the time was, and live games show NOW.
+- **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Watch a live football game (to do 82):** during a timeout or review mid-drive, the down and field strip should stay up, dimmer. After a score the bottom half is still empty by design (question 83 option 2, if you want it).
-- **Watch a live game with three-digit scores (to dos 84 and 86):** the stat label (PTS, REB, AST) should stay clear between the scores, also when only one score has three digits. The mock-up is `exports/scores-84/sheet.png`. Nobody has seen it on the board yet.
 - **Look at the Teams tab (to do 65):** checked 2026-11-18: one section open at a time, remembered after a reload. Only the look is left for you: it was built without a mock-up, so say if it should change.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 - **Open a Bring Me The News headline from Settings, News, Headlines on the board (to do 63):** checked 2026-11-18: the list is the same feed the News slide shows, and every link opens in a new tab; NPR and ESPN articles load. Bring Me The News answers scripts and Claude's browser with a blank "403" page, so tap one of theirs on your phone to see it opens.
@@ -127,6 +126,7 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 Raw requests, not sorted yet. Run triage to turn them into items.
 
 - (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79. (Question 78 is cleared; Matt confirmed option 1 on the to-do desk.)
+- (2026-11-18) Bug on the live basketball slide (`live_game` in `pixel/slides.py`, the two leader rows under the scores): a long name runs into its stat number with no gap. Seen replaying tonight's Wolves game (`exports/check-2026-11-18/replay-nba.png`, first frame): "T.SHANNON JR." touches his "4" (AST). Expected: the name is cut or scrolls so at least one empty column stays before the number (Matt's gap rule).
 
 ## Build list
 
