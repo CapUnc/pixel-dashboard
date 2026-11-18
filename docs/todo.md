@@ -33,6 +33,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Look at the + beside Photos (to do 68):** it should sit in the exact middle of its circle, on the phone and the Mac.
 - **Look at Settings in the console (to do 73):** Test mode is closed and below Alerts. Open it and try a button.
 - **Watch a live game with three-digit scores (to do 84):** the stat label (PTS, REB, AST) should stay clear between the scores. Nobody has seen it on the board yet.
+- **Look at a fantasy league card on the Teams tab (to do 81):** the "Edit short names" button should be easy to see, and open the fields.
 
 ## Questions answered
 
@@ -206,13 +207,6 @@ The Teams tab, the photos page and a new Live games button, all in the console. 
 - **Done when:** Matt OKs a mock-up (a screenshot of a quick draft), then the tab works on his phone and Mac.
 - **Depends on:** nothing.
 - **Open questions:** should a section stay open once he opens it?
-
-#### 81. Make editing team short names obvious
-- **Effort** 1/5 · **Risk** low · **Model** Sonnet
-- **Ask:** in each fantasy league card on the Teams tab, it's clear how to change the teams' short display names. Today the grey line "Short names (6 letters max)..." is a click-to-open box with nothing to show it opens, so Matt didn't find it.
-- **Where:** `console/index.html`, around line 471: a `<details><summary class="muted">` built in the league card's JavaScript.
-- **Done when:** the card shows a clear "Edit names" button (or an arrow), and opening it shows the fields as today.
-- **Depends on:** nothing. Build with 65.
 
 #### 69. Photos: rename Crops to Manage, and show a grid
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
