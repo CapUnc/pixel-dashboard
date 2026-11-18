@@ -414,8 +414,8 @@ class Output:
             elif intro and intro[0] != self.intro_key and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
                     self._push_intro(*intro)
-            elif time.monotonic() < self.intro_until:
-                pass  # the intro is playing: its last frame is the still
+            elif time.monotonic() < self.intro_until or (intro and intro[3:] and intro[0] == self.intro_key):
+                pass  # the intro is playing: its last frame is the still. A looping one stays up while its slide does
             elif motion and time.monotonic() >= self.still_until:
                 if time.monotonic() - (self.last_push or 0) >= 0.25:  # not over an alert
                     self._push_motion(*motion)
@@ -498,6 +498,7 @@ class Output:
             n = gif.play(self.pixoo.ip_address, self.port, data)
             start = time.monotonic() + START_DELAY
             self.last_bytes, self.last_push = None, start + hand_back / 1000 - 0.25  # nothing on top meanwhile
+            self.intro_key = None  # a looping slide under the alert starts its loop again afterwards
             log.info('alert %s: GIF %d, %d frames, %d bytes, sent in %.2f s, hand back in %.1f s',
                      label or '?', n, len(frames), len(data), time.monotonic() - started, hand_back / 1000)
             return start
@@ -539,12 +540,13 @@ class Output:
         self.motion_key, self.motion_at = key, time.monotonic()
         self.last_bytes, self.last_push = None, time.monotonic()
 
-    def _push_intro(self, key, frames, ms):
+    def _push_intro(self, key, frames, ms, loop=False):
         """A slide's intro as a GIF played once: its last frame held a second past the end (the Pixoo loops every
         GIF), then the still goes up, which takes over a fetched GIF."""
         started = time.monotonic()
         try:
-            data = gif.make(frames + frames[-1:], [ms] * len(frames) + [1000])
+            # a looping intro (to do 54) is the bare frames: the Pixoo loops every GIF by itself
+            data = gif.make(frames, [ms] * len(frames)) if loop else gif.make(frames + frames[-1:], [ms] * len(frames) + [1000])
             n = gif.play(self.pixoo.ip_address, self.port, data)
             log.info('intro %s: GIF %d, %d frames, %d bytes, sent in %.2f s', key[0], n, len(frames), len(data),
                      time.monotonic() - started)
@@ -552,7 +554,7 @@ class Output:
             log.warning('pixoo refused a GIF, sending plain pictures for 10 minutes: %s', e)
             self.still_until = time.monotonic() + 600
             return
-        self.intro_key, self.intro_until = key, time.monotonic() + START_DELAY + ms * len(frames) / 1000
+        self.intro_key, self.intro_until = key, 0.0 if loop else time.monotonic() + START_DELAY + ms * len(frames) / 1000
         self.motion_key, self.last_bytes, self.last_push = None, None, time.monotonic()
 
     def _push(self, img):
@@ -606,7 +608,7 @@ class Engine:
             draw_scrolls(view, scrolls, ctx.elapsed)
             self.motion = (img, scrolls, ctx.elapsed) if scrolls and not self.overlay else None
             intro = ctx.intro if not self.overlay and not self.quiet else None
-            self.intro = (intro[0], [place(f) for f in intro[1]], intro[2]) if intro else None
+            self.intro = (intro[0], [place(f) for f in intro[1]], *intro[2:]) if intro else None
             if view.tobytes() != self.view.tobytes():
                 self.view, self._png = view, None
             return self.view

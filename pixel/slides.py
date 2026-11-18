@@ -10,7 +10,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from . import household, icons
+from . import household, icons, skol
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
 from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
@@ -130,6 +130,21 @@ def big_clock(ctx):
     draw_centered(img, 35, ampm, GRAY)
     draw_centered(img, 46, ctx.now.strftime('%a %b %-d').upper(), TEAL)
     return img
+
+
+def skol_cheese(ctx):
+    """Vikings-Packers day (to do 54): the Viking eats a wheel of cheese, over and over. Up from the morning to the
+    final, and for the rest of the day after a Vikings win."""
+    game = ctx.feeds['vikings'].data or {}
+    if not game.get('start') or 'GB' not in (game['left']['abbr'], game['right']['abbr']):
+        return None
+    if datetime.fromisoformat(game['start'].replace('Z', '+00:00')).astimezone(ctx.now.tzinfo).date() != ctx.now.date():
+        return None
+    if game.get('over') and game['left']['score'] <= game['right']['score']:
+        return None
+    frames = skol.frames()
+    ctx.intro = (('skol', getattr(ctx, 'slot', 0)), frames, skol.MS, True)  # True: it loops while the slide is up
+    return frames[int(getattr(ctx, 'elapsed', 0) * 1000 / skol.MS) % len(frames)]  # the console's live view moves too
 
 
 # ---------- More clock faces (to do 19) ----------
@@ -2045,6 +2060,7 @@ SLIDES = {
     'grocery': (grocery, ()),
     'message': (message(0), ()),
     'countdown': (countdown, ()),
+    'skol_cheese': (skol_cheese, ('vikings',)),
     'holiday': (holiday, ()),
     'agenda': (agenda, ('calendar', 'subscribed')),
     'photo': (photo, ('photos',)),

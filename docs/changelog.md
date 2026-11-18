@@ -8,7 +8,11 @@ Entries up to 2026-11-14 came from the old `docs/spec-changes.md` table, one lin
 
 ## 2026-11-18
 
-- **54. The to-do workflow.** Changes now go through the `todo` skill (`.claude/skills/todo/`). Requests land in an Inbox in `docs/todo.md`, triage turns them into numbered items with effort, risk and model ratings, and "do N" builds one, ending with docs, a changelog entry and one commit. `docs/spec-changes.md` became this file, newest first, with the old table's rows kept one line each. `docs/future-ideas.md` became Long-term ideas at the bottom of the to-do list. Item 19 is in the new item format, in a Parked group. **Why:** Matt fires off bugs and ideas while testing; capturing them first, in a form a fresh agent can build from, beats fixing them mid-flow. Numbers never change, so "do N" keeps working however the groups move.
+- **85. The to-do workflow.** (Its commit says to do 54. A chat on the Mac used 54 for the Viking slide at the same time, so this entry became 85.) Changes now go through the `todo` skill (`.claude/skills/todo/`). Requests land in an Inbox in `docs/todo.md`, triage turns them into numbered items with effort, risk and model ratings, and "do N" builds one, ending with docs, a changelog entry and one commit. `docs/spec-changes.md` became this file, newest first, with the old table's rows kept one line each. `docs/future-ideas.md` became Long-term ideas at the bottom of the to-do list. Item 19 is in the new item format, in a Parked group. **Why:** Matt fires off bugs and ideas while testing; capturing them first, in a form a fresh agent can build from, beats fixing them mid-flow. Numbers never change, so "do N" keeps working however the groups move.
+
+## 2026-11-15
+
+- **54. The Viking eats the cheese.** A new slide, `skol_cheese`, for Vikings–Packers days: the Viking chomps a wheel of cheese in a 3.6 s loop (36 frames, SKOL held 1.4 s at the end, `pixel/skol.py`). It is in the rotation from the morning to the final, stays up for the rest of the day after a Vikings win, and comes down after a loss. A slide can now loop its intro: a fourth `True` in `ctx.intro` sends the frames as a GIF that keeps looping while the slide is up.
 
 ## 2026-11-14
 

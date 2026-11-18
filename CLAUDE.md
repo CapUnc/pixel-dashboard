@@ -85,7 +85,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - `elapsed`: seconds into this slide;
 - `cycle` and `slot`: the rotation counters;
 - `scrolls`: text too wide to fit. Draw it with `marquee(img, ctx, xy, width, text, color)`, which adds it to `ctx.scrolls`; the engine then sends it as a looping GIF.
-- `intro`: a slide sets `ctx.intro = (key, frames, ms a frame)` to play its frames once as a GIF when the key is new, then its still. Use `_intro(ctx, key, frames)`, which adds the slot to the key so the intro plays once per showing. The clock faces use this: `disc_clock`, and `flip_clock`, whose key includes the minute so it flips each minute. Cache the frames (`lru_cache`), because `render` runs every tick.
+- `intro`: a slide sets `ctx.intro = (key, frames, ms a frame)` to play its frames once as a GIF when the key is new, then its still. A fourth item, `True`, makes it loop while the slide is up (`skol_cheese`, the Vikings–Packers day slide in `pixel/skol.py`). Use `_intro(ctx, key, frames)`, which adds the slot to the key so the intro plays once per showing. The clock faces use this: `disc_clock`, and `flip_clock`, whose key includes the minute so it flips each minute. Cache the frames (`lru_cache`), because `render` runs every tick.
 
 **Text:** `pixel/font.py`.
 - `draw_text`, `draw_centered`, `draw_right`, `text_width`, `fit_scale`.

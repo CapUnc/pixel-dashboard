@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 85 · Last docs audit: none yet
+Next number: 86 · Last docs audit: none yet
 
 Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
@@ -26,6 +26,7 @@ Built and ready for you to check, or stuck on your decision. Say "N looks good" 
 - **Review the football replays again on the review page (to dos 49 to 52):** Rushing TD, Fumble, Receiving TD, Interception and Pick six all changed from your notes. Things to judge: the new shoulder pads in the last close-up, and the pick six's run back.
 - **Review Penalty on the review page (to dos 35 and 53):** the new penalty box, and the doorway no longer covers him as he steps in.
 - **Review the last two hockey replays on the review page (to do 48):** Hockey goal and Empty-net goal. The other six are approved. Nobody has seen any of them on the board yet.
+- **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 
 ## Questions answered
 
@@ -64,13 +65,17 @@ The same rules decide whether the team's games show on the 3-day calendar.
 **Suggested change:** when a team has no next game scheduled, treat its season as over and hide it 2 days after its last game. Its final summary has had its 4 hours by then. Keep the 10 days when a next game exists. This changes the 2026-10-27 decision, so it's your call. Say yes and it becomes an item (effort 2, risk low).
 
 #### 70. The Vikings and Packers animation
-I'm not sure which one you mean, so here is how the football animations work. If you meant something else, say which.
-- **They're alerts, not slides.** Nothing animated is in the rotation. An alert plays only when something happens in a followed game: a touchdown, a field goal, a turnover, a safety, a win.
-- **Which games:** the Vikings' and the Packers' games (both followed at the Live tier), plus any NFL play by one of your fantasy starters.
-- **When:** while a game is on, its feed asks ESPN every 15 seconds. New plays become alerts (`detect` in `pixel/alerts.py`). Alerts more than 3 minutes old are dropped, so a late one never plays long after the play.
-- **What you see:** the alert plays over the dimmed slide as one animation: the replay, a short beat, then the 4-second card with the score. Then the board goes back to the slide. After a Vikings or Packers win, the win screen loops for a minute.
-- **Why Vikings and Packers are in all of them:** every football sample (the console's Alerts list, the review page) is drawn as Vikings vs Packers.
-- Sources: `pixel/alerts.py`, `pixel/engine.py` (`take_alerts`, `play_alert`), `CLAUDE.md` ("Alerts").
+(Rewritten 2026-11-18: the first answer missed this slide, which was built on the Mac while this list was being triaged.)
+
+It's **the Viking eating the cheese**, the `skol_cheese` slide (to do 54, `pixel/skol.py` and `skol_cheese` in `pixel/slides.py`).
+- **It's a normal slide in the rotation,** not an alert. It gets a turn like any other slide in the shuffled pass (30 seconds by default). It's only switched on for Vikings–Packers days.
+- **When it can show:** the Vikings' game feed has a game today against Green Bay (GB), home or away. Otherwise the slide is skipped. The day is the game's start date in Minnesota time, so in practice it shows from when the screen comes on in the morning.
+  - Before kickoff and during the game, it's in the rotation. While the game is live, the game itself takes 80% of the turns, so the Viking comes up less often then.
+  - After the final: a Vikings win keeps it up for the rest of the day. A loss or a tie takes it down straight away.
+- **How it plays:** while its turn is up, the board plays it as one looping animation: 36 frames in 3.6 seconds, with SKOL held for the last 1.4 seconds, round and round. An alert can still play over it, and the loop starts again afterwards.
+- **Only the Vikings' game counts.** A Packers game against another team doesn't bring it up.
+- **You can also show it any time** from the console (Settings, Test mode, Show a slide now: `skol_cheese`), but only on a Vikings–Packers day, because on other days the slide has nothing to show.
+- **Separately, the football alerts** (touchdowns, field goals, turnovers, the win screen) play over any slide when something happens in the Vikings' or Packers' games. They're drawn as Vikings vs Packers in every sample, which may be why they come to mind too.
 
 #### 71. Plex
 **Yes, it's possible, and it works without paying for anything extra.**
