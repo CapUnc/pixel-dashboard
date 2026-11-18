@@ -150,7 +150,7 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 Raw requests, not sorted yet. Run triage to turn them into items.
 
 - (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79 and clear question 78.
-- (2026-11-18) Live game with three-digit scores (to do 84, the stat label such as PTS, REB or AST between the two scores on a live basketball slide): Matt hasn't seen it on the board and asks: "Mock one up and show me what it would look like." Make a mock-up of the live slide with three-digit scores on both sides and show it to him; the Waiting on you line for to do 84 stays until he's seen it.
+- (2026-11-18) Bug in to do 84 (the live basketball slide's big scores): when only one score has three digits, it stays full size and touches or covers the stat label (PTS, REB, AST). Seen in the mock-up `exports/scores-84/sheet.png`: at 101-99 the 101 runs right up to PTS with no gap. Over 190 score pairs do it (95-104, 104-80, 120-95...). Expected: at least one empty column between each score and the label (Matt's gap rule). Cause: the size check in `live_game` (`pixel/slides.py`, the `for sc in (3, 2)` loop) compares the total space between the two scores with the label's width, but the label sits in the middle, so one wide score eats into it on its own side. Check each side's gap instead, and add 101-99 and 95-104 to the to do 84 test in `check.py`. Hockey and soccer's SHOTS label goes through the same check.
 
 ## Build list
 
