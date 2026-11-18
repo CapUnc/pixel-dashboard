@@ -10,7 +10,6 @@ Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
-- **Watch a break in a live game:** at the end of a period or quarter, the summary should show once for 30 seconds, then the normal rotation until play resumes.
 - **Go through To review on the review page:** everything still waiting there in one go. New: Red card (the walk-off, 33), Second yellow (32) and the two soccer shootout kicks (34; a replay plays from Settings, Test mode: `usa.1 · 2025-10-27-SEA-at-MIN`). Back again because they got the new end card after you approved them (29, 30): Soccer goal, the three penalty kicks, Own goal, Yellow card, Home run, Walk-off and Run scored.
 - **Look at the Viking eating the cheese (to do 54):** the GIF is `exports/skol/skol.gif`, the contact sheet `exports/skol/sheet.png`. It is built but not on the board until you say so (it needs a restart). Changed from the plan: the wheel drops away at the end and a fresh one comes up, instead of turning to a fresh edge. It stays up for the day after a Vikings win and comes down after a loss.
 - **Look at the 3-day calendar after a game (to do 75):** the game should stay in its day with W or L where the time was, and live games show NOW.
@@ -123,27 +122,11 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
   - **Always flying:** a plane flying the whole time would be one looping animation, the way scrolling text works now. It has to be remade each minute as the time changes, which the flip clock already does.
 - **Next:** no mock-ups yet, as you asked. Item 76 starts when you send the skyline reference.
 
-#### 78. 3-day forecast: why the bottom is blank
-**It's blank by design, not missing data.** Each column draws the day, the icon, the high (big) and the low. Then it draws the chance of rain or snow, but only when it's 30% or more (`day['pop'] >= 30` in `forecast`, `pixel/slides.py`). On dry days nothing is drawn there, so the bottom quarter stays empty.
-
-**What else the weather data has** (NWS, `pixel/feeds.py`):
-- the rain or snow chance for every day (it could always show, 0% included);
-- wind speed and direction;
-- a short description ("Partly Sunny"), too long for a 20-pixel column, but it could become one word;
-- sunrise and sunset (worked out locally).
-
-**Options:**
-1. Always show the rain chance, as a small bar plus the number, so the row is never empty.
-2. Space the rows evenly down the whole screen, so there's no empty band.
-3. Add the wind as a fourth row.
-
-**My pick:** 1 and 2 together. Item 79 holds the change; it needs your pick from a mock-up.
-
 ## Inbox
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
-- (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79 and clear question 78.
+- (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79. (Question 78 is cleared; Matt confirmed option 1 on the to-do desk.)
 
 ## Build list
 
