@@ -68,7 +68,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - weather (NWS);
 - games and team info (`pixel/games.py`, ESPN);
 - Sleeper fantasy (`pixel/fantasy.py`);
-- household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, trash night, groceries, messages, countdowns);
+- household (`pixel/household.py`: NWS alerts, radar, iCloud calendars, groceries, messages, countdowns, reminders);
 - extras (`pixel/extras.py`: photos, stocks, news, MN history);
 - Spotify (`pixel/spotify.py`).
 - **Football's missing down:** `keep_down` (`pixel/games.py`) carries the last down over for up to 4 minutes (`down_stale`, drawn dim) unless the score, the ball or the drive changed.
@@ -105,6 +105,8 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 
 **Countdowns** (`pixel/countdowns.py`, the `countdown` slide): one look for every type. A calendar page from 30 days to 2; at 1 day the page hops (a looping GIF); on the day a cake (birthday), linked rings (anniversary) or fireworks with TODAY! and the countdown's emoji (Other). `frames()` returns one still or `N` looping frames; the slide hands loops to the board with `ctx.intro = (..., True)`.
 - **Christmas** is its own slide (`christmas`, switch `christmas` in Settings, Features), drawn in the same file: from 25 days out the scene fills in (`xmas_stage`), and on the day it loops and takes the day from the `holiday` slide. The console's preview can force any day for one turn (`{"do":"show","slide":"christmas","days":N}`).
+
+**Reminders** (to do 94, the `reminder` slide; they replaced the old trash night): Matt's repeating reminders, set up on the Messages tab and kept in `household.json`. Each shows all day on its days in the message look (`message_card`), and in green on This week. The repeat rules copy Apple's (`household.reminder_on`): every N weeks on some weekdays (weeks start on Sunday), or every N months on dates or the n-th weekday, with an optional end date. `clean_reminder` checks the console's form; the actions are `reminder_save` (an edit when it has an id) and `reminder_delete`.
 
 **The rotation** (`Scheduler` in `engine.py`):
 - Each pass is shuffled.
@@ -203,7 +205,7 @@ Matt approves every alert at https://claude.ai/artifact/JMNGE3bH4WayYF9Q58kBcY (
 
 ## Data and deploy
 
-- **`data/`** (git-ignored): `settings.json` (console settings, `follows`: teams added from the console, appended to `games.TEAMS` at start-up, and `my_stocks`: tickers added from the console, up to 4, fetched after the S&P 500 and VTI), `household.json` (Matt's messages, countdowns, groceries, trash delays, calendar links), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
+- **`data/`** (git-ignored): `settings.json` (console settings, `follows`: teams added from the console, appended to `games.TEAMS` at start-up, and `my_stocks`: tickers added from the console, up to 4, fetched after the S&P 500 and VTI), `household.json` (Matt's messages, countdowns, reminders, groceries, calendar links), `logs/`, `recordings/`, the photo and Spotify state, and `device_tests.jsonl`.
 - **`exports/`** (git-ignored): GIFs, mock-ups and sheets for Matt to look at. The scripts that drew mock-ups are in `exports/mockup-code/` (the Shire and clock ones are still needed for parked item 19). Move a batch's mock-ups to the Trash once it's built.
 - **`tools/shootout_replay.py`** writes two real shootouts into `data/recordings` as test replays (no live shootout has been recorded yet).
 - **The NAS move is pending:** `Dockerfile` and `compose.yaml` are ready (host networking, so the Pixoo can fetch GIFs); `docs/nas-setup.md` has the steps. Until then the Mac runs it.

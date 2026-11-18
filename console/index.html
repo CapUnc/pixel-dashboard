@@ -32,7 +32,7 @@ button.btn.on{background:var(--teal);border-color:var(--teal);color:#062A22}
 .switch[aria-pressed=true]{background:var(--teal);justify-content:flex-end}
 .switch::after{content:'';width:26px;height:26px;border-radius:999px;background:#fff}
 input[type=range]{width:100%;accent-color:var(--teal)}
-input[type=time],input[type=datetime-local],input[type=text],select{min-height:44px;width:100%;border-radius:10px;border:1px solid var(--ctl);background:var(--bg);color:var(--text);padding:0 12px;font:15px Inter,sans-serif;color-scheme:dark}
+input[type=time],input[type=datetime-local],input[type=text],input[type=date],input[type=number],select{min-height:44px;width:100%;border-radius:10px;border:1px solid var(--ctl);background:var(--bg);color:var(--text);padding:0 12px;font:15px Inter,sans-serif;color-scheme:dark}
 .val{color:var(--teal);font-weight:600;font-size:14px}
 .feed{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px}
 .feed span:nth-child(2){flex:1}
@@ -179,8 +179,34 @@ nav a[aria-current=page]{color:var(--teal)}
       <div id="cdList" style="display:flex;flex-direction:column;gap:4px"></div>
     </section>
     <section>
-      <div class="row"><h2>Trash pickup delayed this week</h2><button type="button" class="switch" id="trashDelay" aria-label="Trash pickup delayed this week"></button></div>
-      <p class="muted">Pickup is Monday morning, so the reminder shows Sunday evening. Delayed weeks move it to Monday evening.</p>
+      <h2>Reminders</h2>
+      <p class="muted">Shown all day on their days, like a message, and on the This week slide.</p>
+      <input id="remText" type="text" maxlength="100" placeholder="Garbage pickup tomorrow" aria-label="Reminder words">
+      <div><span class="muted">Emoji (optional)</span>
+        <div class="chips" id="remPics" style="margin-top:6px"></div></div>
+      <div class="preview"><div class="led"><img id="remPreview" alt="How the reminder will look on the board"></div>
+        <p class="muted">How it will look on the board.</p></div>
+      <div class="grid2">
+        <div><label class="muted" for="remStart">Starts</label><input id="remStart" type="date"></div>
+        <div><label class="muted" for="remEvery">Repeat every</label>
+          <div style="display:flex;gap:6px"><input id="remEvery" type="number" min="1" max="99" value="1" style="width:64px">
+            <select id="remUnit" aria-label="Weeks or months"><option value="week">week</option><option value="month">month</option></select></div></div>
+      </div>
+      <div class="chips" id="remDays" style="display:grid;grid-template-columns:repeat(7,1fr)"></div>
+      <div id="remMonth" hidden style="display:flex;flex-direction:column;gap:8px">
+        <div class="seg" id="remMode"><button type="button" aria-pressed="true" data-mode="each" style="flex:1">Each</button><button type="button" aria-pressed="false" data-mode="on" style="flex:1">On the…</button></div>
+        <div class="chips" id="remDates" style="display:grid;grid-template-columns:repeat(7,1fr)"></div>
+        <div class="grid2" id="remOn" hidden>
+          <div><select id="remNth" aria-label="Which one"><option value="1">first</option><option value="2">second</option><option value="3">third</option><option value="4">fourth</option><option value="5">fifth</option><option value="-2">next to last</option><option value="-1">last</option></select></div>
+          <div><select id="remWeekday" aria-label="Weekday"></select></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div><label class="muted" for="remEnd">End repeat</label><select id="remEnd"><option value="">Never</option><option value="date">On date</option></select></div>
+        <div><label class="muted" for="remUntil">&nbsp;</label><input id="remUntil" type="date" hidden></div>
+      </div>
+      <div class="btns"><button type="button" class="btn" id="remSave">Add reminder</button><button type="button" class="btn" id="remCancel" hidden>Cancel</button></div>
+      <div id="remList" style="display:flex;flex-direction:column;gap:4px"></div>
     </section>
     <section>
       <h2>Grocery list</h2>
@@ -316,7 +342,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", trash: 'Trash night', grocery: 'Grocery list', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", reminder: 'Reminders', grocery: 'Grocery list', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
 const GAME_PARTS = [['_final_live', ' final (just ended)', ' result (just ended)'], ['_final', ' final', ' result'],
   ['_preview', ' game preview', ' preview'], ['_pitches', ' pitch tracker'], ['_linescore', ' line score'], ['_break', ' break summary'], ['_team', ' dashboard']];
 const gameName = k => {  // a followed team by its name; a championship by its league: 'Wild', 'MLB final'
@@ -621,15 +647,17 @@ document.querySelectorAll('.snooze').forEach(b => b.onclick = () =>
   act({do: 'snooze', minutes: b.dataset.minutes === 'until8' ? 'until8' : Number(b.dataset.minutes)}));
 let householdShown = '';
 function renderHousehold(h) {
-  $('#trashDelay').setAttribute('aria-pressed', String(!!h.trash_delayed));
   $('#groceryStatus').textContent = h.grocery.items.length ? `${h.grocery.items.length} items, updated ${ago(h.grocery.updated)} ago` : 'Nothing received yet.';
   $('#calStatus').textContent = h.calendar_configured ? 'Switch on the calendars to show on the display.' : 'iCloud not connected: add ICLOUD_USER and an app-specific ICLOUD_APP_PASSWORD to .env, then restart the display. Calendar links below work without it.';
-  const key = JSON.stringify([h.messages, h.countdowns, h.calendars, h.subscriptions]);
+  const key = JSON.stringify([h.messages, h.countdowns, h.reminders, h.calendars, h.subscriptions]);
   if (key === householdShown) return;
   householdShown = key;
   const day = iso => new Date(iso).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
   $('#msgList').innerHTML = h.messages.map(m => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(OLD_PICS[m.picture] ?? m.picture ?? '')}</span><span style="flex:1">${esc(m.text)}<br><span class="muted">until ${day(m.expires)}</span></span><button type="button" class="btn del" data-do="message_delete" data-id="${esc(m.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   $('#cdList').innerHTML = h.countdowns.map(c => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(c.picture || {birthday: '🎂', anniversary: '💍'}[c.type] || '📅')}</span><span style="flex:1">${esc(c.name)}<br><span class="muted">${cdDetail(c)}</span></span><button type="button" class="btn del" data-do="countdown_delete" data-id="${esc(c.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
+  reminders = h.reminders;
+  $('#remList').innerHTML = h.reminders.map(r => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(r.picture)}</span><span style="flex:1">${esc(r.text)}<br><span class="muted">${remDetail(r)}</span></span><button type="button" class="btn remEdit" data-id="${esc(r.id)}" style="flex:none;width:64px">Edit</button><button type="button" class="btn del" data-do="reminder_delete" data-id="${esc(r.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
+  document.querySelectorAll('.remEdit').forEach(b => b.onclick = () => remLoad(reminders.find(r => r.id === b.dataset.id)));
   $('#calList').innerHTML = h.calendars.map(c => `<div class="row"><span>${esc(c.name)}</span><button type="button" class="switch cal" data-name="${esc(c.name)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button></div>`).join('');
   $('#subList').innerHTML = h.subscriptions.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted${c.error ? ' amber' : ''}">${c.error ? 'Not loading: ' + esc(c.error) : 'Subscribed'}</span></span>
     <button type="button" class="switch sub" data-id="${esc(c.id)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button>
@@ -693,7 +721,66 @@ $('#subAdd').onclick = async () => {
     $('#subName').value = $('#subUrl').value = ''; $('#subBox').open = false;
   }
 };
-$('#trashDelay').onclick = () => act({do: 'trash_delay'});
+// Reminders (to do 94): Apple's repeats, every N weeks on some weekdays, or every N months on dates or the n-th weekday.
+// Weekdays are 0 = Monday, as on the server; the buttons run Sunday first, as in Apple's.
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const NTH = {1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', '-2': 'next to last', '-1': 'last'};
+let reminders = [], remId = null;
+const ord = n => n + ([, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+const isoToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+$('#remDays').innerHTML = [6, 0, 1, 2, 3, 4, 5].map(d => `<button type="button" class="word" aria-pressed="false" data-v="${d}">${WEEKDAYS[d].slice(0, 3)}</button>`).join('');
+$('#remDates').innerHTML = Array.from({length: 31}, (_, i) => `<button type="button" class="word" aria-pressed="false" data-v="${i + 1}">${i + 1}</button>`).join('');
+$('#remWeekday').innerHTML = [6, 0, 1, 2, 3, 4, 5].map(d => `<option value="${d}">${WEEKDAYS[d]}</option>`).join('');
+const picked = box => [...box.querySelectorAll('[aria-pressed=true]')].map(b => Number(b.dataset.v));
+const pick = (box, vals) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', vals.includes(Number(b.dataset.v))));
+['#remDays', '#remDates'].forEach(id => $(id).querySelectorAll('button').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
+const remMode = () => document.querySelector('#remMode [aria-pressed=true]').dataset.mode;
+function remShow() {
+  const week = $('#remUnit').value === 'week';
+  $('#remDays').hidden = !week; $('#remMonth').hidden = week;
+  $('#remDates').hidden = remMode() !== 'each';
+  $('#remOn').hidden = remMode() !== 'on';
+  $('#remUntil').hidden = !$('#remEnd').value;
+}
+document.querySelectorAll('#remMode button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#remMode button').forEach(x => x.setAttribute('aria-pressed', x === b)); remShow();
+});
+['#remUnit', '#remEnd'].forEach(id => $(id).onchange = remShow);
+function remDetail(r) {
+  const every = r.every > 1 ? `Every ${r.every} ${r.unit}s` : r.unit === 'week' ? 'Weekly' : 'Monthly';
+  const on = r.unit === 'week' ? r.days.map(d => WEEKDAYS[d].slice(0, 3)).join(', ')
+    : r.mode === 'each' ? 'the ' + r.dates.map(ord).join(', ') : `the ${NTH[r.nth]} ${WEEKDAYS[r.weekday]}`;
+  const until = r.until ? 'until ' + new Date(r.until + 'T12:00').toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'}) : 'never ends';
+  return esc(`${every} on ${on} · ${until}`);
+}
+const remPreview = () => showPreview($('#remPreview'), {kind: 'message', text: $('#remText').value || ' ', picture: $('#remPics').dataset.value || ''});
+emojiPicker($('#remPics'), ['🗑️', '♻️', '💊', '🐶', '🌱', '💡', '🧹', '📬'], remPreview);
+$('#remText').oninput = remPreview;
+function remLoad(r) {  // r: a reminder to edit, or nothing for a fresh form
+  const today = new Date(), wd = (today.getDay() + 6) % 7;
+  r = r || {text: '', picture: '', start: isoToday(), every: 1, unit: 'week', days: [wd], mode: 'each', dates: [today.getDate()], nth: 1, weekday: wd, until: null};
+  remId = r.id || null;
+  $('#remText').value = r.text; $('#remStart').value = r.start; $('#remEvery').value = r.every; $('#remUnit').value = r.unit;
+  pick($('#remDays'), r.days || [wd]); pick($('#remDates'), r.dates || [today.getDate()]);
+  document.querySelectorAll('#remMode button').forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === (r.mode || 'each')));
+  $('#remNth').value = r.nth || 1; $('#remWeekday').value = r.weekday ?? wd;
+  $('#remEnd').value = r.until ? 'date' : ''; $('#remUntil').value = r.until || '';
+  $('#remPics').reset();
+  const chip = [...$('#remPics').querySelectorAll('button')].find(b => b.dataset.e === r.picture), any = $('#remPics').querySelector('input');
+  if (chip) chip.onclick(); else { any.value = r.picture; any.oninput(); }
+  $('#remSave').textContent = remId ? 'Save reminder' : 'Add reminder'; $('#remCancel').hidden = !remId;
+  remShow(); remPreview();
+  if (remId) $('#remText').scrollIntoView({block: 'center'});
+}
+$('#remSave').onclick = async () => {
+  if (await act({do: 'reminder_save', id: remId, text: $('#remText').value, picture: $('#remPics').dataset.value || '',
+                 start: $('#remStart').value, every: Number($('#remEvery').value), unit: $('#remUnit').value,
+                 days: picked($('#remDays')), mode: remMode(), dates: picked($('#remDates')),
+                 nth: Number($('#remNth').value), weekday: Number($('#remWeekday').value),
+                 until: $('#remEnd').value ? $('#remUntil').value : null})) remLoad();
+};
+$('#remCancel').onclick = () => remLoad();
+remLoad();
 $('#severeMute').onclick = () => act({do: state.severe.filter(a => a.major).every(a => a.muted) ? 'unmute_severe' : 'mute_severe'});
 $('#findLeagues').onclick = async () => {
   $('#findStatus').textContent = 'Looking up leagues…';

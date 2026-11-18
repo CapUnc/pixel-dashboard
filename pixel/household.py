@@ -1,5 +1,5 @@
-"""Phase 5, household: severe weather (NWS alerts and radar), iCloud calendars, trash night, the grocery list,
-messages, countdowns and holidays. Matt's own entries (messages, countdowns, the grocery list, trash delays)
+"""Phase 5, household: severe weather (NWS alerts and radar), iCloud calendars, reminders, the grocery list,
+messages, countdowns and holidays. Matt's own entries (messages, countdowns, the grocery list, reminders)
 live in data/household.json; the console and the iPhone Shortcut change them."""
 import io
 import json
@@ -24,9 +24,9 @@ DATA = Path(__file__).resolve().parent.parent / 'data'
 # ---------- Matt's entries ----------
 
 class Store(dict):
-    """data/household.json: messages, countdowns, grocery list, calendar switches, trash delay."""
+    """data/household.json: messages, countdowns, grocery list, calendar switches, reminders."""
     DEFAULTS = {'messages': [], 'countdowns': [], 'grocery': {'items': [], 'updated': None},
-                'calendars': {}, 'trash_delayed': None,
+                'calendars': {}, 'reminders': [],
                 'subscriptions': []}  # calendar links: {id, name, url, on}; the url is a secret, kept here only
 
     def __init__(self, path=DATA / 'household.json'):
@@ -212,12 +212,13 @@ def easter(year):
 
 
 def nth_weekday(year, month, weekday, n):
-    """n-th weekday (0 = Monday) of a month; n = -1 for the last."""
+    """n-th weekday (0 = Monday) of a month; n = -1 for the last, -2 the next to last. A fifth one that the month
+    doesn't have comes out in the next month, so check the month when that matters."""
     if n > 0:
         first = date(year, month, 1)
         return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
     last = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
-    return last - timedelta(days=(last.weekday() - weekday) % 7)
+    return last - timedelta(days=(last.weekday() - weekday) % 7 + 7 * (-1 - n))
 
 
 def holidays(year):
@@ -236,15 +237,55 @@ def holiday_today(today):
     return next((name for name, d in holidays(today.year).items() if d == today), None)
 
 
-# ---------- Trash ----------
+# ---------- Reminders (to do 94) ----------
 
-def trash_night(now, delayed_week):
-    """Pickup is Monday morning, so the reminder shows Sunday evening (Monday evening in a delayed week).
-    delayed_week: the ISO date of a Monday whose pickup moved to Tuesday, set from the console."""
-    tomorrow = now.date() + timedelta(days=1)
-    monday = tomorrow - timedelta(days=tomorrow.weekday())
-    pickup = monday + timedelta(days=1) if delayed_week == monday.isoformat() else monday
-    return tomorrow == pickup and now.hour >= 17
+NTH = (1, 2, 3, 4, 5, -2, -1)  # first to fifth, next to last, last
+
+
+def reminder_on(r, day):
+    """Whether a repeating reminder shows on this day, by Apple's rules: every N weeks on some weekdays (weeks
+    start on Sunday, as in Apple Calendar here), or every N months on dates 1 to 31 ('each') or on the
+    n-th weekday ('on'). From its start date to its end date (None: never ends). 0 = Monday, as in Python."""
+    start = date.fromisoformat(r['start'])
+    if day < start or (r.get('until') and day > date.fromisoformat(r['until'])):
+        return False
+    if r['unit'] == 'week':
+        sunday = lambda d: d - timedelta(days=(d.weekday() + 1) % 7)
+        return day.weekday() in r['days'] and (sunday(day) - sunday(start)).days // 7 % r['every'] == 0
+    if ((day.year - start.year) * 12 + day.month - start.month) % r['every']:
+        return False
+    if r['mode'] == 'each':
+        return day.day in r['dates']  # the 31st in a 30-day month is skipped, as Apple does
+    return nth_weekday(day.year, day.month, r['weekday'], r['nth']) == day
+
+
+def reminders_on(store, day):
+    return [r for r in store.get('reminders', []) if reminder_on(r, day)]
+
+
+def clean_reminder(body):
+    """A reminder from the console's form, checked; raises ValueError on anything that doesn't make sense."""
+    every = int(body.get('every') or 1)
+    r = {'text': str(body.get('text', '')).strip()[:100], 'picture': str(body.get('picture') or '').strip(),
+         'start': date.fromisoformat(str(body.get('start'))).isoformat(), 'every': every, 'unit': body.get('unit'),
+         'until': date.fromisoformat(str(body['until'])).isoformat() if body.get('until') else None}
+    if not r['text'] or not 1 <= every <= 99 or r['unit'] not in ('week', 'month'):
+        raise ValueError('a reminder needs words and how it repeats')
+    if r['until'] and r['until'] < r['start']:
+        raise ValueError('the end date is before the start')
+    if r['unit'] == 'week':
+        r['days'] = sorted({int(d) for d in body.get('days') or []} & set(range(7)))
+        if not r['days']:
+            raise ValueError('pick at least one day of the week')
+    elif body.get('mode') == 'each':
+        r['mode'], r['dates'] = 'each', sorted({int(d) for d in body.get('dates') or []} & set(range(1, 32)))
+        if not r['dates']:
+            raise ValueError('pick at least one date')
+    else:
+        r['mode'], r['nth'], r['weekday'] = 'on', int(body.get('nth', 1)), int(body.get('weekday', 0))
+        if r['nth'] not in NTH or r['weekday'] not in range(7):
+            raise ValueError('pick which weekday of the month')
+    return r
 
 
 # ---------- iCloud calendars (CalDAV) ----------

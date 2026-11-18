@@ -815,7 +815,7 @@ class Engine:
                        for a in (self.feeds['nws_alerts'].data or [])]
             if 'nws_alerts' in self.feeds else [],
             'household': {'messages': household.live_messages(self.store, self.now()),
-                          'countdowns': self.store['countdowns'], 'trash_delayed': self.store['trash_delayed'],
+                          'countdowns': self.store['countdowns'], 'reminders': self.store['reminders'],
                           'grocery': self.store['grocery'],
                           'calendars': [{'name': n, 'on': bool(self.store['calendars'].get(n))} for n in
                                         ((self.feeds['calendar'].data or {}).get('calendars') or [])]
@@ -992,10 +992,16 @@ class Engine:
             elif do == 'countdown_delete':
                 self.store['countdowns'] = [c for c in self.store['countdowns'] if c['id'] != body.get('id')]
                 self.store.save()
-            elif do == 'trash_delay':
-                today = self.now().date()
-                monday = today + timedelta(days=(7 - today.weekday()) % 7)  # this coming (or today's) Monday
-                self.store['trash_delayed'] = None if self.store['trash_delayed'] == monday.isoformat() else monday.isoformat()
+            elif do == 'reminder_save':  # a new reminder, or an edit when it has an id (to do 94)
+                r = household.clean_reminder(body)
+                if not emoji.valid(r['picture']):
+                    raise ValueError('the picture has to be one emoji')
+                rid = body.get('id') or f'{time.time():.0f}'
+                self.store['reminders'] = [x for x in self.store['reminders'] if x['id'] != rid] + [{'id': rid, **r}]
+                self.store.save()
+                s.show_soon('reminder')
+            elif do == 'reminder_delete':
+                self.store['reminders'] = [r for r in self.store['reminders'] if r['id'] != body.get('id')]
                 self.store.save()
             elif do == 'photo_crop':  # from the console: the crop for one photo, or None for the automatic one
                 extras.save_crop(str(body.get('name')), body.get('crop'))

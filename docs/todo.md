@@ -8,6 +8,7 @@ Next number: 97 · Last docs audit: 2026-11-18, through item 91
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
+- **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
 
@@ -93,27 +94,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
   - **D. Keep the number, labelled "SLEEPER".** The smallest change, but not useful.
   - **Recommended:** prove the cause first, then B, plus A's tap only to quiet LOCK? for players he's already locked.
 - **Stale comment, fix in the build:** the console Locks panel was removed on 2026-10-28, but the comment at the top of the basketball part of `pixel/fantasy.py` still says locks are marked in the console. (`CLAUDE.md` was fixed 2026-11-18.)
-
-### Reminders
-
-Replaces the hard-coded trash night with reminders Matt sets up. Model: Opus.
-
-#### 94. Repeating reminders, instead of trash night
-- **Effort** 4/5 · **Risk** high · **Model** Opus
-- **Ask:** Matt sets up his own repeating reminders in the console, instead of the built-in trash night.
-  - Remove the "Trash pickup delayed this week" switch: "It's used too rarely to actually need a feature for it."
-  - A new console section to add, edit and remove reminders. Each has the words (e.g. "Garbage pickup tomorrow"), an optional emoji picked like the countdowns' (no emoji: just the words), the day it shows, and how it repeats.
-  - Repeats match Apple Calendar and Reminders (Matt's screenshots): weekly; or monthly, "Every N months", either "Each" (dates 1 to 31 picked on a grid) or "On the [first / second / third / fourth / fifth / next to last / last] [weekday]"; and End Repeat: Never, or on a date.
-  - Matt's example: "Garbage pickup tomorrow", an emoji, on Sunday, repeat weekly, never ends.
-  - Reminders show in the This week slide on their days, as trash does today.
-- **Where:** today's trash night: `household.trash_night` (Monday pickup, shown Sunday from 5 PM), the `trash` slide in `pixel/slides.py`, the `trash_delay` action and `trash_delayed` in `pixel/engine.py` and `data/household.json`, `#trashDelay` in `console/index.html` (Messages tab), the trash rows in `agenda` (This week), and the trash asserts in `check.py`. Reminders would live in `data/household.json` next to the countdowns; the emoji picker (`emojiPicker` in the console) and the message look (`message_card`, an emoji over the words) already exist.
-- **Done when:** `check.py` asserts the repeat rules (weekly; each 1st and 15th; the second Tuesday; the last Friday; next to last; every 2 months; an end date), Matt adds his garbage reminder in the console and sees it on the board on Sunday, and in This week.
-- **Depends on:** nothing.
-- **Matt's answers (2026-11-18):**
-  - A reminder shows all day on its day (trash night showed only from 5 PM).
-  - On the board it looks like a message: the emoji over the words (`message_card`).
-  - Weekly is Apple's full weekly choice: every N weeks, on one or more weekdays.
-- **Notes:** once it's built, the old trash reminder is gone, so Matt should add his garbage one straight away.
 
 ### Timer
 

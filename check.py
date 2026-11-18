@@ -491,12 +491,38 @@ if rec.exists():
     assert not any(a['kind'].startswith('ps_') for a in feed.alerts), feed.alerts
     assert pens == ['HOOKING', 'HOOKING', 'CROSS CHECKING', 'HOLDING', 'HOLDING', 'CROSS CHECKING'], pens
 
-# Household: trash night (and a delayed week), countdown wording, holidays, New Year's Eve
+# Household: reminders, countdown wording, holidays, New Year's Eve
 from datetime import date as _date
-assert H.trash_night(datetime(2026, 11, 1, 18, 0, tzinfo=TZ), None)
-assert not H.trash_night(datetime(2026, 11, 1, 18, 0, tzinfo=TZ), '2026-11-02')  # delayed: Monday night instead
-assert H.trash_night(datetime(2026, 11, 2, 18, 0, tzinfo=TZ), '2026-11-02')
-assert not H.trash_night(datetime(2026, 11, 1, 12, 0, tzinfo=TZ), None)  # evening only
+# Reminders (to do 94): Apple's repeat rules, checked by the days they land on
+_rm = lambda **k: H.clean_reminder({'text': 'Garbage pickup tomorrow', 'start': '2026-11-01', **k})
+_on = lambda r, y, m: [d for d in range(1, 32) if (_date(y, m, 1) + timedelta(days=d - 1)).month == m
+                       and H.reminder_on(r, _date(y, m, d))]
+assert _on(_rm(unit='week', days=[6]), 2026, 11) == [1, 8, 15, 22, 29]  # Matt's garbage one: every Sunday
+assert _on(_rm(unit='week', days=[6, 0], every=2), 2026, 11) == [1, 2, 15, 16, 29, 30]  # weeks start on Sunday
+assert _on(_rm(unit='month', mode='each', dates=[1, 15]), 2026, 12) == [1, 15]
+assert _on(_rm(unit='month', mode='each', dates=[31]), 2026, 11) == []  # no 31st in November: skipped
+assert _on(_rm(unit='month', mode='on', nth=2, weekday=1), 2026, 11) == [10]  # the second Tuesday
+assert _on(_rm(unit='month', mode='on', nth=-1, weekday=4), 2026, 11) == [27]  # the last Friday
+assert _on(_rm(unit='month', mode='on', nth=-2, weekday=4), 2026, 11) == [20]  # next to last
+assert _on(_rm(unit='month', mode='on', nth=5, weekday=0), 2026, 11) == [30] and \
+    _on(_rm(unit='month', mode='on', nth=5, weekday=0), 2026, 12) == []  # a fifth Monday only when there is one
+_r2 = _rm(unit='month', mode='each', dates=[1], every=2)
+assert [m for m in range(1, 13) if H.reminder_on(_r2, _date(2027, m, 1))] == [1, 3, 5, 7, 9, 11]  # every 2 months
+_ru = _rm(unit='week', days=[6], until='2026-11-15')
+assert _on(_ru, 2026, 11) == [1, 8, 15] and not H.reminder_on(_rm(unit='week', days=[5]), _date(2026, 10, 31))
+for _bad in ({'unit': 'week', 'days': []}, {'unit': 'month', 'mode': 'each', 'dates': []}, {'unit': 'day'},
+             {'unit': 'week', 'days': [6], 'until': '2026-10-01'}, {'unit': 'month', 'mode': 'on', 'nth': 6}, {'text': ' '}):
+    try:
+        _rm(**_bad)
+        raise AssertionError(_bad)
+    except ValueError:
+        pass
+from pixel import slides as SL
+_rs = {'countdowns': [], 'reminders': [dict(_rm(unit='week', days=[6], picture='🗑️'), id='1')]}
+_rx = lambda d, el=0: SimpleNamespace(now=datetime(2026, 11, d, 9, tzinfo=TZ), household=_rs, elapsed=el,
+                                      settings={'seconds_per_slide': 30})
+assert SL.reminder(_rx(22)) is not None and SL.reminder(_rx(23)) is None  # all day Sunday, not Monday
+assert SL.agenda(SimpleNamespace(**{**vars(_rx(18)), 'feeds': {}, 'settings': {'agenda': True, 'seconds_per_slide': 30}})) is not None
 assert H.countdown_text({'type': 'birthday', 'date': '2021-11-15'}, _date(2026, 10, 27)) == (19, 'TURNS 5')
 assert H.countdown_text({'type': 'anniversary', 'date': '2005-11-01'}, _date(2026, 10, 27))[1] == '21ST ANNIVERSARY'
 assert H.countdown_text({'type': 'anniversary', 'date': '2015-11-01'}, _date(2026, 10, 27))[1] == '11TH ANNIVERSARY'

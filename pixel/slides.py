@@ -1621,15 +1621,9 @@ def hoops_lock(ctx):
 # ---------- Household (phase 5) ----------
 
 def icon(img, kind, x, y, color=None):
-    """Small 7x7 code-drawn icons: bin, heart, cake, star, cart, card."""
+    """Small 7x7 code-drawn icons: heart, cake, star, cart, card."""
     d = ImageDraw.Draw(img)
-    if kind == 'bin':
-        c = color or GREEN
-        d.rectangle([x, y + 1, x + 6, y + 1], fill=c)
-        d.rectangle([x + 2, y, x + 4, y], fill=c)
-        d.rectangle([x + 1, y + 2, x + 5, y + 7], outline=c)
-        d.line([(x + 3, y + 3), (x + 3, y + 6)], fill=c)
-    elif kind == 'heart':
+    if kind == 'heart':
         c = color or RED
         d.point([(x + 1, y), (x + 2, y), (x + 4, y), (x + 5, y)], fill=c)
         d.rectangle([x, y + 1, x + 6, y + 2], fill=c)
@@ -1777,20 +1771,16 @@ def _radar(ctx):
     return img
 
 
-def trash(ctx):
+def reminder(ctx):
+    """Matt's repeating reminders (to do 94), all day on their days, in the message look. Several on one day take
+    turns through the slide's time."""
     store = _store(ctx)
-    if store is None or not household.trash_night(ctx.now, store['trash_delayed']):
+    todays = household.reminders_on(store, ctx.now.date()) if store else []
+    if not todays:
         return None
-    img = new()
-    d = ImageDraw.Draw(img)
-    d.rectangle([20, 6, 39, 8], fill=GREEN)
-    d.rectangle([26, 4, 33, 5], fill=GREEN)
-    d.rectangle([22, 10, 37, 34], outline=GREEN)
-    for x in (26, 30, 34):
-        d.line([(x, 13), (x, 31)], fill=GREEN)
-    draw_centered(img, 39, 'TRASH', WHITE, 2)
-    draw_centered(img, 53, 'TONIGHT', YELLOW)
-    return img
+    r = todays[_page(ctx, len(todays))]
+    text, typed = emoji.split(r['text'])
+    return message_card(text, r.get('picture') or typed)
 
 
 def grocery(ctx):
@@ -1978,28 +1968,29 @@ def agenda(ctx):
     """This week (to do 56): a strip of the next 5 days with a dot for each event, today in teal; one day is lit at
     a time with its events under the strip (the time in yellow, the title on up to two lines). Days with nothing on
     are skipped, and a day with more than fits takes two turns; the slide's time is split between them. Events come
-    from the iCloud and subscribed calendars, plus trash day and countdowns. Has its own switch, off for now."""
+    from the iCloud and subscribed calendars, plus Matt's reminders (in green, with their emoji) and countdowns. Has its own switch, off for now."""
     if not _on(ctx, 'agenda'):
         return None
     store = _store(ctx)
     today = ctx.now.date()
     end = today + timedelta(days=AGENDA_DAYS)
-    rows = []  # (day, all-day first, start, time text, title, icon)
+    rows = []  # (day, all-day first, start, time text, title, icon, a reminder's emoji)
     events = [e for f in ('calendar', 'subscribed') if f in ctx.feeds for e in (ctx.feeds[f].data or {}).get('events', [])]
     for e in events:
         when = datetime.fromisoformat(e['start'])
         if today <= when.date() < end:
             hhmm = '' if e['all_day'] else clock_short(when).replace('NOON', '12PM').replace('M', '')
-            rows.append((when.date(), not e['all_day'], when.timetz().isoformat(), hhmm, short_title(e['title']), None))
+            rows.append((when.date(), not e['all_day'], when.timetz().isoformat(), hhmm, short_title(e['title']), None, None))
     if store is not None:
-        monday = today + timedelta(days=(7 - today.weekday()) % 7)
-        pickup = monday + timedelta(days=1) if store['trash_delayed'] == monday.isoformat() else monday
-        if pickup < end:
-            rows.append((pickup, False, '', '', 'TRASH', 'bin'))
+        for i in range(AGENDA_DAYS):
+            day = today + timedelta(days=i)
+            for r in household.reminders_on(store, day):
+                text, typed = emoji.split(r['text'])
+                rows.append((day, False, '', '', text.upper(), 'remind', r.get('picture') or typed))
         for c in store['countdowns']:
             when, _ = countdowns.when_of(c, today)
             if when and today <= when < end:
-                rows.append((when, False, '', '', c['name'].upper(), {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star')))
+                rows.append((when, False, '', '', c['name'].upper(), {'birthday': 'cake', 'anniversary': 'heart'}.get(c['type'], 'star'), None))
     if not rows:
         return None
     rows.sort(key=lambda r: r[:3])
@@ -2026,17 +2017,20 @@ def agenda(ctx):
             d.rectangle([x - 2, 0, x + 4, 15], fill=(25, 60, 55))
         draw_text(img, (x, 1), dd.strftime('%a')[0], TEAL if dd == day else WHITE if i == 0 else GRAY)
         for k, r in enumerate([r for r in rows if r[0] == dd][:4]):
-            d.point((x + (k % 2) * 2, 8 + (k // 2) * 2), fill=GREEN if r[5] == 'bin' else YELLOW)
+            d.point((x + (k % 2) * 2, 8 + (k // 2) * 2), fill=GREEN if r[5] == 'remind' else YELLOW)
     d.line([(0, 17), (W - 1, 17)], fill=(40, 40, 52))
     y = AGENDA_TOP
-    for _, _, _, hhmm, title, kind in page:
+    for _, _, _, hhmm, title, kind, pic in page:
         lines = wrap(title, W - tx)[:2]
-        if kind:
+        art = emoji.picture(pic, 7) if kind == 'remind' else None
+        if art:
+            paste(img, art, (0, y - 1))
+        elif kind and kind != 'remind':
             icon(img, kind, 0, y - 1)
         elif hhmm:
             draw_text(img, (0, y), hhmm, YELLOW)
         for k, line in enumerate(lines):
-            draw_text(img, (tx, y + k * 6), line, GREEN if kind == 'bin' else WHITE)
+            draw_text(img, (tx, y + k * 6), line, GREEN if kind == 'remind' else WHITE)
         y += 6 * len(lines) + 2
     return img
 
@@ -2165,7 +2159,7 @@ SLIDES = {
     'radar': (radar, ('radar',)),
     'radar_watch': (radar_watch, ('radar',)),
     'nye': (new_years_eve, ()),
-    'trash': (trash, ()),
+    'reminder': (reminder, ()),
     'grocery': (grocery, ()),
     'message': (message(0), ()),
     'countdown': (countdown, ()),
