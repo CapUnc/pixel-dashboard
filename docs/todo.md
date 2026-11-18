@@ -2,7 +2,7 @@
 
 Open work only. Finished work is in `docs/changelog.md`. This file is kept by the `todo` skill: requests land in the Inbox, triage turns them into numbered items, and "do N" builds one. Numbers never change and are never reused.
 
-Next number: 87 · Last docs audit: none yet
+Next number: 91 · Last docs audit: none yet
 
 Mock-ups for the 2026-11-09 batch are in `exports/plan-2026-11-09/`.
 
@@ -122,15 +122,46 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
-- (2026-11-18) Answer to question 78 (the 3-day forecast's blank bottom): Matt picks option 1. Always show the chance of rain or snow on the 3-day forecast slide, as a small bar plus the number, so the bottom row is never empty, even at 0%. This is his pick for item 79 (forecast slide: use the empty bottom); at triage, fold it into 79. (Question 78 is cleared; Matt confirmed option 1 on the to-do desk.)
-- (2026-11-18) Bug on the live basketball slide (`live_game` in `pixel/slides.py`, the two leader rows under the scores): a long name runs into its stat number with no gap. Seen replaying tonight's Wolves game (`exports/check-2026-11-18/replay-nba.png`, first frame): "T.SHANNON JR." touches his "4" (AST). Expected: the name is cut or scrolls so at least one empty column stays before the number (Matt's gap rule).
-- (2026-11-18) Console Settings, Features card (`console/index.html`): the Stocks row should get a "Manage" link next to its switch, styled like the Photos row's "Manage". Today the tickers sit in the "My stocks ▾" drop-down under the row (`stockBox`). Matt (2026-11-18): Manage opens everything you'd expect for managing the followed stocks (the stocks followed, adding and removing them, and so on).
-- (2026-11-18) Console Settings, Features card (`console/index.html`): the News row should get a "View Articles" link next to its switch, styled like the Photos row's "Manage". Today there's a "Headlines on the board ▾" drop-down under the row (`newsBox`). Matt (2026-11-18): View Articles lists links to the news articles behind the headlines shown on the board.
-- (2026-11-18) Console Teams tab (`console/index.html`, to do 65's one-open-at-a-time sections): put each league's logo (NFL, NBA, NHL, MLB, WNBA, MLS, and so on) next to that league's name in its section heading.
-
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
+
+### Quick fixes
+
+Small console and slide fixes from testing, each in one file. Model: Sonnet.
+
+#### 87. Live basketball: a long leader name touches its stat
+- **Effort** 2/5 · **Risk** low · **Model** Sonnet
+- **Ask:** on the live basketball slide, the two leader rows under the scores keep at least one empty column between the player's name and his number (Matt's gap rule). Seen replaying the Wolves game on 2026-11-18: "T.SHANNON JR." touched his "4" (AST) (`exports/check-2026-11-18/replay-nba.png`, first frame).
+- **Where:** `live_game` in `pixel/slides.py` (the `basketball` leaders branch: `marquee(img, ctx, (0, y), W - text_width(number) - 3, name, c)`), and `marquee` / `_fit` near the top of the same file, plus how the engine draws scrolling text (`draw_scrolls`).
+- **Done when:** a check in `check.py` renders that leader row with a long name and finds an empty column before the number, both as a still and in the scrolling GIF frames.
+- **Depends on:** nothing.
+- **Notes:** the width passed already leaves 3 columns, so the overlap is probably in how the scroll is clipped or how `_fit` cuts the name. Find out which before changing it.
+
+#### 88. Console: a Manage link for Stocks
+- **Effort** 3/5 · **Risk** low · **Model** Sonnet
+- **Ask:** the Stocks row on Settings, Features gets a "Manage" link beside its switch, styled like Photos' "Manage". It opens everything you'd expect for managing the stocks followed: the S&P 500 and VTI (always shown), your own tickers with their latest price and change, and adding and removing them (up to 4).
+- **Where:** `console/index.html`: the Stocks row and the "My stocks" drop-down (`stockBox`, `stockList`, `stockAdd`), the Photos row's `<a href="#photos">Manage</a>` and the `data-tab` pages; `my_stocks` in `pixel/web.py`; the stocks feed in `pixel/extras.py`.
+- **Done when:** tapping Manage shows the followed stocks with prices, and adding and removing a ticker works there and reaches the board.
+- **Depends on:** nothing.
+- **Notes:** the simplest shape is its own page like Photos (`#stocks`), with the drop-down's contents moved into it and the drop-down removed.
+
+#### 89. Console: a View Articles link for News
+- **Effort** 2/5 · **Risk** low · **Model** Sonnet
+- **Ask:** the News row on Settings, Features gets a "View Articles" link beside its switch, styled like Photos' "Manage". It lists the headlines on the board, each a link to its article.
+- **Where:** `console/index.html`: the News row and the "Headlines on the board" drop-down (`newsBox`, `newsList`), which already lists them with links (to do 63).
+- **Done when:** tapping View Articles shows the headline list, and each link opens its article.
+- **Depends on:** nothing.
+- **Notes:** the list already exists in the drop-down; this is mostly moving it behind the link.
+
+#### 90. Teams tab: each league's logo
+- **Effort** 2/5 · **Risk** low · **Model** Sonnet
+- **Ask:** on the console's Teams tab, each league's section heading shows that league's logo beside its name.
+- **Where:** `console/index.html`, where `#tiers` is drawn (`s.leagues.map(...)`, `<h2>${esc(l.name)}</h2>`); the league list comes from `/api/state` (`leagues`: `football/nfl`, `basketball/nba`, `soccer/usa.1`...).
+- **Done when:** every league heading on the Teams tab shows its logo, in light and dark, at phone width.
+- **Depends on:** nothing.
+- **Open questions:** College football has no logo at ESPN's league-logo address. Show its name only, or find another logo?
+- **Notes:** ESPN has the others at `https://a.espncdn.com/i/teamlogos/leagues/500/<nfl|nba|nhl|mlb|wnba|mls>.png` (checked 2026-11-18; MLS is `soccer/usa.1` in our list).
 
 ### Fantasy basketball
 
@@ -162,8 +193,9 @@ Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 - **Effort** 2/5 · **Risk** low · **Model** Sonnet
 - **Ask:** the 3-day forecast fills its screen, instead of leaving the bottom quarter empty on dry days.
 - **Where:** `forecast` in `pixel/slides.py`; the weather data from `fetch_weather` and `_days` in `pixel/feeds.py`.
-- **Done when:** Matt picks from a mock-up sheet of the options in question 78, it's built, and he sees it on the board.
-- **Depends on:** Matt's pick in question 78.
+- **Matt's pick (question 78, option 1, 2026-11-18):** always show the chance of rain or snow, as a small bar plus the number, so the bottom row is never empty, even at 0%.
+- **Done when:** a mock-up of option 1 is signed off, it's built, and Matt sees it on the board.
+- **Depends on:** nothing (the pick is made; the mock-up still needs his yes).
 
 #### 66. Birthday countdowns: mock-ups
 - **Effort** 3/5 · **Risk** low · **Model** Sonnet
