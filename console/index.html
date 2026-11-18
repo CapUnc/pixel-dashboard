@@ -219,7 +219,12 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="row"><span>Stay on if a live game runs late</span><button type="button" class="switch" aria-label="Stay on if a live game runs late" data-setting="late_game_stays_on"></button></div>
     </section>
     <section>
-      <h2>Test mode</h2>
+      <h2>Alerts</h2>
+      <p class="muted">Play any alert over the current slide. Test alerts ignore snooze.</p>
+      <div id="alertList" style="display:flex;flex-direction:column;gap:4px"></div>
+    </section>
+    <section><details id="testBox"><summary style="cursor:pointer;display:flex;align-items:center;gap:10px;min-height:32px">
+      <h2 style="margin:0;flex:1">Test mode</h2><span class="muted" aria-hidden="true">Open ▾</span></summary>
       <label class="muted" for="showSlide">Show a slide now</label>
       <select id="showSlide"></select>
       <div class="btns"><button type="button" class="btn" id="showBtn">Show it</button><button type="button" class="btn" id="rotateBtn">Back to rotation</button></div>
@@ -235,12 +240,7 @@ nav a[aria-current=page]{color:var(--teal)}
         <div><button type="button" class="btn" id="replayBtn">Replay</button></div>
       </div>
       <p class="muted" id="testStatus"></p>
-    </section>
-    <section>
-      <h2>Alerts</h2>
-      <p class="muted">Play any alert over the current slide. Test alerts ignore snooze.</p>
-      <div id="alertList" style="display:flex;flex-direction:column;gap:4px"></div>
-    </section>
+    </details></section>
   </div>
 </main>
 
