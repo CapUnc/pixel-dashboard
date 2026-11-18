@@ -500,6 +500,16 @@ assert not H.trash_night(datetime(2026, 11, 1, 12, 0, tzinfo=TZ), None)  # eveni
 assert H.countdown_text({'type': 'birthday', 'date': '2021-11-15'}, _date(2026, 10, 27)) == (19, 'TURNS 5')
 assert H.countdown_text({'type': 'anniversary', 'date': '2005-11-01'}, _date(2026, 10, 27))[1] == '21ST ANNIVERSARY'
 assert H.countdown_text({'type': 'anniversary', 'date': '2015-11-01'}, _date(2026, 10, 27))[1] == '11TH ANNIVERSARY'
+# Messages with emoji (to do 67): an emoji in the text becomes the picture; only one emoji is a valid picture;
+# lopsided emoji are centred by the middle of their colour; the picture and the words stay inside the screen
+from pixel import emoji as EM
+from pixel.slides import message_card
+assert EM.split('Dinner at 6! 🍕') == ('Dinner at 6!', '🍕') and EM.split('Hi 👍🏽 there 🎉')[1] == '👍🏽'
+assert EM.valid('') and EM.valid('🍕') and EM.valid('❤️') and not EM.valid('🍕🎂') and not EM.valid('pizza')
+_pz = EM.picture('🍕', 30)
+assert _pz is not None and EM.centre_x(_pz, 60) < (60 - _pz.width) // 2  # the slice's weight is right of its box
+for _t in ('LIZZIE', 'I love Maddie more than life itself', '', 'a much longer message ' * 6):
+    assert message_card(_t, '❤️').getbbox() is not None
 assert H.holidays(2026)['THANKSGIVING'] == _date(2026, 11, 26) and H.easter(2027) == _date(2027, 3, 28)
 assert H.holidays(2026)['MEMORIAL DAY'] == _date(2026, 5, 25) and H.holidays(2026)["MOTHER'S DAY"] == _date(2026, 5, 10)
 from pixel.slides import new_years_eve

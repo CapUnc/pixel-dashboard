@@ -95,6 +95,11 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - The Pixoo's own fonts are too big, so all text is drawn into the frames.
 - **Leave a gap (Matt's rule, 2026-11-09):** always at least one empty row or column between text and the edge of any tile, band, box or border. The only exception is inside animations.
 
+**Emoji** (`pixel/emoji.py`): messages and countdowns can carry one emoji.
+- `picture(emoji, size)` draws it from Apple's emoji font and shrinks it to LED size; `centre_x()` centres it by the middle of its colour, not its box (Matt's pick). `split(text)` takes emoji out of typed text.
+- Only on the Mac: elsewhere (the NAS) `picture()` returns None until an open emoji set is bundled. Joined emoji (skin tones, families) draw only their first part, and flags don't draw: Pillow here has no text shaping.
+- The console's previews come from `GET /api/preview?kind=...` (`slides.preview`), which draws the real slide from the form.
+
 **The rotation** (`Scheduler` in `engine.py`):
 - Each pass is shuffled.
 - `together()` keeps related slides back to back (weather and forecast, a fantasy league's slides).

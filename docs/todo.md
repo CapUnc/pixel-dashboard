@@ -116,6 +116,8 @@ Sources: [TechCrunch on the 2026 changes](https://techcrunch.com/2026/02/06/spot
 
 Raw requests, not sorted yet. Run triage to turn them into items.
 
+- (2026-11-18) New feature: a timer, set from the console. Only one at a time, no label, no memory: the console's timer form resets once it finishes. Under 3 hours, set in whole minutes (no seconds). Setting it up should be clean and quick, with two choices: end at a clock time, or run for an amount of time from now; and either stay on the screen until it's done, or just take turns in the rotation. Whichever is picked, the last 30 seconds always show, interrupting whatever is on the board, then a "timer done" animation plays for 1 minute, then the board goes back to normal. While it shows, it animates the time left with a picture that looks good to adults but that a toddler can also read to see how much time is left; maybe a different colour for the last 5 minutes. Matt wants mock-ups before it's built (not needed yet).
+
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
@@ -185,7 +187,7 @@ Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
   - **1 day to go, every type (Matt, 2026-11-18):** the full-size page hops (2 pixels, so its rings clear the name) and shakes a pixel side to side, two hops a second, with DAY inside. Under it: BIRTHDAY / TOMORROW! or ANNIVERSARY / TOMORROW!; for Other, just TOMORROW! (the name on top says what it is). No sparkles. Mock-up: `66-round6-one-day.png` and the `66-one-day-birthday`, `-anniversary` and `-other` GIFs; the code is `one_day` in the mock-up script.
 - **Done when:** it's built and seen on the board.
 - **Mock-ups:** `66-round4-every-countdown.png`, `66-other-day.gif` and `66-other-day-emoji.gif`. Matt OK'd the layout on 2026-11-18, asking for the number centred and TODAY! with an optional emoji; the sheet now shows those.
-- **Depends on (soft):** item 67 for the emoji drawing (shrinking Apple's emoji to LED size). Build 67 first, or share the code.
+- **Emoji:** use `pixel/emoji.py` (built in 67): `picture()` and `centre_x()`.
 - **Notes:** countdowns show for the 30 days before.
 
 #### 91. Christmas: its own countdown slide that fills in
@@ -211,23 +213,6 @@ Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 - **Titles (question 57, Matt 2026-11-18): simple rules first, no AI.** Drop emoji, anything in brackets, and the place after a dash (`short` in the mock-up script); then filler words and short forms as in question 57. AI only if the rules aren't enough, asked again then.
 - **Depends on:** nothing.
 - **Notes:** the Local Events subscription alone gives about 12 events a week, most of the list.
-
-#### 67. Messages: better pictures, always centred, emoji
-- **Effort** 4/5 · **Risk** low · **Model** Opus
-- **Ask:** redo how messages look with a picture.
-  - The pictures look good.
-  - The picture and the text are centred together, however much text there is.
-  - He can add an emoji to a message, and it's drawn as the biggest picture that still fits with the text.
-- **Matt's pick (2026-11-18): option A** in `exports/slides-2026-11-18/67-messages.png` (`msg(..., cap=40)` in `exports/mockup-code/slides.py`): the emoji as big as fits, up to 40 pixels, with the words under it, the two centred together as one block. Big letters when every line fits in two lines, small ones otherwise.
-- **Console (Matt OK'd, 2026-11-18, `exports/slides-2026-11-18/console-mockup.html`):** the Picture list (`#msgPic`) becomes a row of common emoji to tap (None, heart, cake, star, party, pizza, sun, football, hockey, dog, thumbs up) plus an Any emoji box for the phone's emoji keyboard. An emoji typed in the message itself is pulled out and used as the picture. A live preview of the real slide (drawn by the service) sits under it, and each saved message shows its emoji in the list.
-- **Centring (Matt's pick, 2026-11-18): A, by weight.** An emoji is centred across by the middle of its colour (brightness-weighted average column), not its box, kept inside the screen. It fixes lopsided ones like the pizza (about 2 pixels). Sheet: `exports/slides-2026-11-18/67-emoji-centring.png`; code: `weight_x` and `centred_x` in the mock-up script. Countdown emoji (66) use the same rule.
-- **Where:** `_message` in `pixel/slides.py`. Today a 7×8 icon is blown up 3 times to 21×24 at the top, with the text under it, starting from the top. The console's message form is in `console/index.html` (`#msgText`, `#msgPic`); messages are stored in `data/household.json` (`pixel/household.py`).
-- **Done when:** Matt OKs mock-ups of a short, a medium and a long message with an emoji. It's built, and an emoji typed on his phone shows on the board.
-- **Depends on:** nothing.
-- **Notes:**
-  - The board has no emoji font of its own, so emoji are drawn from an emoji image set and shrunk to LED size. On the Mac, Pillow can use Apple's emoji font (at its one size, then shrunk). In Docker on the NAS that font isn't there, so bundle an open set (Twemoji or Noto; check the licence) in `assets/`.
-  - Some emoji turn to mush at 20 pixels. Test the common ones (heart, cake, pizza, party, sun), and keep the hand-drawn icons as a fallback.
-  - Related: "AI-drawn message pictures" in Long-term ideas.
 
 ### Parked
 

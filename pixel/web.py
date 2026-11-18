@@ -55,6 +55,12 @@ def serve(engine, port):
                     self._send(200, games.live_games())
                 except Exception as e:
                     self._send(502, {'error': f'could not get the games: {e}'})
+            elif path == '/api/preview':  # a slide drawn from the console's form (messages, countdowns, Christmas)
+                q = {k: v[0] for k, v in parse_qs(self.path.partition('?')[2]).items()}
+                try:
+                    self._send(200, engine.preview(q), 'image/png')
+                except (ValueError, KeyError) as e:
+                    self._send(400, {'error': str(e)})
             elif path == '/api/recordings':
                 self._send(200, engine.recordings())
             elif path == '/spotify/login':  # one-time sign-in, from a browser on the machine running the display

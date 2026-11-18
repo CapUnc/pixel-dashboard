@@ -10,7 +10,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from . import household, icons, skol
+from . import emoji, household, icons, skol
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
 from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
@@ -1216,8 +1216,8 @@ def _league(ctx, i):
     return (data, data['leagues'][i]) if data and i < len(data['leagues']) else (None, None)
 
 
-def _fit(text, width=W):
-    while text and text_width(text) > width:
+def _fit(text, width=W, scale=1):
+    while text and text_width(text, scale) > width:
         text = text[:-1]
     return text
 
@@ -1647,17 +1647,17 @@ def icon(img, kind, x, y, color=None):
         d.point([(x + 1, y + 1), (x + 5, y + 1), (x + 1, y + 5), (x + 5, y + 5)], fill=c)
 
 
-def wrap(text, width=W):
+def wrap(text, width=W, scale=1):
     """Words into lines that fit; a word too long for a line is cut."""
     lines, line = [], ''
     for word in text.upper().split():
         trial = f'{line} {word}'.strip()
-        if text_width(trial) <= width:
+        if text_width(trial, scale) <= width:
             line = trial
         else:
             if line:
                 lines.append(line)
-            line = _fit(word, width)
+            line = _fit(word, width, scale)
     return lines + ([line] if line else [])
 
 
@@ -1812,21 +1812,32 @@ def _message(ctx, slot):
     if not msgs:
         return None
     m = msgs[int(getattr(ctx, 'elapsed', 0) // 10) % len(msgs)]
+    text, typed = emoji.split(m['text'])
+    pic = emoji.OLD.get(m.get('picture') or '', m.get('picture') or '')
+    return message_card(text, '' if pic == 'none' else pic or typed)
+
+
+def message_card(text, pic):
+    """A message (to do 67): the emoji as big as fits (up to 40 pixels) over the words, the two centred together
+    as one block. Big letters when the words fit in two lines of them, small ones otherwise. The emoji is centred
+    by the middle of its colour (emoji.centre_x)."""
     img = new()
-    y = 1
-    if m.get('picture') and m['picture'] != 'none':
-        big_icon = Image.new('RGB', (7, 8))
-        icon(big_icon, m['picture'], 0, 0)
-        big_icon = big_icon.resize((21, 24), Image.NEAREST)
-        img.paste(big_icon, ((W - 21) // 2, 0))
-        y = 27
-    lines = wrap(m['text'])
-    scale = 2 if all(text_width(l, 2) <= W for l in wrap(m['text'], W // 2)) and len(wrap(m['text'], W // 2)) * 12 <= FULL_H - y else 1
-    for line in (wrap(m['text'], W // 2) if scale == 2 else lines):
-        if y > FULL_H - 5 * scale:
-            break
+    lines = wrap(text, W, 2)
+    scale = 2 if lines and len(lines) <= 2 and all(text_width(l, 2) <= W for l in lines) else 1
+    if scale == 1:
+        lines = wrap(text)
+    step = 11 if scale == 2 else 6
+    lines = lines[:(FULL_H + 1) // step]
+    th = len(lines) * step - 1 if lines else -3  # no words: no gap under the emoji either
+    room = FULL_H - th - 5
+    art = emoji.picture(pic, min(40, room)) if room >= 10 else None
+    y = (FULL_H - ((art.height + 3) if art else 0) - th) // 2
+    if art:
+        paste(img, art, (emoji.centre_x(art, W), y))
+        y += art.height + 3
+    for line in lines:
         draw_centered(img, y, line, WHITE, scale)
-        y += 6 * scale + (1 if scale == 2 else 0)
+        y += step
     return img
 
 
@@ -2114,6 +2125,15 @@ SLIDES = {
     'news': (news, ('news',)),
     'mn_history': (mn_history, ('history',)),
 }
+def preview(q, now):
+    """A slide drawn from what's in a console form, before it's saved. q: the form as a dict, with kind."""
+    kind = q.get('kind')
+    if kind == 'message':
+        text, typed = emoji.split(q.get('text', ''))
+        return message_card(text, q.get('picture') or typed)
+    raise ValueError('no such preview')
+
+
 for _i in range(1, MESSAGE_SLOTS):
     SLIDES[f'message{_i}'] = (message(_i), ())
 for _i in range(3):  # up to three fantasy football leagues

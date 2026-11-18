@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, extras, gif, fantasy, household, recorder, slides, spotify
+from . import alerts, anim, emoji, extras, gif, fantasy, household, recorder, slides, spotify
 from .games import GAME_HOURS, LEAGUE_SHORT, SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed, info_refresh_due, league_teams, next_game
 from .font import text_width
 from .slides import DEFAULT_TIER, FINAL_HOURS, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
@@ -770,6 +770,12 @@ class Engine:
             self._png = buf.getvalue()
         return self._png
 
+    def preview(self, query):
+        """The console's preview of a message, countdown or Christmas day before it's saved, as a PNG."""
+        buf = io.BytesIO()
+        place(slides.preview(query, self.now())).save(buf, 'PNG')
+        return buf.getvalue()
+
     def state(self):
         s = self.scheduler
         with self.lock:
@@ -950,11 +956,11 @@ class Engine:
             elif do == 'message_add':
                 text = str(body.get('text', '')).strip()[:200]
                 hours = float(body.get('hours') or 0)
-                picture = str(body.get('picture') or 'none')
+                picture = str(body.get('picture') or '').strip()  # one emoji, or none (to do 67)
                 if not text or not 0 < hours <= 24 * 60:
                     raise ValueError('a message needs text and how long to keep it')
-                if picture not in ('none', 'heart', 'cake', 'star', 'cart'):
-                    raise ValueError('no such picture')
+                if not emoji.valid(picture):
+                    raise ValueError('the picture has to be one emoji')
                 s.show_soon('message')
                 self.store['messages'].append({'id': f'{time.time():.0f}', 'text': text, 'picture': picture,
                                                'expires': (self.now() + timedelta(hours=hours)).isoformat()})

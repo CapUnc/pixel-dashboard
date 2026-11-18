@@ -56,6 +56,12 @@ nav a{flex:1;max-width:120px;min-height:48px;display:flex;flex-direction:column;
 nav a[aria-current=page]{color:var(--teal)}
 [data-tab]{display:none}[data-tab].shown{display:flex}
 [hidden]{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-width:40px;height:40px;border-radius:10px;border:1px solid var(--ctl);background:transparent;color:var(--text);font-size:20px;padding:0 8px}
+.chips button.word{font:500 13px Inter,sans-serif;color:var(--muted)}
+.chips button[aria-pressed=true]{border-color:var(--teal);background:#163a33}
+.chips input[type=text]{width:100px;min-height:40px;height:40px;font-size:14px}
+.preview{display:flex;gap:12px;align-items:center}.preview .led{width:112px;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -144,9 +150,11 @@ nav a[aria-current=page]{color:var(--teal)}
       <h2>New message</h2>
       <label class="muted" for="msgText">Message</label>
       <input id="msgText" type="text" maxlength="200" placeholder="Dinner at 6!">
+      <div><span class="muted">Picture</span>
+        <div class="chips" id="msgPics" style="margin-top:6px"></div></div>
+      <div class="preview"><div class="led"><img id="msgPreview" alt="How the message will look on the board"></div>
+        <p class="muted">How it will look on the board.</p></div>
       <div class="grid2">
-        <div><label class="muted" for="msgPic">Picture</label>
-          <select id="msgPic"><option value="none">None</option><option value="heart">Heart</option><option value="star">Star</option><option value="cake">Cake</option><option value="cart">Cart</option></select></div>
         <div><label class="muted" for="msgKeep">Keep it for</label>
           <select id="msgKeep"><option value="1">1 hour</option><option value="24" selected>1 day</option><option value="72">3 days</option><option value="custom">Custom…</option></select></div>
       </div>
@@ -598,7 +606,7 @@ function renderHousehold(h) {
   if (key === householdShown) return;
   householdShown = key;
   const day = iso => new Date(iso).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
-  $('#msgList').innerHTML = h.messages.map(m => `<div class="row"><span style="flex:1">${esc(m.text)}<br><span class="muted">until ${day(m.expires)}</span></span><button type="button" class="btn del" data-do="message_delete" data-id="${esc(m.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
+  $('#msgList').innerHTML = h.messages.map(m => `<div class="row"><span style="font-size:20px;width:28px;text-align:center">${esc(OLD_PICS[m.picture] ?? m.picture ?? '')}</span><span style="flex:1">${esc(m.text)}<br><span class="muted">until ${day(m.expires)}</span></span><button type="button" class="btn del" data-do="message_delete" data-id="${esc(m.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   $('#cdList').innerHTML = h.countdowns.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted">${esc(c.type)} · ${esc(c.date)}</span></span><button type="button" class="btn del" data-do="countdown_delete" data-id="${esc(c.id)}" style="flex:none;width:90px">Remove</button></div>`).join('');
   $('#calList').innerHTML = h.calendars.map(c => `<div class="row"><span>${esc(c.name)}</span><button type="button" class="switch cal" data-name="${esc(c.name)}" aria-pressed="${c.on}" aria-label="${esc(c.name)}"></button></div>`).join('');
   $('#subList').innerHTML = h.subscriptions.map(c => `<div class="row"><span style="flex:1">${esc(c.name)}<br><span class="muted${c.error ? ' amber' : ''}">${c.error ? 'Not loading: ' + esc(c.error) : 'Subscribed'}</span></span>
@@ -610,10 +618,29 @@ function renderHousehold(h) {
   document.querySelectorAll('.cal').forEach(b => b.onclick = () => act({do: 'calendar_toggle', name: b.dataset.name, on: b.getAttribute('aria-pressed') !== 'true'}));
 }
 $('#msgKeep').onchange = () => $('#msgHours').style.display = $('#msgKeep').value === 'custom' ? '' : 'none';
+// Emoji pictures (to do 67): tap a common one, or type any into the box; the preview is the real slide.
+const OLD_PICS = {heart: '❤️', cake: '🎂', star: '⭐', cart: '🛒', none: ''};
+function emojiPicker(box, common, onChange) {
+  box.innerHTML = '<button type="button" class="word" aria-pressed="true" data-e="">None</button>' +
+    common.map(e => `<button type="button" aria-pressed="false" data-e="${e}">${e}</button>`).join('') +
+    '<input type="text" maxlength="16" placeholder="Any emoji" aria-label="Any emoji">';
+  const input = box.querySelector('input');
+  const pick = e => { box.dataset.value = e; box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === e && !(e && input.value))); onChange(); };
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { input.value = ''; pick(b.dataset.e); });
+  input.oninput = () => pick(input.value.trim());
+  box.reset = () => { input.value = ''; pick(''); };
+  box.reset();
+}
+let previewTimer;
+const showPreview = (img, q) => { clearTimeout(previewTimer); previewTimer = setTimeout(() => img.src = '/api/preview?' + new URLSearchParams(q), 250); };
+const msgPreview = () => showPreview($('#msgPreview'), {kind: 'message', text: $('#msgText').value || ' ', picture: $('#msgPics').dataset.value || ''});
+emojiPicker($('#msgPics'), ['❤️', '🎂', '⭐', '🎉', '🍕', '☀️', '🏈', '🏒', '🐶', '👍'], msgPreview);
+$('#msgText').oninput = msgPreview;
 $('#msgSend').onclick = async () => {
   const hours = $('#msgKeep').value === 'custom' ? Number($('#msgHours').value) : Number($('#msgKeep').value);
-  await act({do: 'message_add', text: $('#msgText').value, picture: $('#msgPic').value, hours});
-  $('#msgText').value = '';
+  if (await act({do: 'message_add', text: $('#msgText').value, picture: $('#msgPics').dataset.value || '', hours})) {
+    $('#msgText').value = ''; $('#msgPics').reset();
+  }
 };
 $('#cdAdd').onclick = async () => {
   await act({do: 'countdown_add', name: $('#cdName').value, type: $('#cdType').value, date: $('#cdDate').value});
