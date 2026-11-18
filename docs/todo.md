@@ -8,6 +8,7 @@ Next number: 101 · Last docs audit: 2026-11-18, through item 97
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
+- **Run a timer on the board (to do 92):** set one for 6 minutes on Settings, Timer, and watch it switch to the sand timer at 5:00, the last 30 seconds go red, and ALL DONE! for a minute. Try Take turns once too: it should come up at once, then take turns until the last 30 seconds. I ran 1-minute and 5-minute timers on the board here, but didn't watch the board itself.
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Try Live games on the Teams tab during a game (to do 64):** pick a team from a game that is on, wait for the restart, and check its live slide comes into the rotation and drops off after the final. I only checked the list, not an actual follow.
@@ -132,29 +133,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
   - **D. Keep the number, labelled "SLEEPER".** The smallest change, but not useful.
   - **Recommended:** prove the cause first, then B, plus A's tap only to quiet LOCK? for players he's already locked.
 - **Stale comment, fix in the build:** the console Locks panel was removed on 2026-10-28, but the comment at the top of the basketball part of `pixel/fantasy.py` still says locks are marked in the console. (`CLAUDE.md` was fixed 2026-11-18.)
-
-### Timer
-
-A new feature that interrupts the board. Model: Opus.
-
-#### 92. A timer
-- **Effort** 4/5 · **Risk** medium · **Model** Opus
-- **Ask:** a timer set from the console (Settings).
-  - One at a time, no label, under 3 hours, set in whole minutes (no seconds). Setting it should be clean and quick.
-  - Two choices when setting it: end at a clock time, or run for an amount of time from now; and either stay on the screen until it's done, or just take turns in the rotation.
-  - Either way, the last 30 seconds always show, interrupting whatever is on the board. Then a "timer done" animation plays for 1 minute, then the board goes back to normal.
-  - While it shows: the time left, animated, with a picture that looks good to adults but that a toddler can read to see how much time is left. Maybe a different colour for the last 5 minutes.
-  - No memory: the console's timer form resets once the timer finishes.
-- **Where:** the console's Settings tab (`console/index.html`) and a new action in `pixel/engine.py`. The timer is held in memory only, so a restart clears it. Taking the whole screen works like New Year's Eve in `Engine.tick` (`slides.new_years_eve`). In rotation mode it's a slide in `SLIDES`; the done animation is a looping GIF (`ctx.intro` with `True`).
-- **Done when:** Matt OKs the mock-ups; it's built; `check.py` covers the end time from both ways of setting it, the 3-hour limit, the last-30-seconds takeover and the reset; Matt runs a short timer on the board.
-- **Depends on:** nothing.
-- **Matt's pick on the look (2026-11-18, round 2):** no picture for most of the time: TIMER and the time left, big. For the last 5 minutes, a sand timer like his reference picture (`exports/timer-mockup/reference-sand-timer.png`: wooden ends, blue glass, cream sand) that runs out at the same moment as the timer, with the time left above it. **Why:** a sand timer running the whole time would move too slowly to read, and it would be hard to tell when it's nearly done.
-- **Open questions:** Matt OKs round 2 (`exports/timer-mockup/sheet.png`, `sand-5-minutes-fast.gif`, drawn by `exports/mockup-code/timer.py`):
-  - The numbers are orange in the last 5 minutes and red in the last 30 seconds. The sand doesn't refill for the last 30 seconds; it just keeps running out.
-  - The done animation (unchanged from round 1): a swinging bell, falling confetti and ALL DONE!, looping for 1 minute.
-  - The console form (`form.html`, unchanged): Run for (quick buttons 5, 10, 15, 30 min, 1 hr, or hours and minutes) or Run until (a clock time); Stay on screen or Take turns; Start. While it runs, the card shows the time left, the end time and Stop.
-- **In progress** since 2026-11-18 (round 2 mock-ups drawn, waiting for Matt's OK).
-- **Matt's answers (2026-11-18):** a running timer wakes the screen in quiet hours, and the timer wins over a live-game alert in the last 30 seconds and the done animation.
 
 ### Spotify
 

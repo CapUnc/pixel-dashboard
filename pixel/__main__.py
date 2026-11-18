@@ -53,6 +53,9 @@ def main():
             if start and engine.overlay:
                 engine.overlay['start'] = start  # line the console up with the Pixoo
             engine.animation = None
+        if engine.cut:
+            out.cut()
+            engine.cut = False
         out.show(view, engine.screen_on, engine.settings['brightness'], engine.motion, engine.intro)
         time.sleep(0.05 if engine.overlay else 0.25)  # alerts play at 75 ms a frame
 

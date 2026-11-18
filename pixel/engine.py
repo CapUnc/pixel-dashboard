@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import alerts, anim, emoji, extras, gif, fantasy, household, recorder, slides, spotify
+from . import alerts, anim, emoji, extras, gif, fantasy, household, recorder, slides, spotify, timer
 from .games import GAME_HOURS, LEAGUE_SHORT, SAMPLE_GAMES, SAMPLE_INFO, TEAMS, TIERS, GameFeed, info_refresh_due, league_teams, next_game
 from .font import text_width
 from .slides import DEFAULT_TIER, FINAL_HOURS, LIVE, MARGIN, SLIDES, W, blank, draw_scrolls, place, stale_frame
@@ -511,6 +511,10 @@ class Output:
                 pass
             return None
 
+    def cut(self):
+        """An alert was cut off: the next picture goes up at once instead of waiting for its hand-back."""
+        self.last_bytes = self.last_push = self.intro_key = None
+
     def _push_gif(self, img):
         """A picture as a one-frame GIF the Pixoo fetches (to do 11). The Pixoo then never leaves GIF mode, so its HOT
         flash only ever shows once, at start-up. Measured overnight: 3,215 of 3,216 fetched, typically in 0.06 s.
@@ -583,6 +587,8 @@ class Engine:
         self.snooze_until = None
         self.preview_days = None  # a Christmas day picked in the console's preview, while that slide is forced
         self._info_done = set()  # (game id, seconds after the final) marks when a team's info was refreshed
+        self.timer = None  # the console's timer (to do 92), in memory only: {'end', 'total', 'stay'}
+        self.cut = False  # an alert was cut off (by the timer): the main loop lets the next picture straight on
     def now(self):
         return datetime.now(TZ) + self.time_offset
 
@@ -595,13 +601,17 @@ class Engine:
                 if s.forced == 'christmas':
                     s.forced = None
             ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0,
-                                  household=self.store, muted=self.muted, intro=None,
+                                  household=self.store, muted=self.muted, intro=None, timer=self.timer,
                                   preview_days=self.preview_days if self.scheduler.forced == 'christmas' else None)
             self.last_ctx = ctx
+            if not timer.phase(self.timer, now):
+                self.timer = ctx.timer = None  # over: the console's form is back
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
             nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
             if self.quiet:
                 self.slide, img = None, blank()
+            elif timer.takes_screen(self.timer, now):  # staying on screen, or its last 30 seconds and ALL DONE!
+                self.slide, img = 'timer', place(slides.timer_slide(ctx))
             elif nye:  # New Year's Eve takes the whole screen from 11:50 PM
                 self.slide, img = 'nye', place(nye)
             else:
@@ -612,6 +622,8 @@ class Engine:
             self.refresh_info_after_finals()
             self.fantasy_flips()
             self.severe_overlay()
+            if self.overlay and timer.phase(self.timer, now) in ('takeover', 'done'):
+                self.overlay, self.cut = None, True  # the timer wins over an alert (a win screen runs a minute)
             img = self.play_alert(img)
             scrolls = [] if self.quiet else [dict(r, x=r['x'] + MARGIN, y=r['y'] + MARGIN) for r in ctx.scrolls]
             view = img.copy()
@@ -662,8 +674,8 @@ class Engine:
             if 'nws_alerts' in self.feeds else []
 
     def stay_on(self):
-        """Quiet hours give way to severe weather, and to a live-tier team's game still going."""
-        if self.settings['severe_wakes'] and self.severe_active():
+        """Quiet hours give way to a running timer, severe weather, and a live-tier team's game still going."""
+        if self.timer or self.settings['severe_wakes'] and self.severe_active():
             return True
         return self.settings['late_game_stays_on'] and any(
             (self.feeds[t.key].data or {}).get('state') == 'in' and self.settings['tiers'].get(t.key, t.tier) == 'live'
@@ -750,7 +762,7 @@ class Engine:
         if self.overlay and self.overlay['alert']['kind'] == 'win' and any(  # a new alert ends the win screen early
                 q[2].get('test') or not snoozed for q in self.queue):
             self.overlay = None
-        if not self.overlay and self.queue and not self.quiet:
+        if not self.overlay and self.queue and not self.quiet and not timer.holds_alerts(self.timer, self.now()):
             pick = next((q for q in self.queue if q[2].get('test') or not snoozed), None)
             if pick:
                 self.queue.remove(pick)
@@ -826,6 +838,7 @@ class Engine:
                                             for c in self.store['subscriptions']],
                           'calendar_configured': bool((self.feeds['calendar'].data or {}).get('configured'))
                           if 'calendar' in self.feeds else False},
+            'timer': timer.state(self.timer, self.now()),
             'snooze_until': self.snooze_until.isoformat(timespec='minutes') if self.snooze_until and
             self.snooze_until > self.now() else None,
             'feeds': [{'name': f.name, 'last_ok': f.last_ok, 'stale': f.stale, 'error': f.error}
@@ -1036,6 +1049,12 @@ class Engine:
                 if body.get('name') not in alerts.SAMPLES:
                     raise ValueError('no such alert')
                 self.queue.append((2, time.time(), dict(alerts.SAMPLES[body['name']], test=True)))
+            elif do == 'timer_start':  # from Settings: minutes from now, or until a clock time (to do 92)
+                self.timer = timer.start(self.now(), body.get('minutes'), body.get('until'), body.get('stay', True))
+                if not self.timer['stay']:
+                    s.show_soon('timer')  # its turn now, so you see it started
+            elif do == 'timer_stop':
+                self.timer = None
             elif do == 'snooze':
                 minutes = body.get('minutes')
                 if minutes == 'until8':

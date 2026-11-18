@@ -269,6 +269,26 @@ nav a[aria-current=page]{color:var(--teal)}
   <!-- Settings -->
   <div data-tab="settings" style="flex-direction:column;gap:16px">
     <div><p class="eyebrow">Pixel display</p><h1>Settings</h1></div>
+    <section id="timerForm">
+      <h2>Timer</h2>
+      <div class="seg" id="timerWay"><button type="button" aria-pressed="true" data-way="for" style="flex:1">Run for</button><button type="button" aria-pressed="false" data-way="until" style="flex:1">Run until</button></div>
+      <div id="timerFor" style="display:flex;flex-direction:column;gap:8px">
+        <div class="btns" id="timerQuick"></div>
+        <div class="grid2">
+          <div><label class="muted" for="timerH">Hours</label><input id="timerH" type="number" min="0" max="2" inputmode="numeric"></div>
+          <div><label class="muted" for="timerM">Minutes</label><input id="timerM" type="number" min="0" max="59" inputmode="numeric"></div>
+        </div>
+      </div>
+      <div id="timerUntil" hidden><label class="muted" for="timerEnd">Ends at</label><input id="timerEnd" type="time"></div>
+      <div class="seg" id="timerStay"><button type="button" aria-pressed="true" data-stay="1" style="flex:1">Stay on screen</button><button type="button" aria-pressed="false" data-stay="" style="flex:1">Take turns</button></div>
+      <p class="muted">Up to 2 hours 59 minutes. Either way, the last 30 seconds and the done animation take over the board.</p>
+      <button type="button" class="btn on" id="timerStart">Start</button>
+    </section>
+    <section id="timerRun" hidden>
+      <div class="row" style="min-height:0"><h2>Timer</h2><span class="val" id="timerLeft"></span></div>
+      <p class="muted" id="timerInfo"></p>
+      <button type="button" class="btn" id="timerStop">Stop</button>
+    </section>
     <section>
       <h2>Rotation</h2>
       <div><div class="row" style="min-height:0"><label for="live_share">Live game share</label><span class="val" id="live_shareVal"></span></div>
@@ -343,7 +363,7 @@ nav a[aria-current=page]{color:var(--teal)}
 
 <script>
 const $ = s => document.querySelector(s);
-const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", reminder: 'Reminders', grocery: 'Grocery list', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
+const NAMES = {clock: 'Big clock', weather: 'Weather now', forecast: 'Forecast', wolves: 'Timberwolves live', vikings: 'Vikings live', packers: 'Packers live', lineup: 'Lineup warnings', hoops0: 'Fantasy basketball', hoops_vs0: 'Basketball matchup', hoops_hot: 'Basketball hot player', hoops_lock: 'Basketball lock suggestion', hoops0_live: 'Fantasy basketball (live)', hoops_vs0_live: 'Basketball matchup (live)', hoops_lock_live: 'Basketball lock suggestion (live)', severe: 'Severe weather', advisory: 'Weather alert', radar: 'Radar', radar_watch: 'Radar (watch)', nye: "New Year's Eve", timer: 'Timer', reminder: 'Reminders', grocery: 'Grocery list', message: 'Messages', message1: 'Messages', message2: 'Messages', message3: 'Messages', message4: 'Messages', countdown: 'Countdowns', holiday: 'Holiday', agenda: 'This week', photo: 'Photo', spotify: 'Now playing', stocks: 'Stocks today', stocks_month: 'Stocks this month', news: 'News', mn_history: 'MN history'};
 const GAME_PARTS = [['_final_live', ' final (just ended)', ' result (just ended)'], ['_final', ' final', ' result'],
   ['_preview', ' game preview', ' preview'], ['_pitches', ' pitch tracker'], ['_linescore', ' line score'], ['_break', ' break summary'], ['_team', ' dashboard']];
 const gameName = k => {  // a followed team by its name; a championship by its league: 'Wild', 'MLB final'
@@ -398,6 +418,11 @@ function render() {
   $('#spotifyConnect').textContent = s.spotify.connected ? 'Reconnect' : 'Connect';
   $('#caption').textContent = s.quiet ? 'Quiet hours: screen off' : (nameOf(s.slide || '') || '') + (s.forced ? ' (test mode)' : s.pinned ? ' (pinned)' : '');
   $('#pin').textContent = s.pinned ? 'Unpin' : 'Pin this slide';
+  $('#timerForm').hidden = !!s.timer;
+  $('#timerRun').hidden = !s.timer;
+  timerLeft = s.timer && {left: s.timer.left, at: Date.now()};
+  if (s.timer) $('#timerInfo').textContent = `Ends at ${new Date(s.timer.end).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})} · ${s.timer.stay ? 'staying on screen' : 'taking turns'}`;
+  showTimerLeft();
   $('#pin').classList.toggle('on', s.pinned);
   const down = s.pixoo && s.pixoo.down_since;  // the board isn't getting pictures: this view isn't what it shows
   $('#pixooDown').style.display = down ? '' : 'none';
@@ -885,6 +910,41 @@ $('#photoAdd').onchange = async e => {  // each picture goes as it is; the serve
   e.target.value = '';
   loadPhotos();
 };
+
+// The timer (to do 92): set in whole minutes, from now or until a clock time. The form forgets what was set.
+let timerLeft = null;  // {left (seconds, from the last state), at (when it came)}: counted down between polls
+function showTimerLeft() {
+  if (!timerLeft) return;
+  const t = Math.max(0, Math.ceil(timerLeft.left - (Date.now() - timerLeft.at) / 1000)), h = Math.floor(t / 3600);
+  const mmss = `${Math.floor(t / 60) % 60}:${String(t % 60).padStart(2, '0')}`;
+  $('#timerLeft').textContent = (h ? `${h}:${mmss.padStart(5, '0')}` : mmss) + ' left';
+}
+setInterval(showTimerLeft, 1000);
+const segPick = (seg, b) => document.querySelectorAll(seg + ' button').forEach(x => x.setAttribute('aria-pressed', x === b));
+$('#timerQuick').innerHTML = [5, 10, 15, 30, 60].map(m => `<button type="button" class="btn" data-min="${m}" style="white-space:nowrap;padding:0 4px">${m < 60 ? m + ' min' : '1 hr'}</button>`).join('');
+document.querySelectorAll('#timerQuick button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#timerQuick button').forEach(x => x.classList.toggle('on', x === b));
+  $('#timerH').value = Math.floor(b.dataset.min / 60); $('#timerM').value = b.dataset.min % 60;
+});
+for (const id of ['#timerH', '#timerM']) $(id).oninput = () => document.querySelectorAll('#timerQuick button').forEach(x => x.classList.remove('on'));
+document.querySelectorAll('#timerWay button').forEach(b => b.onclick = () => {
+  segPick('#timerWay', b); $('#timerFor').hidden = b.dataset.way !== 'for'; $('#timerUntil').hidden = b.dataset.way !== 'until';
+});
+document.querySelectorAll('#timerStay button').forEach(b => b.onclick = () => segPick('#timerStay', b));
+function timerReset() {
+  segPick('#timerWay', $('#timerWay button')); segPick('#timerStay', $('#timerStay button'));
+  $('#timerFor').hidden = false; $('#timerUntil').hidden = true;
+  $('#timerH').value = $('#timerM').value = $('#timerEnd').value = '';
+  document.querySelectorAll('#timerQuick button').forEach(x => x.classList.remove('on'));
+}
+$('#timerStart').onclick = async () => {
+  const until = document.querySelector('#timerWay [aria-pressed=true]').dataset.way === 'until';
+  const body = {do: 'timer_start', stay: !!document.querySelector('#timerStay [aria-pressed=true]').dataset.stay};
+  if (until) body.until = $('#timerEnd').value;
+  else body.minutes = Number($('#timerH').value || 0) * 60 + Number($('#timerM').value || 0);
+  if (await act(body)) timerReset();
+};
+$('#timerStop').onclick = () => act({do: 'timer_stop'});
 
 api('/api/state');
 setInterval(() => api('/api/state'), 2000);

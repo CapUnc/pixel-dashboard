@@ -11,7 +11,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from . import countdowns, emoji, household, icons, skol
+from . import countdowns, emoji, household, icons, skol, timer
 from .feeds import sun_times
 from .fantasy import big_beat, short_name
 from .games import CHAMPIONSHIPS, TEAMS, close_late, ordinal, team_active
@@ -1948,6 +1948,24 @@ def new_years_eve(ctx):
 EARLY = 0.3  # seconds: frames are timed this far ahead to cover the trip to the Pixoo
 
 
+def timer_slide(ctx):
+    """The console's timer (to do 92, drawn in pixel/timer.py). The engine shows it full time when it stays on
+    screen, and always for the last 30 seconds and the minute of ALL DONE!; otherwise it takes turns in the rotation.
+    It goes to the board as GIFs, one for each 5 seconds (the sand falling in the last 5 minutes), then ALL DONE!
+    as one looping GIF."""
+    t = getattr(ctx, 'timer', None)
+    p = timer.phase(t, ctx.now)
+    if not p:
+        return None
+    if p == 'done':
+        fs = timer.done_frames()
+        ctx.intro = (('timer_done', t['end']), list(fs), timer.MS, True)
+        return fs[int(time.monotonic() * 1000 / timer.MS) % len(fs)]
+    chunk, fs = timer.loop(timer.left(t, ctx.now), min(timer.LAST, round(t['total'])))
+    ctx.intro = (('timer', t['end'], chunk, getattr(ctx, 'slot', 0)), fs, timer.MS, True)  # a GIF every 5 seconds
+    return fs[0]
+
+
 SHORT_WORDS = {'APPOINTMENT': 'APPT', 'DOCTOR': 'DR', "DOCTOR'S": 'DR', 'PRACTICE': 'PRAC'}  # question 57's rules
 FILLER = {'THE'}  # not WITH: PHOTOS WITH SANTA reads badly as PHOTOS SANTA
 
@@ -2159,6 +2177,7 @@ SLIDES = {
     'radar': (radar, ('radar',)),
     'radar_watch': (radar_watch, ('radar',)),
     'nye': (new_years_eve, ()),
+    'timer': (timer_slide, ()),
     'reminder': (reminder, ()),
     'grocery': (grocery, ()),
     'message': (message(0), ()),

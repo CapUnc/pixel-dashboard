@@ -587,6 +587,51 @@ nye = lambda h, m, s: new_years_eve(SimpleNamespace(now=datetime(2026, 12, 31, h
 assert nye(23, 49, 0) is None and nye(23, 50, 0) is not None and nye(23, 59, 55) is not None
 assert new_years_eve(SimpleNamespace(now=datetime(2027, 1, 1, 0, 1, 0, tzinfo=TZ))) is not None
 assert new_years_eve(SimpleNamespace(now=datetime(2027, 1, 1, 0, 5, 0, tzinfo=TZ))) is None
+# The timer (to do 92): whole minutes from now, or until a clock time (tomorrow once it's passed), under 3 hours;
+# the last 30 seconds and a minute of ALL DONE! take the screen and hold alerts back; then it's gone
+from pixel import timer as _T
+import pixel.slides as _S
+from pixel.engine import Engine as _E
+_n0 = datetime(2026, 11, 18, 15, 0, 20, tzinfo=TZ)
+_t = _T.start(_n0, minutes=20)
+assert _t['end'] == _n0 + timedelta(minutes=20) and _t['total'] == 1200 and _t['stay']
+assert _T.start(_n0, until='15:45')['end'] == datetime(2026, 11, 18, 15, 45, tzinfo=TZ)
+assert _T.start(_n0, until='17:59', stay=False)['total'] == 2 * 3600 + 58 * 60 + 40
+assert _T.start(datetime(2026, 11, 18, 23, 30, tzinfo=TZ), until='00:10')['end'] == datetime(2026, 11, 19, 0, 10, tzinfo=TZ)
+for _bad in ({'minutes': 180}, {'minutes': 0}, {'minutes': None}, {'until': '18:01'}, {'until': '15:00'}, {'until': 'soon'}):
+    try:
+        _T.start(_n0, **_bad)
+        raise AssertionError(_bad)
+    except ValueError:
+        pass
+_at = lambda secs: _t['end'] - timedelta(seconds=secs)  # noqa: E731
+assert [_T.phase(_t, _at(x)) for x in (600, 31, 29, 1, -1, -59, -61)] == ['run', 'run', 'takeover', 'takeover', 'done', 'done', None]
+assert _T.phase(None, _n0) is None and not _T.holds_alerts(None, _n0)
+_tt = dict(_t, stay=False)  # taking turns: the screen only for the last 30 seconds and ALL DONE!
+assert not _T.takes_screen(_tt, _at(600)) and _T.takes_screen(_tt, _at(20)) and _T.takes_screen(_tt, _at(-30))
+assert _T.takes_screen(_t, _at(600)) and not _T.takes_screen(_t, _at(-61))
+assert not _T.holds_alerts(_t, _at(60)) and _T.holds_alerts(_t, _at(40)) and _T.holds_alerts(_t, _at(-30))
+assert not _T.holds_alerts(_t, _at(-61))
+assert len(_T.frames(600)) == 1 and len(_T.frames(300)) == len(_T.frames(5)) == 10  # the sand timer for the last 5 minutes
+_sand = lambda secs: sum(1 for f in [_T.frames(secs)[0]] for x in range(60) for y in range(18, 34)  # noqa: E731
+                         if f.getpixel((x, y)) in (_T.SAND, _T.SAND_LIGHT, _T.SAND_SHADE))
+assert _sand(300) > _sand(150) > _sand(1) and _sand(1) < 3  # the top bulb empties with the time
+assert _sand(300) == sum(1 for f in [_T.frames(60, 60)[0]] for x in range(60) for y in range(18, 34)
+           if f.getpixel((x, y)) in (_T.SAND, _T.SAND_LIGHT, _T.SAND_SHADE))  # a 1-minute timer starts full
+_tc = SimpleNamespace(now=_at(20), timer=_t, intro=None)
+assert _S.timer_slide(_tc) is not None and _tc.intro[3] and len(_tc.intro[1]) == 57  # 5 seconds and 1 more, 10 a second, from 0.3 s in (EARLY)
+assert _T.loop(20.0)[0] == _T.loop(16.0)[0] != _T.loop(15.0)[0] and len(_T.loop(19.6)[1]) == 56  # starts 0.4 s in
+assert len(_T.loop(2.0)[1]) == 30  # the last chunk ends at 0:00
+_tc = SimpleNamespace(now=_at(-10), timer=_t, intro=None)
+assert _S.timer_slide(_tc) is not None and _tc.intro[0][0] == 'timer_done'
+assert _S.timer_slide(SimpleNamespace(now=_at(-61), timer=_t, intro=None)) is None
+assert _S.timer_slide(SimpleNamespace(now=_n0, timer=None, intro=None)) is None
+_et = _E({}, SimpleNamespace(__getitem__=lambda s, k: None))
+_et.action({'do': 'timer_start', 'minutes': 5, 'stay': False})
+assert _et.timer['total'] == 300 and _et.stay_on() and _et.scheduler.soon == 'timer'  # it wakes quiet hours
+assert _T.state(_et.timer, _et.now())['left'] in (299, 300)
+_et.action({'do': 'timer_stop'})
+assert _et.timer is None
 motion = {'event': 'Tornado Warning', 'description': '', 'ends': '2026-05-01T17:45:00-05:00',
           'parameters': {'eventMotionDescription': ['...storm...235DEG...25KT...44.7,-93.6']}}
 assert [H.is_major(a) for a in H.SAMPLE_ALERTS] == [True, True, False]  # frost advisory: just a page
