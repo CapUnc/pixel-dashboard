@@ -101,6 +101,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - The console's previews come from `GET /api/preview?kind=...` (`slides.preview`), which draws the real slide from the form.
 
 **Countdowns** (`pixel/countdowns.py`, the `countdown` slide): one look for every type. A calendar page from 30 days to 2; at 1 day the page hops (a looping GIF); on the day a cake (birthday), linked rings (anniversary) or fireworks with TODAY! and the countdown's emoji (Other). `frames()` returns one still or `N` looping frames; the slide hands loops to the board with `ctx.intro = (..., True)`.
+- **Christmas** is its own slide (`christmas`, switch `christmas` in Settings, Features), drawn in the same file: from 25 days out the scene fills in (`xmas_stage`), and on the day it loops and takes the day from the `holiday` slide. The console's preview can force any day for one turn (`{"do":"show","slide":"christmas","days":N}`).
 
 **The rotation** (`Scheduler` in `engine.py`):
 - Each pass is shuffled.

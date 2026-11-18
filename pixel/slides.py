@@ -1870,10 +1870,28 @@ def countdown(ctx):
     return img
 
 
+def christmas(ctx):
+    """Christmas (to do 91), its own slide with its own switch: from 25 days out (Nov 30) the scene fills in a little
+    each day; on Christmas Day a loop. The console's preview can force any day (ctx.preview_days)."""
+    if not _on(ctx, 'christmas'):
+        return None
+    today = ctx.now.date()
+    days = getattr(ctx, 'preview_days', None)
+    if days is None:
+        days = (date(today.year, 12, 25) - today).days
+    if not 0 <= days <= 25:
+        return None
+    if days:
+        return countdowns.christmas_countdown(days)
+    frames = countdowns.christmas_day_frames()
+    ctx.intro = (('christmas', getattr(ctx, 'slot', 0)), list(frames), countdowns.MS, True)
+    return frames[int(getattr(ctx, 'elapsed', 0) * 1000 / countdowns.MS) % len(frames)]
+
+
 def holiday(ctx):
     """Day-of holidays. The Fourth of July gets a waving flag and heavy fireworks."""
     name = household.holiday_today(ctx.now.date())
-    if not name:
+    if not name or (name == 'CHRISTMAS' and _on(ctx, 'christmas')):  # the Christmas slide has the day (to do 91)
         return None
     img = new()
     d = ImageDraw.Draw(img)
@@ -2108,6 +2126,7 @@ SLIDES = {
     'countdown': (countdown, ()),
     'skol_cheese': (skol_cheese, ('vikings',)),
     'holiday': (holiday, ()),
+    'christmas': (christmas, ()),
     'agenda': (agenda, ('calendar', 'subscribed')),
     'photo': (photo, ('photos',)),
     'spotify': (now_playing, ('spotify',)),
@@ -2128,6 +2147,9 @@ def preview(q, now):
         frames = countdowns.frames(c['name'], c['type'], when or date.fromisoformat(c['date']), years,
                                    max(0, min(30, int(q.get('days', 12)))), q.get('picture', ''))
         return frames[len(frames) // 3]  # a moment mid-hop, mid-confetti
+    if kind == 'christmas':  # a day of the Christmas scene, from Settings
+        days = max(0, min(25, int(q.get('days', 12))))
+        return countdowns.christmas_countdown(days) if days else countdowns.christmas_day_frames()[8]
     raise ValueError('no such preview')
 
 

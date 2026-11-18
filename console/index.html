@@ -254,9 +254,17 @@ nav a[aria-current=page]{color:var(--teal)}
       <div class="row"><span style="display:flex;gap:10px;align-items:center">Photos <label for="photoAdd" aria-label="Add photos" title="Add photos" style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--ctl);cursor:pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></label></span><span style="display:flex;gap:12px;align-items:center"><a href="#photos" class="muted">Manage</a><button type="button" class="switch" aria-label="Photos" data-setting="photos"></button></span></div>
       <div class="row"><span>Stocks</span><span style="display:flex;gap:12px;align-items:center"><a href="#stocks" class="muted">Manage</a><button type="button" class="switch" aria-label="Stocks" data-setting="stocks"></button></span></div>
       <div class="row"><span>This week</span><button type="button" class="switch" aria-label="This week" data-setting="agenda"></button></div>
+      <div class="row"><span>Christmas countdown<br><span class="muted">Nov 30 to Christmas Day</span></span><span style="display:flex;gap:12px;align-items:center"><a href="#" class="muted" id="xmasOpen">Preview</a><button type="button" class="switch" aria-label="Christmas countdown" data-setting="christmas"></button></span></div>
       <div class="row"><span>News</span><span style="display:flex;gap:12px;align-items:center"><a href="#news" class="muted">View Articles</a><button type="button" class="switch" aria-label="News" data-setting="news"></button></span></div>
       <div class="row"><span>Spotify <span class="muted" id="spotifyStatus"></span></span><span style="display:flex;gap:12px;align-items:center"><a href="/spotify/login" class="muted" id="spotifyConnect">Connect</a><button type="button" class="switch" aria-label="Spotify" data-setting="spotify"></button></span></div>
       <div class="row"><span>This day in MN history</span><button type="button" class="switch" aria-label="This day in MN history" data-setting="mn_history"></button></div>
+    </section>
+    <section id="xmasCard" hidden>
+      <div class="row" style="min-height:0"><h2>Christmas preview</h2><span class="muted" id="xmasDays"></span></div>
+      <div class="led"><img id="xmasPreview" alt="The Christmas slide on the day picked"></div>
+      <input type="range" id="xmasSlider" min="0" max="25" value="12" aria-label="Days to Christmas">
+      <p class="muted">Slide through the 25 days to see the scene fill in. Show on the board puts that day up for one turn.</p>
+      <button type="button" class="btn" id="xmasShow">Show on the board</button>
     </section>
     <section>
       <h2>Fantasy basketball</h2>
@@ -433,6 +441,15 @@ document.querySelectorAll('.restart').forEach(b => b.onclick = () => {
   if (confirm('Restart the display service? The board goes dark for a few seconds.')) act({do: 'restart'});
 });
 $('#showBtn').onclick = () => act({do: 'show', slide: $('#showSlide').value});
+// Christmas preview (to do 91): drag through the days, and put one on the board for a turn
+const xmasPreview = () => {
+  const n = Number($('#xmasSlider').value);
+  $('#xmasDays').textContent = n ? `${n} day${n === 1 ? '' : 's'} to go` : 'Christmas Day';
+  showPreview($('#xmasPreview'), {kind: 'christmas', days: n});
+};
+$('#xmasOpen').onclick = e => { e.preventDefault(); $('#xmasCard').hidden = !$('#xmasCard').hidden; xmasPreview(); };
+$('#xmasSlider').oninput = xmasPreview;
+$('#xmasShow').onclick = () => act({do: 'show', slide: 'christmas', days: Number($('#xmasSlider').value)});
 $('#rotateBtn').onclick = () => act({do: 'rotate'});
 $('#timeBtn').onclick = () => $('#fakeTime').value && act({do: 'set_time', time: $('#fakeTime').value});
 $('#clearTimeBtn').onclick = () => act({do: 'clear_time'});
@@ -636,8 +653,7 @@ function emojiPicker(box, common, onChange) {
   box.reset = () => { input.value = ''; pick(''); };
   box.reset();
 }
-let previewTimer;
-const showPreview = (img, q) => { clearTimeout(previewTimer); previewTimer = setTimeout(() => img.src = '/api/preview?' + new URLSearchParams(q), 250); };
+const showPreview = (img, q) => { clearTimeout(img.wait); img.wait = setTimeout(() => img.src = '/api/preview?' + new URLSearchParams(q), 250); };
 const msgPreview = () => showPreview($('#msgPreview'), {kind: 'message', text: $('#msgText').value || ' ', picture: $('#msgPics').dataset.value || ''});
 emojiPicker($('#msgPics'), ['❤️', '🎂', '⭐', '🎉', '🍕', '☀️', '🏈', '🏒', '🐶', '👍'], msgPreview);
 $('#msgText').oninput = msgPreview;

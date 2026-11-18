@@ -164,16 +164,6 @@ The board's matchup total can't be trusted. Worth doing before more of the seaso
 
 Each one needs Matt's pick from mock-ups before it's built. Model: Opus.
 
-#### 91. Christmas: its own countdown slide that fills in
-- **Effort** 3/5 · **Risk** low · **Model** Sonnet
-- **Ask:** take Christmas out of the countdowns and give it its own slide, with its own switch in Settings, Features. It builds a scene day by day: 25 days out an empty snowy night, then the tree grows in, gains lights, then its star, and presents pile up until the day before is the full sparkly tree with presents all over. On Christmas Day: the tree full of twinkling lights, and presents of different shapes and sizes raining down behind it.
-- **Where:** `countdown` in `pixel/slides.py` (drop the Christmas entry), a new slide in `SLIDES`, a feature switch next to the others (`engine.py`'s defaults and `FEATURE_SLIDES`, the console's Features list). Christmas Day is today's `holiday` slide (`HAPPY CHRISTMAS` with confetti); it gives way to this one.
-- **Mock-up:** `exports/slides-2026-11-18/91-christmas.png`, `91-christmas-25-days.gif` (every day from 25 to 1) and `91-christmas-day.gif`. The code is `xmas_countdown`, `xmas_stage` and `xmas_day` in `exports/mockup-code/slides.py`. The schedule in the mock-up: the tree a layer a day from 24 days out, two lights a day from 20 days, the star from 8 days, a present a day from 14 days (faster near the end), 15 by the day before.
-- **Console (Matt OK'd, 2026-11-18, `exports/slides-2026-11-18/console-mockup.html`):** a Christmas countdown row in Settings, Features (Nov 30 to Christmas Day, on by default) with a Preview link. It opens a Christmas preview card: the slide, a slider through the 25 days, and Show on the board, which puts that day up for one turn.
-- **Done when:** it's built, the switch turns it on and off, and he sees it on the board (it can be checked early by forcing the slide with a date from the console).
-- **Depends on:** nothing.
-- **Matt OK'd the mock-up (2026-11-18).** Christmas Day says MERRY (red) / CHRISTMAS (green) on two lines, with the tree 3 rows lower than in the countdown: MERRY CHRISTMAS is 62 pixels wide in the small font, 2 more than the screen.
-
 #### 56. Redesign the This week slide
 - **Effort** 4/5 · **Risk** low · **Model** Opus
 - **Ask:** redesign the This week slide so it works with what's really on Matt's calendar: today the long event titles don't fit. Make several mock-ups to choose from, then build the one he picks.

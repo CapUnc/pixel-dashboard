@@ -223,3 +223,91 @@ def frames(name, kind, when, years, days, pic=''):
     draw = {'birthday': lambda t: birthday_day(name, years, t),
             'anniversary': lambda t: anniversary_day(name, years, t)}.get(kind, lambda t: other_day(name, pic, t))
     return tuple(draw(k / N) for k in range(N))
+
+
+# ---------- Christmas (to do 91): its own slide, the scene filling in over 25 days ----------
+# A bare snowy night 25 days out; the tree grows in a layer a day, gains two lights a day from 20 days, its star
+# from 8 days, and presents pile up from 14 days, so the day before is the full tree with presents all over.
+# Christmas Day: the tree twinkling, presents of every shape and size raining down behind it.
+
+XMAS_N = 30  # Christmas Day's loop: 3 seconds, the falling presents land back where they started
+GREEN, BROWN, SNOW = (30, 150, 60), (140, 80, 30), (200, 210, 230)
+PURPLE, CYAN = (150, 80, 220), (60, 200, 220)
+
+LIGHTS = [(17, 31), (42, 31), (23, 31), (36, 27), (30, 28), (20, 28), (39, 31), (26, 30), (33, 31), (25, 26),
+          (34, 21), (38, 22), (22, 20), (28, 19), (21, 25), (37, 25), (28, 24), (31, 22), (25, 13), (31, 13),
+          (35, 15), (24, 17), (36, 19), (29, 11), (27, 7), (33, 8), (32, 5), (30, 3), (19, 30), (41, 30)]  # from the tree's top
+GIFTS = [  # x, bottom y, width, height, box, ribbon, in the order they arrive: a back row on the snow line, a front
+    # row in the snow, then two stacked on top. No two overlap.
+    (20, 52, 7, 5, RED, YELLOW), (34, 52, 7, 5, BLUE, WHITE), (27, 58, 8, 5, GREEN, RED),
+    (13, 52, 6, 4, PINK, WHITE), (42, 52, 6, 4, YELLOW, RED), (9, 58, 9, 4, PURPLE, YELLOW),
+    (44, 58, 8, 5, RED, WHITE), (4, 52, 8, 6, CYAN, RED), (49, 52, 8, 7, GREEN, YELLOW),
+    (20, 58, 5, 6, BLUE, YELLOW), (37, 58, 5, 4, PINK, WHITE), (1, 58, 6, 5, YELLOW, BLUE),
+    (54, 58, 5, 6, PURPLE, WHITE), (5, 46, 5, 4, RED, WHITE), (50, 45, 5, 4, BLUE, YELLOW),
+]
+FALLING = [(6, 5, RED, YELLOW), (4, 7, BLUE, WHITE), (8, 4, GREEN, RED), (5, 5, PINK, WHITE), (3, 3, YELLOW, RED),
+           (7, 6, PURPLE, YELLOW), (4, 4, CYAN, RED), (9, 5, CORAL, WHITE), (5, 8, GREEN, YELLOW)]
+
+
+def _tree(d, top, layers, lights, star, t=0.0, blink=False):
+    for k, (w, y) in enumerate(((5, top + 3), (9, top + 10), (13, top + 18), (17, top + 27))):
+        if 4 - k <= layers - 1:  # grows from the bottom layer up
+            d.polygon([(30, y - 6 - k), (30 - w, y + 5), (30 + w, y + 5)], fill=GREEN)
+    if layers:
+        d.rectangle([28, top + 33, 32, top + 37], fill=BROWN)
+    for k, (x, y) in enumerate(LIGHTS[:lights]):
+        on = not blink or (k + int(t * 6)) % 3
+        d.point((x, top + y), fill=[RED, YELLOW, BLUE, WHITE, PINK][k % 5] if on else (0, 60, 20))
+    if star:
+        d.point([(30, top - 4), (29, top - 3), (30, top - 3), (31, top - 3), (28, top - 2), (32, top - 2),
+                 (30, top - 2), (29, top - 1), (31, top - 1)], fill=YELLOW if not blink or int(t * 4) % 2 else WHITE)
+
+
+def _gift(d, x, bottom, w, h, box, ribbon):
+    y = bottom - h + 1
+    d.rectangle([x, y, x + w - 1, bottom], fill=box)
+    d.line([(x + w // 2, y), (x + w // 2, bottom)], fill=ribbon)
+    d.line([(x, y + h // 2), (x + w - 1, y + h // 2)], fill=ribbon)
+    d.point([(x + w // 2 - 1, y - 1), (x + w // 2 + 1, y - 1)], fill=ribbon)
+
+
+def xmas_stage(days):
+    """How far along the scene is at `days` to go: (tree layers, lights, star, presents)."""
+    return (min(4, max(0, 25 - days)), min(30, max(0, (21 - days) * 2)), days <= 8,
+            min(len(GIFTS), max(0, (15 - days) + (15 - days) // 3)))
+
+
+@lru_cache(maxsize=32)
+def christmas_countdown(days):
+    img = Image.new('RGB', (W, W))
+    d = ImageDraw.Draw(img)
+    d.point([((k * 29) % W, 8 + (k * 13) % 30) for k in range(14)], fill=(70, 70, 100))  # stars in the night sky
+    d.rectangle([0, 52, W - 1, 59], fill=SNOW)
+    layers, lights, star, gifts = xmas_stage(days)
+    _tree(d, 14, layers, lights, star)
+    for g in GIFTS[:gifts]:
+        _gift(d, *g)
+    draw_centered(img, 0, '1 DAY' if days == 1 else f'{days} DAYS', YELLOW)
+    return img
+
+
+def christmas_day(t):
+    img = Image.new('RGB', (W, W))
+    d = ImageDraw.Draw(img)
+    for k in range(14):  # presents raining down behind the tree, each falling 75 rows (or 150) a loop
+        w, h, box, ribbon = FALLING[k % len(FALLING)]
+        y = round((k * 19 + t * 75 * (1 + k % 2)) % 75) - 12
+        _gift(d, (k * 17 + 3) % (W - w), y + h, w, h, box, ribbon)
+    d.rectangle([0, 0, W - 1, 11], fill=(0, 0, 0))  # clear sky behind the words
+    d.rectangle([0, 52, W - 1, 59], fill=SNOW)
+    _tree(d, 17, 4, 30, True, t, blink=True)  # 3 rows lower than the countdown's, under two lines of words
+    for g in GIFTS:
+        _gift(d, *g)
+    draw_centered(img, 0, 'MERRY', RED)
+    draw_centered(img, 6, 'CHRISTMAS', (60, 200, 90))  # MERRY CHRISTMAS is 62 pixels on one line
+    return img
+
+
+@lru_cache(maxsize=1)
+def christmas_day_frames():
+    return tuple(christmas_day(k / XMAS_N) for k in range(XMAS_N))

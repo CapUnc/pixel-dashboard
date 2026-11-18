@@ -523,6 +523,16 @@ assert SL.countdown(_c1) is not None and _c1.intro[3:] == (True,)  # 1 day: a lo
 _c12 = _cx((2027, 1, 22))
 assert SL.countdown(_c12) is not None and _c12.intro is None  # 12 days: a still
 assert SL.preview({'kind': 'countdown', 'name': 'Trip', 'type': 'other', 'date': '2027-03-06', 'days': '0'}, datetime(2026, 11, 18)).getbbox()
+# Christmas (to do 91): its own slide and switch, from 25 days out; it has the day, not the holiday slide
+_xc = lambda d, **k: SimpleNamespace(now=datetime(*d, 9, tzinfo=TZ), settings=dict({'christmas': True}, **k), elapsed=0, slot=0, intro=None)
+assert SL.christmas(_xc((2026, 11, 29))) is None and SL.christmas(_xc((2026, 11, 30))) is not None
+assert SL.christmas(_xc((2026, 12, 18), christmas=False)) is None
+_xd = _xc((2026, 12, 25))
+assert SL.christmas(_xd) is not None and _xd.intro[3:] == (True,) and len(_xd.intro[1]) == CD.XMAS_N
+assert SL.holiday(_xc((2026, 12, 25))) is None and SL.holiday(_xc((2026, 12, 25), christmas=False)) is not None
+assert CD.xmas_stage(25) == (0, 0, False, 0) and CD.xmas_stage(1) == (4, 30, True, len(CD.GIFTS))
+_xp = SimpleNamespace(**{**vars(_xc((2026, 7, 1))), 'preview_days': 12})  # the console's preview, any time of year
+assert SL.christmas(_xp) is not None
 # Messages with emoji (to do 67): an emoji in the text becomes the picture; only one emoji is a valid picture;
 # lopsided emoji are centred by the middle of their colour; the picture and the words stay inside the screen
 from pixel import emoji as EM

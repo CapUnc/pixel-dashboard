@@ -32,7 +32,7 @@ DEFAULTS = {
     'seconds_per_slide': 30, 'live_share': 80, 'brightness': 70, 'display_on': True,
     'quiet_off': '01:00', 'quiet_on': '08:00', 'severe_wakes': True, 'late_game_stays_on': True,
     'big_beat': 25,  # percent over or under projection that counts as a big beat or miss (basketball)
-    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'spotify': True, 'agenda': False,  # features
+    'photos': True, 'stocks': True, 'news': True, 'mn_history': True, 'spotify': True, 'agenda': False, 'christmas': True,  # features
     'fantasy': {'username': 'mjsather', 'leagues': [], 'nicknames': {}},  # changed only through actions
     'tiers': {},  # team key -> live, digest or off; changed only through actions
     'follows': [],  # teams added from the console (to do 41): {key, league, id, abbr, name, short, until, game}
@@ -581,6 +581,7 @@ class Engine:
         self.intro = None  # (key, frames, ms a frame) a slide plays once when it comes up (a clock face's motion)
         self.fantasy_sides = {}  # league id -> ('ahead' or 'behind', win chance) when last clear of 50%
         self.snooze_until = None
+        self.preview_days = None  # a Christmas day picked in the console's preview, while that slide is forced
         self._info_done = set()  # (game id, seconds after the final) marks when a team's info was refreshed
     def now(self):
         return datetime.now(TZ) + self.time_offset
@@ -588,8 +589,14 @@ class Engine:
     def tick(self):
         with self.lock:
             now = self.now()
+            s = self.scheduler
+            if self.preview_days is not None and time.monotonic() - s.since >= self.settings['seconds_per_slide']:
+                self.preview_days = None  # the Christmas preview's one turn is over: back to the rotation
+                if s.forced == 'christmas':
+                    s.forced = None
             ctx = SimpleNamespace(now=now, feeds=self.feeds, settings=self.settings, scrolls=[], elapsed=0.0,
-                                  household=self.store, muted=self.muted, intro=None)
+                                  household=self.store, muted=self.muted, intro=None,
+                                  preview_days=self.preview_days if self.scheduler.forced == 'christmas' else None)
             self.last_ctx = ctx
             self.quiet = in_quiet_hours(now, self.settings) and not self.scheduler.forced and not self.stay_on()
             nye = slides.new_years_eve(ctx) if not self.scheduler.forced else None
@@ -617,7 +624,7 @@ class Engine:
             return self.view
 
     FEATURE_SLIDES = {'agenda': 'agenda', 'photos': 'photo', 'stocks': 'stocks', 'news': 'news', 'spotify': 'spotify',
-                      'mn_history': 'mn_history'}
+                      'mn_history': 'mn_history', 'christmas': 'christmas'}
 
     def settings_changed(self, changes):
         """A feature switched on in the console goes up on the board at once, so you see it took (the rest of the
@@ -897,6 +904,8 @@ class Engine:
                 s.skip()
             elif do == 'show' and body.get('slide') in s.slides:
                 s.forced, s.since = body['slide'], time.monotonic()
+                days = body.get('days')  # the Christmas preview: that day of the scene, for one turn (to do 91)
+                self.preview_days = max(0, min(25, int(days))) if days is not None else None
             elif do == 'rotate':
                 s.forced = None
             elif do == 'set_time':
