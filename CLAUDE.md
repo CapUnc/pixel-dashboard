@@ -42,7 +42,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
   - JSON API: `POST /api/action` with `{"do":"show","slide":"clock_flip"}` forces a slide; `{"do":"rotate"}` hands back to the rotation.
 - **Simulator:** without `PIXOO_IP` set, a Tk window stands in for the Pixoo (use uv's managed Python, which has Tk). It shows stills only, not GIF intros.
 - **Self-check:** `uv run python check.py` prints `ok`. Run it before every commit. Add an assert for any new logic (it's one long file of asserts, grouped by feature).
-- **Secrets:** `.env` (see `.env.example`): `PIXOO_IP`, Gemini, Spotify.
+- **Secrets:** `.env` (see `.env.example`): `PIXOO_IP`, Gemini, Spotify, and `NWS_CONTACT` (sent to the weather service with each request).
 - **The Pixoo:** at 192.168.0.56. Check it's alive with `curl -s -X POST http://192.168.0.56/post -d '{"Command":"Channel/GetIndex"}'`.
 - **When the board freezes,** read the "pixoo push failed" lines in the log:
   - Connection reset or timeouts, and curl fails too: the Pixoo itself is hung. Unplug it and plug it back in.
@@ -83,6 +83,7 @@ This project uses the `todo` skill (`.claude/skills/todo/`). Its steps are the r
 - `place()` puts the image 2 px in from the edge, so the 2 px border stays dark. Never draw on it.
 - Register the slide in `SLIDES` as `'name': (fn, ('feed names',))`.
 - Game slides are generated per team at the bottom of the file, and the `LIVE` set marks the ones that take live-game turns. The 3-day `calendar` slide (`event_calendar`) shows followed teams' games as columns.
+- **Lists** (standings, fantasy, the basketball TONIGHT list) use `list_slide`: a pinned title over rows that scroll a whole row at a time. Rows taller than the usual 6 pass `step` (TONIGHT's rows are 8, for the game bar under each name).
 - **A feature with its own switch** (This week, photos, stocks, news, Spotify, MN history, Christmas): the slide checks `_on(ctx, '<setting>')`; add the setting to `DEFAULTS` and to `Engine.FEATURE_SLIDES` (`engine.py`), so switching it on shows the slide at once, and a row in Settings, Features with `data-setting`.
 
 **What `ctx` has:**
