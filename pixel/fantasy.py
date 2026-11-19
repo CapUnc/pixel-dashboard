@@ -353,7 +353,8 @@ SAMPLE = {'week': 8, 'nfl_live': True, 'week_started': True, 'game_today': True,
 
 
 # ---------- Basketball: points league with lock-in ----------
-# Sleeper doesn't say which players Matt locked in, so he marks them in the console (settings fantasy.locks).
+# Sleeper's public data doesn't say which players are locked in, but its points follow the locks: a locked starter keeps
+# his locked game, an unlocked one shows his latest game (switching the moment his next game tips off).
 
 HOOPS_PROJ = 'https://api.sleeper.app/projections/nba/{season}/{week}?season_type=regular'
 SLEEPER_TO_ESPN_NBA = {'GSW': 'GS', 'NOP': 'NO', 'NYK': 'NY', 'SAS': 'SA', 'UTA': 'UTAH', 'WAS': 'WSH'}

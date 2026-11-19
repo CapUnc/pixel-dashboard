@@ -1348,9 +1348,10 @@ ROW = 6
 LIST_ROWS = (FULL_H - 13) // ROW  # rows that fit under a list's two-line header: 7
 
 
-def list_slide(ctx, title, subtitle, rows, upward=False):
+def list_slide(ctx, title, subtitle, rows, upward=False, step=ROW):
     """A pinned two-line header (league name, then what the list is) over a list that scrolls down one row a
-    second after a 3-second pause, then holds at the bottom (upward: from the bottom up, holding at the top). rows: [(height, draw(img, y))]. subtitle None: one line."""
+    second after a 3-second pause, then holds at the bottom (upward: from the bottom up, holding at the top). rows: [(height, draw(img, y))]. subtitle None: one line.
+    step: the rows' height, so the list scrolls a whole row at a time."""
     img = new()
     draw_centered(img, 0, title, GRAY)
     if callable(subtitle):
@@ -1359,16 +1360,16 @@ def list_slide(ctx, title, subtitle, rows, upward=False):
         draw_centered(img, 6, subtitle, DIM)
     top = 13 if subtitle else 7
     total = sum(h for h, _ in rows)
-    sheet = Image.new('RGB', (W, max(total + ROW, 1)))
+    sheet = Image.new('RGB', (W, max(total + step, 1)))
     y = 0
     for h, draw in rows:
         draw(sheet, y)
         y += h
-    extra = -(-(total - (FULL_H - top)) // ROW) * ROW  # whole rows, so the top row is never cut
+    extra = -(-(total - (FULL_H - top)) // step) * step  # whole rows, so the top row is never cut
     offset = 0
     if extra > 0:
-        speed = max(ROW, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
-        offset = min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 3) * speed) // ROW * ROW)
+        speed = max(step, extra / max(1, ctx.settings['seconds_per_slide'] - 6))  # always reaches the bottom
+        offset = min(extra, int(max(0.0, getattr(ctx, 'elapsed', 0) - 3) * speed) // step * step)
         if upward:  # starts at the bottom and climbs to the top (standings end on first place)
             offset = extra - offset
     img.paste(sheet.crop((0, offset, W, offset + FULL_H - top)), (0, top))
@@ -1479,12 +1480,12 @@ def _hoops(ctx, i):
 
 def _hoops_value(r, mine=True):
     """What a player row shows: OUT before the game, the projection (dim) before tip-off, then points: white while
-    his game is on, and once it's final green for Matt's players, red for his opponent's."""
+    his game is on, and once it's final in his name's colour, teal for Matt's players, coral for his opponent's."""
     if r['out'] and r['state'] == 'pre':
         return 'OUT', RED
     if r['pts'] is None:
         return f"{r['proj']:.0f}", DIM
-    return f"{r['pts']:.0f}", (GREEN if mine else RED) if r['state'] == 'post' else None
+    return f"{r['pts']:.0f}", (TEAL if mine else CORAL) if r['state'] == 'post' else None
 
 
 def _pre_tip_order(rc):
@@ -1492,31 +1493,48 @@ def _pre_tip_order(rc):
     return rc[0]['out'], -rc[0]['proj']
 
 
+TONIGHT_ROW = ROW + 2  # the name, a gap, the game bar, a gap
+BAR_TRACK, BAR_DONE = (30, 30, 34), (80, 80, 85)
+
+
+def game_bar(img, y, r):
+    """A line under a player's name that fills as his game goes: yellow while it's on, grey once it's over, only
+    the dark track before tip-off (to do 62)."""
+    d = ImageDraw.Draw(img)
+    d.line([0, y, W - 1, y], fill=BAR_TRACK)
+    if r['state'] == 'post':
+        d.line([0, y, W - 1, y], fill=BAR_DONE)
+    elif r['state'] == 'in':
+        d.line([0, y, round((W - 1) * max(r['played'], 0.03)), y], fill=YELLOW)
+
+
 def hoops_matchup(i):
-    """Tonight, head to head: both teams' starters who've played or are playing tonight in one list, most points
-    first, Matt's in teal and his opponent's in coral. No totals: each side has a different number on tonight. Before tip-off, both
-    sides' starters with a game today and their projections, highest first (to do 93), with anyone ruled OUT at the end."""
+    """Tonight, head to head: both teams' starters with a game today in one list, Matt's in teal and his opponent's
+    in coral. Those who've played or are playing come first, most points first; those still to tip off follow,
+    highest projection first, anyone ruled OUT at the end (to do 93). Under each name a bar shows how far his game
+    has gone (to do 62). No totals: each side has a different number on tonight. Long lists scroll."""
     def slide(ctx):
         lg = _hoops(ctx, i)
         if not lg or not (lg['players'] or lg.get('opp_players')):
             return None
         both = [(r, TEAL) for r in lg['players'] if r.get('starter', True)] + [(r, CORAL) for r in lg.get('opp_players', [])]
-        played = [(r, c) for r, c in both if r['state'] in ('in', 'post')]
-
+        played = sorted([rc for rc in both if rc[0]['state'] in ('in', 'post')], key=lambda rc: -(rc[0]['pts'] or 0))
+        later = sorted([rc for rc in both if rc[0]['state'] not in ('in', 'post')], key=_pre_tip_order)
         rows = []
-        for r, c in sorted(played, key=lambda rc: -(rc[0]['pts'] or 0)) if played else sorted(both, key=_pre_tip_order):
+        for r, c in played + later:
             def draw(img, y, r=r, c=c):
                 value, color = _hoops_value(r, c == TEAL)
                 draw_right(img, W - 1, y, value, color or WHITE)
-                draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c if played else tuple(v // 2 + 40 for v in c))
-            rows.append((ROW, draw))
-        return list_slide(ctx, 'TONIGHT', None, rows[:LIST_ROWS + 1])  # no totals line (to do 22): one more row fits
+                draw_text(img, (0, y), _fit(r['name'], W - 4 - text_width(value)), c)
+                game_bar(img, y + ROW, r)
+            rows.append((TONIGHT_ROW, draw))
+        return list_slide(ctx, 'TONIGHT', None, rows, step=TONIGHT_ROW)
     return slide
 
 
 def hoops_versus(i):
-    """The week's matchup: Sleeper's running totals so far (it counts unlocked players' latest games, and it can't
-    tell anyone which are locked), each team's record and average a week, and the margin."""
+    """The week's matchup: Sleeper's running totals so far (locked games, plus each unlocked starter's latest game),
+    each team's record and average a week, and the margin."""
     def slide(ctx):
         lg = _hoops(ctx, i)
         if not lg or 'my_record' not in lg:

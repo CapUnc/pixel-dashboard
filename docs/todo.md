@@ -8,6 +8,7 @@ Next number: 106 · Last docs audit: 2026-11-18, through item 105
 
 Built and ready for you to check, or stuck on your decision. Say "N looks good" to clear a line.
 
+- **Watch the TONIGHT list on a game night (to do 62):** under each name a bar fills as his game goes: yellow while it's on, grey once it's over, just a dark line for players still to play (they're now listed at the end). Final points are teal for yours and coral for your opponent's, like the names. Say if the bar is hard to see from the couch, or if the list scrolls too fast.
 - **Add your garbage reminder (to do 94):** trash night is gone, so add it on the Messages tab, Reminders: "Garbage pickup tomorrow", the 🗑️, starting this Sunday, weekly on Sunday, never ends. Then check it on the board on Sunday, and in This week (if that's switched on).
 - **Look at the 3-day calendar during a game (to do 75):** checked 2026-11-18 after the Wolves and Wild finals: each game stays in its day with W (and the score) where the time was. Not seen yet: NOW on a game that's on, since the calendar didn't come up during the replay.
 - **Watch ALL DONE! on the board (to do 105):** start a 1-minute timer on Messages, Timer. When it ends, the bell should swing smoothly and ring, and the confetti tumble down without jumping. Say if it still looks slow, or if the board flickers.
@@ -30,6 +31,7 @@ Read these, then say "done with N".
 4. **His game clock (Q3 4:12) taking turns with his points.** Busy; not recommended.
 - **Data:** each row already knows his game's state (not started, on, final) from ESPN, so any option is easy.
 - **Mock-ups:** cheap and worth it. One sheet with 1, 2, and 1 and 2 together. Say which you want and it becomes an item (it fits with item 62).
+- **Settled 2026-11-18 by to do 62:** you picked a game bar under each name (yellow while on, grey once final) from four new mock-ups, and final points now match the name's colour. Say "done with 58" to clear this.
 
 #### 70. The Vikings and Packers animation
 (Rewritten 2026-11-18: the first answer missed this slide, which was built on the Mac while this list was being triaged.)
@@ -51,42 +53,6 @@ Raw requests, not sorted yet. Run triage to turn them into items.
 ## Build list
 
 Built top to bottom. Groups have names, so "do <group>" works as well as "do N".
-
-### Fantasy basketball
-
-The board's matchup total can't be trusted. Worth doing before more of the season goes by. Model: Opus.
-
-#### 62. Fantasy basketball: the total is wrong; redesign so it's useful
-- **Effort** 5/5 · **Risk** high · **Model** Opus
-- **Ask:** on Friday night the matchup slide showed Matt's total much lower than his real one. Find out why. Then redesign the fantasy basketball slides so the numbers are ones he can trust and use.
-- **Where:** `hoops_versus` (the matchup slide, "SO FAR") shows `my_pts` straight from Sleeper's matchup `points` (`fetch_hoops` in `pixel/fantasy.py`). Also `hoops_matchup` (TONIGHT), HOT and LOCK? in `pixel/slides.py`.
-- **Done when:** first, a written cause backed by that night's data; then a plan and mock-ups Matt OKs; then the build.
-- **Depends on:** nothing. The TONIGHT colours (question 58) can be folded in.
-- **Status (2026-11-18):** cause found but not yet proven live. Waiting on the live test below. **No redesign decision until it's in (Matt's call).**
-- **Next steps:**
-  1. Morning of Thu 11-19 ("check 62"): read week 5's Sleeper matchup for roster 10 and compare Walter and Thomas with their Wednesday box scores (method below).
-  2. Fri 11-20: the same for Dosunmu after his Thursday game.
-  3. Tell Matt the result, then he picks a direction (options below). Then the plan and mock-ups for his sign-off, then the build.
-- **Live test, week 5** (set up with Matt, 2026-11-18). Sleeper at 3 pm Wed 11-18, total 252.3:
-  - Ja'Kobe Walter (TOR): locked at 32.2 from Tuesday; plays Wed 11-18, 6:30 pm CT. **The test:** if Sleeper shows his Wednesday game instead of 32.2, the cause is proven. If it stays 32.2, Sleeper follows locks live and Friday's low number has another cause.
-  - Meleek Thomas (CLE): not locked, 26.7 from Monday; plays Wed 11-18, 6 pm CT. **The control:** his number should switch to Wednesday's game either way.
-  - Ayo Dosunmu (MIN): locked at 41.3 from Tuesday; plays Thu 11-19 vs the Knicks (Matt thought Wednesday). A second test.
-  - The games don't need watching live: mid-week the next morning is enough, as long as the new game's score isn't the same as the locked one.
-- **Method:** league `1411492642612600832`, Matt is roster 10. Sleeper `matchups/<week>` gives `starters` and `starters_points`. Each game's points come from ESPN box scores scored with the league's `scoring_settings` (`nba_today` and `hoops_points` in `pixel/fantasy.py`). Weeks run Monday to Sunday (week 4 = Nov 9 to 15, week 5 = Nov 16 to 22).
-- **Findings so far** (checked 2026-11-18):
-  - The board shows Sleeper's `points` as is. The old "leave out tonight's points" rule is gone.
-  - The log holds no Sleeper numbers, so Friday's exact figure can't be read back.
-  - Sleeper's *final* week-4 numbers do follow his locks: Flagg counts 74.0 from Monday (he played 3 more games), Wembanyama 83.7 from Monday, VanVleet 38.4 and Thomas 25.3 from Tuesday, SGA 52.3 from Thursday. Final total 451.1.
-  - **Likely cause:** mid-week, Sleeper's public numbers show each starter's latest game, and only apply his locks when the week settles. On Friday night that would have shown Wembanyama 45.4 (not 83.7), VanVleet 26.9 (not 38.4), and Flagg and Thomas at whatever their Friday games had reached (not 74.0 and 25.3). That's about 90 to 120 points low. It fits the 2026-10-28 check too (424.3 shown, 411.1 real).
-  - The opponent's number has the same problem, so UP/DOWN can't be trusted mid-week either.
-  - Lineup moves count at once: Collier and Watson count 0 in week 4 despite 3 games each, and Wolf counted 0 this week until he was moved in (his 6.9 showed by 3 pm on 11-18).
-- **Options discussed with Matt (no pick yet):**
-  - **A. Tap to lock in the console.** The board works out his real total from box scores (locked games, plus the latest game for the rest). It's right for his side, but quietly wrong if he forgets a tap. It still can't know the opponent's locks.
-  - **B. Show only what he can act on.** No totals mid-week. Show tonight's players against their projections, each starter's best game so far, games left, and LOCK? when a game beats his best. The total comes back once the week is final. LOCK? may nag about a player he's already locked.
-  - **C. Sleeper's private app service**, using his login token. It could get both teams' locks, but: the token is his whole account (lineups, drops, chat, any money on Sleeper), it sits in `.env`, the service can change without notice, it's likely against Sleeper's terms, tokens expire, and it isn't confirmed to report locks. Not recommended; only if nothing else gives a total he can trust.
-  - **D. Keep the number, labelled "SLEEPER".** The smallest change, but not useful.
-  - **Recommended:** prove the cause first, then B, plus A's tap only to quiet LOCK? for players he's already locked.
-- **Stale comment, fix in the build:** the console Locks panel was removed on 2026-10-28, but the comment at the top of the basketball part of `pixel/fantasy.py` still says locks are marked in the console. (`CLAUDE.md` was fixed 2026-11-18.)
 
 ### Spotify
 

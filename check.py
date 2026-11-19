@@ -241,11 +241,11 @@ _o = next(t for t in _lg['standings'] if t['roster'] == _lg['mine'][1]['roster']
 assert max(_lit) - min(x for x in _lit if x > 30) + 1 == _tw(f"{_o['wins']}-{_o['losses']}")
 ctx.feeds['fantasy'] = SimpleNamespace(data=fantasy_sample)
 
-# Tonight (fantasy basketball): points white while playing, green or red when final against tonight's projection
-from pixel.slides import _hoops_value, GREEN as _G, RED as _R
+# Tonight (fantasy basketball): points white while playing; once final in the name's colour (to do 62)
+from pixel.slides import _hoops_value, GREEN as _G, RED as _R, TEAL as _TL, CORAL as _CL
 _hv = lambda mine=True, **k: _hoops_value(dict({'out': False, 'state': 'post', 'pts': 30.0, 'proj': 25.0, 'played': 1.0}, **k), mine)[1]
-assert (_hv(), _hv(False), _hv(pts=20.0), _hv(state='in', played=0.5)) == (_G, _R, _G, None)  # final: whose, not projection
-assert _hoops_value({'out': False, 'state': 'pre', 'pts': None, 'proj': 31.0})[1] != _G  # before tip-off: dim projection
+assert (_hv(), _hv(False), _hv(pts=20.0), _hv(state='in', played=0.5)) == (_TL, _CL, _TL, None)  # final: whose, not projection
+assert _hoops_value({'out': False, 'state': 'pre', 'pts': None, 'proj': 31.0})[1] not in (_TL, _G)  # before tip-off: dim projection
 # ...and it shows only the top players that fit on one screen, never scrolling
 from pixel.slides import LIST_ROWS, SLIDES as _SL
 assert LIST_ROWS == 7
@@ -818,13 +818,26 @@ _img = _SL['vikings'][0](SimpleNamespace(now=datetime(2026, 11, 15, 13, 0, tzinf
                                          scrolls=[], cycle=0, slot=0, feeds={'vikings': SimpleNamespace(data=dict(
                                              G.SAMPLE_GAMES['vikings'], down_stale=True))}))
 assert _img.crop((0, 38, 60, 52)).getbbox()  # the strip is still drawn, dim
-# Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
+# Fantasy TONIGHT list (to do 62): under each name a bar shows how far his game has gone (yellow while on, grey once
+# final, only the dark track before tip-off); players still to tip off come last; a long list scrolls a row at a time
+from pixel.slides import TONIGHT_ROW, YELLOW as _YL, BAR_DONE, BAR_TRACK
 _h8 = copy.deepcopy(HOOPS_SAMPLE)
-for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
-    _r.update(state='post', pts=10.0, starter=True)
-_t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
-                                         elapsed=0, scrolls=[], cycle=0))
-assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
+_l8 = _h8['leagues'][0]
+for _n, _r in enumerate(_l8['players'] + _l8['opp_players']):
+    _r.update(state='post', pts=40.0 - _n, played=1.0, starter=True)
+_l8['players'][0].update(state='in', pts=50.0, played=0.5)  # top row: half his game played
+_l8['players'][1].update(state='pre', pts=None, played=0.0, proj=99.0)  # biggest projection, but still to play: last
+_t8x = lambda t: _SL['hoops0_live'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)},
+                                                  settings={'big_beat': 40, 'seconds_per_slide': 30}, elapsed=t, scrolls=[], cycle=0))
+_t8 = _t8x(0)
+assert TONIGHT_ROW == 8 and not _t8.crop((0, 5, 60, 7)).getbbox()  # gap under the title
+assert _t8.getpixel((0, 7 + 6)) == _YL and _t8.getpixel((29, 7 + 6)) == _YL and _t8.getpixel((40, 7 + 6)) == BAR_TRACK
+assert _t8.getpixel((59, 7 + 8 + 6)) == BAR_DONE  # a finished game: the full bar in grey
+assert not _t8.crop((0, 7 + 5, 60, 7 + 6)).getbbox() and not _t8.crop((0, 7 + 7, 60, 7 + 8)).getbbox()  # gaps round the bar
+_end = _t8x(30)  # scrolled to the end: the player still to play is last, his bar only the track
+_lastbar = max(y for y in range(60) if _end.getpixel((0, y)) != (0, 0, 0))
+assert {_end.getpixel((x, _lastbar)) for x in (0, 30, 59)} == {BAR_TRACK} and _end.tobytes() != _t8.tobytes()
+assert _end.getpixel((0, _lastbar - 6)) == _TL  # his name, in teal, sits over it
 # Fantasy TONIGHT before tip-off (to do 93): highest projection first, a player ruled OUT after everyone playing
 from pixel.slides import _pre_tip_order
 _h9 = copy.deepcopy(HOOPS_SAMPLE)['leagues'][0]
@@ -997,13 +1010,6 @@ _cal = lambda state: event_calendar(SimpleNamespace(now=_late, settings={'tiers'
            'wolves': SimpleNamespace(data={'id': '7', 'state': state})} | {k: SimpleNamespace(data=None) for k in
            [f'info_{t.key}' for t in TEAMS if t.key != 'wolves'] + [t.key for t in TEAMS if t.key != 'wolves']}))
 assert _cal('in') is not None and _cal('post') is not None
-# Fantasy TONIGHT list (to do 22): no totals line, so an 8th player fits under the title
-_h8 = copy.deepcopy(HOOPS_SAMPLE)
-for _r in _h8['leagues'][0]['players'] + _h8['leagues'][0]['opp_players']:
-    _r.update(state='post', pts=10.0, starter=True)
-_t8 = _SL['hoops0'][0](SimpleNamespace(feeds={'hoops': SimpleNamespace(data=_h8)}, settings={'big_beat': 40, 'seconds_per_slide': 30},
-                                         elapsed=0, scrolls=[], cycle=0))
-assert _t8.crop((0, 7 + 7 * 6, 60, 7 + 8 * 6)).getbbox() and not _t8.crop((0, 5, 60, 7)).getbbox()  # row 8 drawn; gap under title
 # HOT player (to do 23): games left counts only the games after tonight's; technicals and flagrants cost points
 from pixel.slides import games_left
 from pixel.fantasy import fouls
